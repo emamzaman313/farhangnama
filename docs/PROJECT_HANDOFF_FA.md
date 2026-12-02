@@ -6,6 +6,9 @@
 - Supabase: پروژهٔ `farhangnama`، شناسهٔ `pyuujyygzdrtckmravea` در منطقهٔ `eu-central-1`.
 - Vercel: پروژهٔ `farhangnama` به همین مخزن متصل است و هر push روی `main` را خودکار deploy می‌کند.
 - مخزن محلی این نشست: `work/farhangnama`.
+- آخرین commit: `c33730ccc003c21afa242f5c2cf2d97876e92ff0`، روی `main` و در production Vercel با وضعیت `READY` ساخته شد.
+- Vercel production URL: `https://farhangnama-kketn9ojy-mamadsokhari86-7102.vercel.app`؛ دامنهٔ پایدار پروژه نیز `https://farhangnama.vercel.app` است.
+- Edge Function `dialogue`: نسخهٔ ۲، وضعیت `ACTIVE`، `verify_jwt=false` با احراز مستقل از طریق توکن پیگیری و شناسهٔ رأی.
 
 ## کار انجام‌شده
 
@@ -22,13 +25,13 @@
 
 مهاجرت‌های تازه:
 
-- `20261202175340_cultural_platform_foundation.sql`
-- `20261202182622_cultural_workflows.sql`
-- `20261202183352_confidential_role_details.sql`
-- `20261202183537_appointment_details_api.sql`
-- `20261202183702_publication_guardrails.sql`
-- `20261202184131_anonymous_poll_voting.sql`
-- `20261202184541_poll_approval_guard.sql`
+- `20261202182159_cultural_platform_foundation.sql`
+- `20261202183151_cultural_workflows.sql`
+- `20261202183448_confidential_role_details.sql`
+- `20261202183644_appointment_details_api.sql`
+- `20261202183844_publication_guardrails.sql`
+- `20261202184157_anonymous_poll_voting.sql`
+- `20261202184618_poll_approval_guard.sql`
 
 همهٔ این مهاجرت‌ها روی پروژهٔ Supabase اعمال شدند. مهاجرت‌های DDL پیش از اعمال با تراکنشِ برگشت‌داده‌شده اجرا شدند. بررسی شمارش پس از مهاجرت پایه نشان داد ۶۳ سمت، ۴۱۴ مجوز، ۱۲۸ نگاشت سمت-مجوز و ۱۲ دستهٔ پرسش ساخته شده‌اند و پرسش تازه‌ای به‌عنوان دادهٔ آزمایشی درج نشده است. رکوردهای پروفایل موجود حذف یا دست‌کاری نشدند.
 
@@ -41,9 +44,9 @@
 
 ## قدم‌های لازم برای چت بعدی
 
-۱. وضعیت `git status`، commit شاخهٔ `main` و deploy متصل Vercel را از آخرین commit بررسی کن. اگر نشست قبلی پیش از push متوقف شد، build محلی آماده است و commit/push را تکمیل کن.
-۲. فایل Edge Function محلی را با نسخهٔ Supabase مقایسه کن و نسخهٔ حاوی `poll_vote` و `poll_results` را deploy کن؛ deploy اولیهٔ همین نشست پیش از افزودن این دو action انجام شده بود.
-۳. build و deployment نهایی را بررسی کن و مسیرهای عمومی را روی دامنهٔ Vercel باز کن. هیچ سؤال، پروژه، نظرسنجی یا کمک نمونه‌ای برای نمایش نساز.
+۱. commit `c33730c` روی `main` منتشر شد؛ اگر فقط آخرین یادداشت handoff تغییر کرده، همان تغییر کوچک را commit و push کن.
+۲. آخرین production deployment برای همین commit وضعیت `READY` گرفت و Edge Function نسخهٔ ۲ شامل `poll_vote` و `poll_results` است.
+۳. مسیرهای عمومی را روی دامنهٔ Vercel باز کن. هیچ سؤال، پروژه، نظرسنجی یا کمک نمونه‌ای برای نمایش نساز.
 ۴. ادامهٔ رابط‌های مدیریتی: پنل واقعی انتصاب/دو تأیید، FAQ، بازبینی محتوا، اعضا و وظیفه‌های پروژه، صف تیکت و حسابرسی هزینه.
 ۵. کامل‌کردن نظرسنجی برای چند سؤال، طیف و رتبه‌بندی؛ بررسی چرخهٔ نتایج پس از بسته‌شدن نظرسنجی و محدودیت رأی تکراری مهمان.
 ۶. چت زنده فقط پس از تعیین پاسخ‌گوی انسانی، زمان شیفت و قواعد انتقال/گزارش فعال شود. تا آن زمان مسیر پرسش‌وپاسخ غیرهم‌زمان در دسترس است.
