@@ -1,0 +1,311 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Eye, EyeOff, Flower2, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { Suspense, useState, type FormEvent } from "react";
+import { supabase, supabaseConfigured } from "@/lib/supabase";
+import { useSession } from "@/components/Providers";
+
+type Mode = "signin" | "signup" | "recover" | "new-password";
+const SIGNUP_OTP_LENGTH = 8;
+
+const modeText: Record<Mode, { title: string; eyebrow: string; button: string; note: string }> = {
+  signin: {
+    title: "خوش برگشتی",
+    eyebrow: "به حلقهٔ همراهان فرهنگ‌نما بیا",
+    button: "ورود به حساب",
+    note: "حساب نداری؟",
+  },
+  signup: {
+    title: "به جمع ما بپیوند",
+    eyebrow: "یک حساب بساز و در روایت‌ها سهم داشته باش",
+    button: "ساخت حساب",
+    note: "از قبل عضو هستی؟",
+  },
+  recover: {
+    title: "بازیابی رمز عبور",
+    eyebrow: "پیوند امن بازیابی را برایت می‌فرستیم",
+    button: "ارسال پیوند بازیابی",
+    note: "رمزت را به یاد آوردی؟",
+  },
+  "new-password": {
+    title: "رمز تازه انتخاب کن",
+    eyebrow: "یک رمز تازه برای حساب امن تو",
+    button: "ذخیرهٔ رمز تازه",
+    note: "",
+  },
+};
+
+function AuthFormContent() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { user } = useSession();
+  const modeParam = params.get("mode");
+  const initialMode: Mode =
+    modeParam === "signup" ? "signup" :
+    modeParam === "new-password" ? "new-password" :
+    modeParam === "recover" ? "recover" : "signin";
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [signupCode, setSignupCode] = useState("");
+  const [signupCodeSent, setSignupCodeSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  if (user && mode !== "new-password") {
+    return (
+      <div className="auth-card auth-success">
+        <span className="auth-icon"><ShieldCheck size={24} /></span>
+        <span className="eyebrow">حساب امنِ فرهنگ‌نما</span>
+        <h1>تو از همراهان مایی</h1>
+        <p>حساب تو با نشانی {user.email} فعال است.</p>
+        <Link className="button button-primary full-button" href="/">رفتن به روایت‌ها <ArrowLeft size={17} /></Link>
+      </div>
+    );
+  }
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (!supabase) {
+      setError("اتصال Supabase تنظیم نشده است. مقدارهای فایل .env.local را بررسی کن.");
+      return;
+    }
+    if (mode === "signup" && !signupCodeSent && !agreed) {
+      setError("برای ساخت حساب، پذیرش شرایط استفاده لازم است.");
+      return;
+    }
+    if (((mode === "signup" && !signupCodeSent) || mode === "new-password") && password.length < 8) {
+      setError("رمز عبور باید دست‌کم ۸ نویسه داشته باشد.");
+      return;
+    }
+    if (((mode === "signup" && !signupCodeSent) || mode === "new-password") && password !== confirm) {
+      setError("تکرار رمز عبور با رمز واردشده یکی نیست.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      if (mode === "signup" && signupCodeSent) {
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: signupCode.trim(),
+          type: "email",
+        });
+        if (verifyError) throw verifyError;
+        router.push("/");
+      } else if (mode === "signup") {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: email.trim().toLowerCase(),
+          password,
+          options: {
+            data: { display_name: name.trim() },
+            emailRedirectTo: window.location.origin + "/login",
+          },
+        });
+        if (authError) throw authError;
+        if (data.session) router.push("/");
+        else {
+          setSignupCodeSent(true);
+          setNotice("کد تأیید را به ایمیلت فرستادیم. کد را اینجا وارد کن تا ثبت‌نام کامل شود.");
+        }
+      } else if (mode === "signin") {
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        if (authError) throw authError;
+        router.push("/");
+      } else if (mode === "recover") {
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(
+          email.trim().toLowerCase(),
+          { redirectTo: window.location.origin + "/login?mode=new-password" },
+        );
+        if (authError) throw authError;
+        setNotice("اگر این ایمیل در فرهنگ‌نما حساب داشته باشد، پیوند بازیابی برایش فرستاده می‌شود.");
+      } else {
+        const { error: authError } = await supabase.auth.updateUser({ password });
+        if (authError) throw authError;
+        setNotice("رمز تازه ذخیره شد؛ حساب تو دوباره در دسترس است.");
+        router.push("/profile");
+      }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "یک خطای پیش‌بینی‌نشده رخ داد.";
+      setError(
+        message.toLowerCase().includes("invalid login")
+          ? "ایمیل یا رمز عبور درست نیست."
+          : message.toLowerCase().includes("otp") || message.toLowerCase().includes("token")
+            ? "کد تأیید درست نیست یا زمانش تمام شده؛ کد را بررسی کن یا دوباره بفرست."
+          : message.toLowerCase().includes("already registered")
+            ? "این ایمیل قبلاً حساب ساخته است؛ وارد شو."
+            : message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendSignupCode = async () => {
+    if (!supabase) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim().toLowerCase(),
+      });
+      if (resendError) throw resendError;
+      setNotice("کد تازه فرستاده شد. پوشهٔ هرزنامه را هم بررسی کن.");
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "ارسال دوبارهٔ کد انجام نشد.";
+      setError(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const text = mode === "signup" && signupCodeSent
+    ? { title: "کد تأیید را وارد کن", eyebrow: `کد به ${email} فرستاده شد`, button: "تأیید کد و ساخت حساب", note: "" }
+    : modeText[mode];
+
+  return (
+    <div className="auth-card">
+      <span className="auth-icon"><Flower2 size={25} /></span>
+      <span className="eyebrow">{text.eyebrow}</span>
+      <h1>{text.title}</h1>
+      <p className="auth-intro">{signupCodeSent ? "کد هشت‌رقمی ایمیل را وارد کن تا حساب فعال شود." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
+
+      {!supabaseConfigured && (
+        <div className="notice notice-info">
+          برای ورود واقعی باید متغیرهای Supabase در محیط برنامه تنظیم شوند. در حالت پیش‌نمایش، امکان ثبت حساب وجود ندارد.
+        </div>
+      )}
+      {notice && <div className="notice notice-success">{notice}</div>}
+      {error && <div className="notice notice-error">{error}</div>}
+
+      <form className="auth-form" onSubmit={submit}>
+        {mode === "signup" && !signupCodeSent && (
+          <label className="field">
+            <span>نامی که در روایت‌ها دیده می‌شود</span>
+            <span className="input-shell"><UserRound size={17} /><input required maxLength={60} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="مثلاً مامد" /></span>
+          </label>
+        )}
+        {mode !== "new-password" && (
+          <label className="field">
+            <span>نشانی ایمیل</span>
+            <span className="input-shell"><Mail size={17} /><input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} readOnly={mode === "signup" && signupCodeSent} dir="ltr" placeholder="name@example.com" /></span>
+          </label>
+        )}
+        {mode !== "recover" && !(mode === "signup" && signupCodeSent) && (
+          <label className="field">
+            <span>رمز عبور</span>
+            <span className="input-shell">
+              <KeyRound size={17} />
+              <input
+                required
+                minLength={mode === "signup" || mode === "new-password" ? 8 : 1}
+                type={showPassword ? "text" : "password"}
+                autoComplete={mode === "signup" || mode === "new-password" ? "new-password" : "current-password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                dir="ltr"
+                placeholder={mode === "signup" || mode === "new-password" ? "دست‌کم ۸ نویسه" : "رمز عبورت"}
+              />
+              <button className="field-icon-button" type="button" aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"} onClick={() => setShowPassword((value) => !value)}>
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </span>
+          </label>
+        )}
+        {mode === "signup" && signupCodeSent && (
+          <label className="field signup-code-field">
+            <span>کد تأیید ایمیل</span>
+            <span className="input-shell"><ShieldCheck size={17} /><input required autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶۷۸" /></span>
+          </label>
+        )}
+        {((mode === "signup" && !signupCodeSent) || mode === "new-password") && (
+          <>
+            {mode === "signup" && (
+              <>
+                <label className="field">
+                  <span>تکرار رمز عبور</span>
+                  <span className="input-shell"><KeyRound size={17} /><input required type={showPassword ? "text" : "password"} minLength={8} value={confirm} onChange={(event) => setConfirm(event.target.value)} dir="ltr" placeholder="رمز را دوباره بنویس" /></span>
+                </label>
+                <label className="terms-row">
+                  <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+                  <span>با <a href="#terms">شرایط استفاده و احترام به هم‌محله‌ای‌ها</a> موافقم.</span>
+                </label>
+              </>
+            )}
+            {mode === "new-password" && (
+              <label className="field">
+                <span>تکرار رمز تازه</span>
+                <span className="input-shell"><KeyRound size={17} /><input required type={showPassword ? "text" : "password"} minLength={8} value={confirm} onChange={(event) => setConfirm(event.target.value)} dir="ltr" placeholder="رمز را دوباره بنویس" /></span>
+              </label>
+            )}
+          </>
+        )}
+        {mode === "signin" && (
+          <button className="text-link forgot-link" type="button" onClick={() => { setMode("recover"); setError(""); setNotice(""); }}>
+            رمز را فراموش کرده‌ام
+          </button>
+        )}
+        <button className="button button-primary full-button" type="submit" disabled={busy || !supabaseConfigured}>
+          {busy ? <span className="spinner" /> : text.button}
+          {!busy && <ArrowLeft size={17} />}
+        </button>
+        {mode === "signup" && signupCodeSent && (
+          <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void resendSignupCode()}>
+            ارسال دوبارهٔ کد
+          </button>
+        )}
+      </form>
+
+      {mode === "signup" && signupCodeSent ? (
+        <div className="auth-switch">
+          <button className="text-link" type="button" onClick={() => { setSignupCodeSent(false); setSignupCode(""); setNotice(""); setError(""); }}>
+            اصلاح ایمیل
+          </button>
+        </div>
+      ) : mode !== "new-password" && (
+        <div className="auth-switch">
+          <span>{text.note}</span>
+          <button className="text-link" type="button" onClick={() => {
+            setMode(mode === "signin" ? "signup" : "signin");
+            setSignupCodeSent(false);
+            setSignupCode("");
+            setNotice("");
+            setError("");
+          }}>
+            {mode === "signin" ? "عضویت رایگان" : "ورود"}
+          </button>
+          {mode === "recover" && <button className="text-link" type="button" onClick={() => setMode("signin")}>بازگشت به ورود</button>}
+        </div>
+      )}
+      <p className="auth-footnote"><ShieldCheck size={14} /> اطلاعات حساب با سیاست‌های امن Supabase محافظت می‌شود.</p>
+    </div>
+  );
+}
+
+export function AuthForm() {
+  return (
+    <Suspense fallback={<div className="auth-card auth-loading"><span className="spinner" /></div>}>
+      <AuthFormContent />
+    </Suspense>
+  );
+}
+
+function normalizeOtp(value: string) {
+  const persianNormalized = value.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+  const arabicNormalized = persianNormalized.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  return arabicNormalized.replace(/\D/g, "").slice(0, SIGNUP_OTP_LENGTH);
+}
