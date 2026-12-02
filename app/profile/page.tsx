@@ -9,6 +9,8 @@ import { supabase } from "@/lib/supabase";
 import type { SupportRequest } from "@/lib/types";
 
 type MemberComment = { id: string; content: string; visible: boolean; created_at: string; posts?: { title: string } | null };
+type RoleBadge = { role_code: string; role?: { name: string; symbol: string; badge_label: string } | null };
+type RoleAppointment = { assignment_id: string; role_code: string; role_name: string; symbol: string; badge_label: string; duties: string; limitations: string; appointment_message: string; permission_list: string; status: string; scope_type: string; scope_id: string | null; reason: string; starts_at: string; ends_at: string | null };
 
 const amounts = new Intl.NumberFormat("fa-IR");
 
@@ -18,6 +20,8 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [supports, setSupports] = useState<SupportRequest[]>([]);
   const [comments, setComments] = useState<MemberComment[]>([]);
+  const [roleBadges, setRoleBadges] = useState<RoleBadge[]>([]);
+  const [appointments, setAppointments] = useState<RoleAppointment[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -29,9 +33,13 @@ export default function ProfilePage() {
     void Promise.all([
       supabase.from("support_requests").select("id, amount_toman, payment_status, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
       supabase.from("comments").select("id, content, visible, created_at, posts(title)").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
-    ]).then(([supportResult, commentResult]) => {
+      supabase.from("user_role_assignments").select("role_code,roles(name,symbol,badge_label)").eq("user_id", user.id).eq("status", "active").lte("starts_at", new Date().toISOString()).order("starts_at", { ascending: false }),
+      supabase.rpc("get_my_role_appointments"),
+    ]).then(([supportResult, commentResult, roleResult, appointmentResult]) => {
       if (supportResult.data) setSupports(supportResult.data as SupportRequest[]);
       if (commentResult.data) setComments(commentResult.data as unknown as MemberComment[]);
+      if (roleResult.data) setRoleBadges(roleResult.data.map((row) => ({ role_code: row.role_code, role: Array.isArray(row.roles) ? row.roles[0] : row.roles })) as RoleBadge[]);
+      if (appointmentResult.data) setAppointments(appointmentResult.data as RoleAppointment[]);
     });
   }, [user]);
 
@@ -54,6 +62,15 @@ export default function ProfilePage() {
     }
   };
 
+  const respondToAppointment = async (appointment: RoleAppointment, accept: boolean) => {
+    if (!supabase) return;
+    setError(""); setNotice("");
+    const { error: updateError } = await supabase.from("user_role_assignments")
+      .update({ status: accept ? "active" : "rejected" }).eq("id", appointment.assignment_id).eq("user_id", user.id);
+    if (updateError) setError("ثبت پاسخ به انتصاب انجام نشد. ممکن است فرایند تأیید هنوز کامل نشده باشد.");
+    else { setNotice(accept ? "انتصاب پذیرفته شد و نشان فعال شد." : "انتصاب رد شد."); const { data } = await supabase.rpc("get_my_role_appointments"); if (data) setAppointments(data as RoleAppointment[]); await refreshProfile(); }
+  };
+
   return (
     <main className="profile-page">
       <header className="profile-topbar">
@@ -67,6 +84,7 @@ export default function ProfilePage() {
           <h1>{profile?.display_name || "همراه فرهنگ"}</h1>
           <p dir="ltr">{user.email}</p>
           <span className={"member-role-pill" + (role === "admin" ? " is-admin" : "")}>{role === "admin" ? <ShieldCheck size={14} /> : <Flower2 size={14} />}{role === "admin" ? "مدیر فرهنگ‌نما" : "عضو جامعهٔ فرهنگ‌نما"}</span>
+          {roleBadges.map((assignment) => assignment.role && <span className="member-role-pill role-assignment-badge" key={assignment.role_code} title="نشان پس از انتصاب پذیرفته‌شده نمایش داده می‌شود؛ مجوز از نقش فعال محاسبه می‌شود.">{assignment.role.symbol} {assignment.role.badge_label}</span>)}
           <div className="identity-divider" />
           <div className="identity-stat-row"><span><MessageCircle size={15} /> نظرها</span><b>{amounts.format(comments.length)}</b></div>
           <div className="identity-stat-row"><span><Heart size={15} /> همراهی‌ها</span><b>{amounts.format(supports.length)}</b></div>
@@ -74,6 +92,7 @@ export default function ProfilePage() {
         </aside>
 
         <div className="profile-main">
+          {appointments.some((appointment) => ["pending_approval", "pending_acceptance"].includes(appointment.status)) && <section className="profile-surface appointment-surface"><div className="profile-surface-heading"><div><span className="settings-heading-icon lilac"><BadgeCheck size={17} /></span><div><b>انتصاب‌ها</b><small>پذیرش سمت اختیاری است؛ جزئیات و مجوزها را بخوان.</small></div></div></div>{appointments.filter((appointment) => ["pending_approval", "pending_acceptance"].includes(appointment.status)).map((appointment) => <article className="appointment-card" key={appointment.assignment_id}><span className="appointment-badge">{appointment.symbol} {appointment.badge_label}</span><h3>{appointment.role_name}</h3><span className="appointment-status">{appointment.status === "pending_approval" ? "در انتظار تأییدهای لازم" : "در انتظار پاسخ تو"}</span><p>{appointment.appointment_message}</p><p><strong>مسئولیت:</strong> {appointment.duties}</p><p><strong>محدودیت:</strong> {appointment.limitations}</p><p><strong>دلیل انتصاب:</strong> {appointment.reason}</p><p><strong>مجوزهای این سمت:</strong> <span dir="ltr">{appointment.permission_list}</span></p>{appointment.status === "pending_acceptance" && <div className="appointment-actions"><button className="button button-primary" onClick={() => void respondToAppointment(appointment,true)}>پذیرش سمت</button><button className="button button-outline" onClick={() => void respondToAppointment(appointment,false)}>رد انتصاب</button></div>}</article>)}</section>}
           <div className="profile-heading"><span className="eyebrow"><span className="eyebrow-line" /> فضای شخصی تو</span><h2>همراهی‌ات را دنبال کن</h2><p>نامت را ویرایش کن و وضعیت نظرها و حمایت‌هایت را ببین.</p></div>
           {notice && <div className="notice notice-success"><Check size={15} />{notice}</div>}
           {error && <div className="notice notice-error">{error}</div>}

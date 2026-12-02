@@ -96,6 +96,7 @@ export default function HomePage() {
           <SiteHeader compact onDonate={openDonation} onQr={() => setQrOpen(true)} />
 
           <main className="home-feed" id="feed">
+            <div className="feed-community-links"><Link href="/projects" className="feed-dialogue-link"><span><BookOpenText size={17} /> پروژه‌های فرهنگی</span><strong>پروژه‌ها و راه مشارکت <ArrowUpLeft size={16} /></strong></Link><Link href="/dialogue" className="feed-dialogue-link"><span><BookOpenText size={17} /> پرسشی داری؟</span><strong>پرسش محرمانه و پیگیری پاسخ <ArrowUpLeft size={16} /></strong></Link></div>
             {role === "admin" && (
               <Link className="feed-admin-shortcut" href="/admin">
                 <span><Check size={13} /></span> انتشار اثر <ArrowUpLeft size={15} />

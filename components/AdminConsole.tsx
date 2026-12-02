@@ -314,6 +314,9 @@ export function AdminConsole() {
           })}
         </nav>
         <div className="admin-side-bottom">
+          <Link href="/admin/polls" className="back-site-link"><MessageCircle size={15} /> مدیریت نظرسنجی</Link>
+          <Link href="/admin/projects" className="back-site-link"><Home size={15} /> مدیریت پروژه‌ها</Link>
+          <Link href="/admin/dialogue" className="back-site-link"><MessageCircle size={15} /> میز کار پرسش‌وپاسخ</Link>
           <div className="secure-indicator"><span /><div><b>اتصال امن</b><small>سطح دسترسی مدیر</small></div></div>
           <Link href="/" className="back-site-link">بازگشت به سایت <ArrowLeft size={15} /></Link>
         </div>
