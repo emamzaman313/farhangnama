@@ -50,9 +50,11 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
         <Link href="/about" onClick={() => setMenuOpen(false)}>دربارهٔ فرهنگ‌نما</Link>
         <Link href="/participation" onClick={() => setMenuOpen(false)}>اصول گفت‌وگو</Link>
         <Link href="/dialogue" onClick={() => setMenuOpen(false)}>پرسش و پاسخ</Link>
+        <Link href="/chat" onClick={() => setMenuOpen(false)}>گفت‌وگوی زنده</Link>
         <Link href="/organization" onClick={() => setMenuOpen(false)}>همکاران و سمت‌ها</Link>
         <Link href="/projects" onClick={() => setMenuOpen(false)}>پروژه‌های فرهنگی</Link>
         <Link href="/polls" onClick={() => setMenuOpen(false)}>نظرسنجی‌ها</Link>
+        <Link href="/support" onClick={() => setMenuOpen(false)}>پشتیبانی خصوصی</Link>
         <Link href="/privacy" onClick={() => setMenuOpen(false)}>حریم خصوصی</Link>
         <Link href="/transparency" onClick={() => setMenuOpen(false)}>شفافیت کمک‌ها</Link>
       </nav>}

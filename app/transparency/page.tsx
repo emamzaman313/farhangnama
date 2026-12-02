@@ -1,16 +1,5 @@
-import { InfoPage } from "@/components/InfoPage";
+import type { Metadata } from "next";
+import { FinanceTransparency } from "@/components/FinanceTransparency";
 
-export const metadata = { title: "شفافیت کمک‌ها | فرهنگ‌نما", description: "روش فعلی ثبت و بررسی حمایت‌های مالی فرهنگ‌نما." };
-
-export default function TransparencyPage() {
-  return <InfoPage
-    eyebrow="حمایت مالی"
-    title="روش حمایت را روشن می‌گوییم"
-    summary="حمایت در نسخهٔ فعلی فرهنگ‌نما از راه کارت‌به‌کارت ثبت می‌شود و بررسی آن دستی است. درگاه آنلاین یا گزارش مالی عمومیِ قابل انتشار هنوز در سایت ثبت نشده است."
-    sections={[
-      { heading: "چه زمانی حمایت قطعی است؟", body: "ثبت درخواست یا واردکردن شناسهٔ انتقال به‌تنهایی به‌معنای تأیید دریافت وجه نیست. وضعیت درخواست تا بررسی مدیر در انتظار می‌ماند و پس از تطبیق به‌روز می‌شود." },
-      { heading: "گزارش عملکرد مالی", body: "در حال حاضر صورت‌حساب یا ارقام تجمیعیِ تأییدشده برای انتشار عمومی در این صفحه موجود نیست؛ بنابراین عددی دربارهٔ مبلغ جمع‌آوری‌شده یا هزینه‌ها نمایش نمی‌دهیم." },
-      { heading: "حمایت اختیاری است", body: "تماشای کارهای فرهنگی به حمایت مالی وابسته نیست. اطلاعات کارت و پیام حمایت را پیش از انتقال در پنجرهٔ حمایت سایت بررسی کن." },
-    ]}
-  />;
-}
+export const metadata: Metadata = { title: "شفافیت کمک‌ها | فرهنگ‌نما", description: "گزارش تجمیعی کمک‌های مالی تأییدشده و هزینه‌های ثبت‌شدهٔ فرهنگ‌نما." };
+export default function TransparencyPage() { return <FinanceTransparency />; }
