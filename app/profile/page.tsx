@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, BadgeCheck, Banknote, Check, Clock3, Flower2, Heart, LogOut, MessageCircle, Save, ShieldCheck, UserRound } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowUpRight, BadgeCheck, Banknote, Camera, Check, Clock3, Flower2, Heart, LogOut, MessageCircle, Save, ShieldCheck, UserRound } from "lucide-react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/Providers";
 import { supabase } from "@/lib/supabase";
+import { uploadMediaFile } from "@/lib/upload";
+import { BrandMark } from "@/components/BrandMark";
 import type { SupportRequest } from "@/lib/types";
 
 type MemberComment = { id: string; content: string; visible: boolean; created_at: string; posts?: { title: string } | null };
@@ -23,6 +25,8 @@ export default function ProfilePage() {
   const [roleBadges, setRoleBadges] = useState<RoleBadge[]>([]);
   const [appointments, setAppointments] = useState<RoleAppointment[]>([]);
   const [busy, setBusy] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarProgress, setAvatarProgress] = useState(0);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -62,6 +66,25 @@ export default function ProfilePage() {
     }
   };
 
+  const changeAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) { setError("عکس پروفایل باید JPG، PNG، WebP یا AVIF باشد."); return; }
+    if (file.size > 5 * 1024 * 1024) { setError("حجم عکس پروفایل باید کمتر از ۵ مگابایت باشد."); return; }
+    if (!supabase) { setError("اتصال فضای ذخیره‌سازی آماده نیست."); return; }
+    setError(""); setNotice(""); setAvatarUploading(true); setAvatarProgress(0);
+    try {
+      const avatarUrl = await uploadMediaFile(file, "avatars", setAvatarProgress);
+      const { error: updateError } = await supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", user.id);
+      if (updateError) throw updateError;
+      await refreshProfile();
+      setNotice("عکس پروفایل ذخیره شد.");
+    } catch {
+      setError("عکس بارگذاری نشد؛ اتصال اینترنت و دسترسی حساب را بررسی کن.");
+    } finally { setAvatarUploading(false); }
+  };
+
   const respondToAppointment = async (appointment: RoleAppointment, accept: boolean) => {
     if (!supabase) return;
     setError(""); setNotice("");
@@ -74,12 +97,12 @@ export default function ProfilePage() {
   return (
     <main className="profile-page">
       <header className="profile-topbar">
-        <Link className="brand-lockup" href="/"><span className="brand-mark"><Flower2 size={22} /></span><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span></Link>
+        <Link className="brand-lockup" href="/"><BrandMark /><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span></Link>
         <div className="profile-top-links">{role === "admin" && <Link href="/admin"><ShieldCheck size={15} /> اتاق فرمان <ArrowUpRight size={14} /></Link>}<Link href="/"><ArrowLeft size={15} /> برگشت به روایت‌ها</Link></div>
       </header>
       <div className="profile-layout">
         <aside className="profile-identity-card">
-          <span className="profile-avatar-large">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : <UserRound size={31} />}</span>
+          <span className="profile-avatar-large">{profile?.avatar_url ? <img src={profile.avatar_url} alt="تصویر پروفایل" /> : <UserRound size={31} />}{role === "admin" && <label className="profile-avatar-edit" title="تغییر عکس پروفایل"><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => void changeAvatar(event)} disabled={avatarUploading} aria-label="انتخاب عکس پروفایل" />{avatarUploading ? <span>{avatarProgress}٪</span> : <Camera size={15} />}</label>}</span>
           <span className="eyebrow">حساب همراه</span>
           <h1>{profile?.display_name || "همراه فرهنگ"}</h1>
           <p dir="ltr">{user.email}</p>

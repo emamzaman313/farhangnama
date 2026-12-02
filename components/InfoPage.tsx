@@ -1,6 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, Flower2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import Image from "next/image";
 import { ThemeControl } from "@/components/ThemeControl";
+
+type GalleryImage = { src: string; alt: string; caption: string };
 
 export type InfoSection = {
   heading: string;
@@ -13,17 +16,19 @@ export function InfoPage({
   title,
   summary,
   sections,
+  gallery,
 }: {
   eyebrow?: string;
   title: string;
   summary: string;
   sections: InfoSection[];
+  gallery?: GalleryImage[];
 }) {
   return (
     <main className="info-page">
       <header className="info-topbar">
         <Link className="brand-lockup" href="/" aria-label="فرهنگ‌نما، صفحهٔ اصلی">
-          <span className="brand-mark"><Flower2 size={22} /></span>
+          <span className="brand-mark"><Image className="brand-mark-image" src="/brandmark.jpg" alt="" width={64} height={64} /></span>
           <span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span>
         </Link>
         <div className="info-top-actions">
@@ -35,6 +40,7 @@ export function InfoPage({
         <span className="eyebrow"><span className="eyebrow-line" />{eyebrow}</span>
         <h1>{title}</h1>
         <p className="info-summary">{summary}</p>
+        {gallery && <div className="info-photo-gallery">{gallery.map((image, index) => <figure className={`info-photo-card photo-card-${index + 1}`} key={image.src}><Image src={image.src} alt={image.alt} fill sizes="(max-width: 700px) 100vw, 33vw" /><figcaption>{image.caption}</figcaption></figure>)}</div>}
         <div className="info-section-list">
           {sections.map((section) => (
             <section className="info-section" key={section.heading}>

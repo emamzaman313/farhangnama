@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { ArrowRight, Flower2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { AuthForm } from "@/components/AuthForm";
+import { BrandMark } from "@/components/BrandMark";
 
 export default function LoginPage() {
   return (
     <main className="auth-page">
       <div className="auth-page-top">
-        <Link className="brand-lockup" href="/"><span className="brand-mark"><Flower2 size={22} /></span><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span></Link>
+        <Link className="brand-lockup" href="/"><BrandMark /><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span></Link>
         <Link className="back-home-link" href="/"><ArrowRight size={15} /> بازگشت به سایت</Link>
       </div>
       <div className="auth-page-grid">

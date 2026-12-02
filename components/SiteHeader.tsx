@@ -3,7 +3,6 @@
 import Link from "next/link";
 import {
   ArrowUpLeft,
-  Flower2,
   HeartHandshake,
   Menu,
   QrCode,
@@ -13,6 +12,7 @@ import {
 import { useState } from "react";
 import { useSession } from "@/components/Providers";
 import { ThemeControl } from "@/components/ThemeControl";
+import { BrandMark } from "@/components/BrandMark";
 
 export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () => void; onQr: () => void; compact?: boolean }) {
   const { user, profile, role } = useSession();
@@ -21,7 +21,7 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
   return (
     <header className="site-header">
       <Link className="brand-lockup" href="/" aria-label="فرهنگ‌نما، صفحهٔ اصلی">
-        <span className="brand-mark"><Flower2 size={23} strokeWidth={1.8} /></span>
+        <BrandMark />
         <span className="brand-copy">
           <strong>فرهنگ‌نما</strong>
           <small>روایتِ کارهای خوب</small>

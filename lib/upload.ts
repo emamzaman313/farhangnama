@@ -5,7 +5,7 @@ const maxBytes = 150 * 1024 * 1024;
 
 export async function uploadMediaFile(
   file: File,
-  folder: "posts" | "music",
+  folder: "posts" | "music" | "avatars",
   onProgress: (percent: number) => void,
 ) {
   if (!supabase) throw new Error("اتصال Supabase آماده نیست.");

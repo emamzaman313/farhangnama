@@ -33,6 +33,7 @@ import { useSession } from "@/components/Providers";
 import { uploadMediaFile } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
+import { BrandMark } from "@/components/BrandMark";
 
 type AdminTab = "overview" | "publish" | "comments" | "support" | "settings" | "organization";
 type CommentRow = {
@@ -300,7 +301,7 @@ export function AdminConsole() {
   return (
     <main className="admin-layout">
       <aside className="admin-sidebar">
-        <Link href="/" className="admin-brand"><span className="brand-mark"><Shield size={20} /></span><span><b>اتاق فرمان</b><small>فرهنگ‌نما / مدیر</small></span></Link>
+        <Link href="/" className="admin-brand"><BrandMark /><span><b>اتاق فرمان</b><small>فرهنگ‌نما / مدیر</small></span></Link>
         <div className="admin-side-label">مدیریت جامعه</div>
         <nav className="admin-nav">
           {navItems.map((item) => {
@@ -315,6 +316,7 @@ export function AdminConsole() {
           })}
         </nav>
         <div className="admin-side-bottom">
+          <Link href="/admin/users" className="back-site-link"><UsersRound size={15} /> فهرست کاربران و آخرین ورود</Link>
           <Link href="/admin/polls" className="back-site-link"><MessageCircle size={15} /> مدیریت نظرسنجی</Link>
           <Link href="/admin/projects" className="back-site-link"><Home size={15} /> مدیریت پروژه‌ها</Link>
           <Link href="/admin/dialogue" className="back-site-link"><MessageCircle size={15} /> میز کار پرسش‌وپاسخ</Link>
@@ -335,7 +337,7 @@ export function AdminConsole() {
           </div>
           <div className="admin-top-actions">
             <span className="live-pill"><span /> سایت فعال</span>
-            <Link className="admin-avatar" href="/profile" title="پروفایل مدیر">{profile?.display_name?.[0] || "م"}</Link>
+            <Link className="admin-avatar" href="/profile" title="پروفایل مدیر">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile?.display_name?.[0] || "م"}</Link>
           </div>
         </header>
 

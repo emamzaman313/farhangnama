@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, BookOpenText, Check, Copy, LockKeyhole, MessageCircleQuestion, Search, Send } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -121,7 +122,11 @@ export default function DialoguePage() {
           <Link className="dialogue-small-link" href="/privacy">جزئیات حریم خصوصی <ArrowUpLeft size={14} /></Link>
         </div>
       </section>
-      <section className="faq-section"><div className="faq-heading"><div><span className="eyebrow">بانک پاسخ‌های بررسی‌شده</span><h2>پاسخ‌هایی که با <em>منبع</em> منتشر شده‌اند</h2></div><label className="faq-search"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جست‌وجو در پرسش‌ها" /></label></div>
+      <section className="dialogue-library-feature">
+        <Image src="/images/library-reader.jpg" alt="بانویی باحجاب میان قفسه‌های کتابخانه" fill sizes="(max-width: 760px) 100vw, 960px" />
+        <div className="dialogue-library-copy"><span>پرسش، آغازِ کشف است</span><h2>با یک سؤال، راهی به دانستن باز کن</h2><p>پرسش‌ها را آرام و محرمانه مطرح کن؛ پاسخ‌های عمومی فقط پس از بررسی و همراه با منبع منتشر می‌شوند.</p><a className="button button-secondary" href="#faq-archive">دیدن پاسخ‌های مستند <ArrowUpLeft size={15} /></a></div>
+      </section>
+      <section className="faq-section" id="faq-archive"><div className="faq-heading"><div><span className="eyebrow">بانک پاسخ‌های بررسی‌شده</span><h2>پاسخ‌هایی که با <em>منبع</em> منتشر شده‌اند</h2></div><label className="faq-search"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جست‌وجو در پرسش‌ها" /></label></div>
         {shownFaqs.length ? <div className="faq-list">{shownFaqs.map((faq) => <details className="faq-item" key={faq.id}><summary>{faq.question}<span>+</span></summary><p>{faq.answer}</p>{Array.isArray(faq.sources) && faq.sources.length > 0 && <div className="faq-sources"><strong>منابع:</strong>{faq.sources.map((source, i) => <span key={i}>{typeof source === "string" ? source : JSON.stringify(source)}</span>)}</div>}</details>)}</div> : <div className="faq-empty"><BookOpenText size={22} /><p>{search ? "پاسخ بررسی‌شده‌ای برای این عبارت پیدا نشد." : "هنوز پاسخ عمومیِ تأییدشده‌ای منتشر نشده است."}</p><small>پاسخ ساختگی یا تأییدنشده در این بخش نمایش داده نمی‌شود.</small></div>}
       </section>
     </div>
