@@ -109,11 +109,11 @@ export default function OrganizationAdminPage() {
   if (!user || role !== "admin") return <main className="workbench-shell"><h1>این بخش برای مدیران است</h1><Link href="/login" className="button button-primary">ورود به حساب</Link></main>;
 
   return <main className="workbench-shell">
-    <header className="workbench-header"><div><Link href="/admin" className="workbench-back">اتاق فرمان <ArrowUpLeft size={15} /></Link><h1>سازمان و انتصاب‌ها</h1><p>۶۳ سمت و مجوزهایشان؛ انتصاب‌ها تا پذیرش عضو دسترسی فعال نمی‌دهند.</p></div><button className="button button-outline" type="button" onClick={() => void load()}><RefreshCw size={15} /> تازه‌سازی</button></header>
+    <header className="workbench-header"><div><Link href="/admin" className="workbench-back">اتاق فرمان <ArrowUpLeft size={15} /></Link><h1>سازمان و انتصاب‌ها</h1><p>برای هر عضو سمت و محدوده تعیین کن؛ فعال‌شدن دسترسی پس از پذیرش عضو انجام می‌شود.</p></div><button className="button button-outline" type="button" onClick={() => void load()}><RefreshCw size={15} /> تازه‌سازی</button></header>
     {(error || notice) && <p className={error ? "dialogue-error" : "dialogue-notice"} role={error ? "alert" : "status"}>{error || notice}</p>}
     <div className="workbench-layout">
       <form className="dialogue-card workbench-form" onSubmit={(event) => void createAppointment(event)}>
-        <h2><UserPlus size={17} /> انتصاب تازه</h2>
+        <h2><UserPlus size={17} /> اعطای سمت به عضو</h2>
         <label>عضو<select required value={memberId} onChange={(event) => setMemberId(event.target.value)}><option value="">انتخاب عضو</option>{members.map((member) => <option key={member.id} value={member.id}>{member.display_name} · {member.id.slice(0, 8)}</option>)}</select></label>
         <label>سمت<select required value={roleCode} onChange={(event) => setRoleCode(event.target.value)}><option value="">انتخاب از کاتالوگ سمت‌ها</option>{roles.filter((item) => item.active).map((item) => <option key={item.code} value={item.code}>{item.symbol} {item.ordinal}. {item.name}</option>)}</select></label>
         {selectedRole && <div className="admin-note"><BadgeCheck size={16} /><span>{selectedRole.badge_label} · کد {selectedRole.code}{selectedRole.code === "role_01" ? " · نیازمند دو تأییدکنندهٔ جدا" : " · پذیرش توسط عضو لازم است"}</span></div>}
@@ -122,7 +122,7 @@ export default function OrganizationAdminPage() {
         <label>دلیل انتصاب<textarea required minLength={8} maxLength={1200} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
         <label>شروع اختیاری<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} /></label>
         <label>پایان اختیاری<input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} /></label>
-        <button className="button button-primary" disabled={busy || !roles.length || !members.length}><UserPlus size={15} />{busy ? "در حال ثبت…" : "ثبت انتصاب"}</button>
+        <button className="button button-primary" disabled={busy || !roles.length || !members.length}><UserPlus size={15} />{busy ? "در حال ثبت…" : "ثبت سمت برای عضو"}</button>
       </form>
       <section className="workbench-queue"><h2>انتصاب‌ها <small>{assignments.length}</small></h2>
         {assignments.map((item) => {
