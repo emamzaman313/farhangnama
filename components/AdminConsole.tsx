@@ -34,7 +34,7 @@ import { uploadMediaFile } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
 
-type AdminTab = "overview" | "publish" | "comments" | "support" | "settings";
+type AdminTab = "overview" | "publish" | "comments" | "support" | "settings" | "organization";
 type CommentRow = {
   id: string;
   post_id: string;
@@ -258,6 +258,7 @@ export function AdminConsole() {
   const navItems: { id: AdminTab; label: string; icon: typeof Home; count?: number }[] = [
     { id: "overview", label: "نمای کلی", icon: Home },
     { id: "publish", label: "انتشار روایت", icon: ImagePlus },
+    { id: "organization", label: "اعطای سمت", icon: UsersRound },
     { id: "comments", label: "نظرها", icon: MessageCircle, count: pendingCount },
     { id: "support", label: "حمایت‌ها", icon: HeartHandshake },
     { id: "settings", label: "تنظیمات سایت", icon: Settings2 },
@@ -305,7 +306,7 @@ export function AdminConsole() {
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
-              <button key={item.id} type="button" className={tab === item.id ? "active" : ""} onClick={() => { setTab(item.id); setError(""); setNotice(""); }}>
+              <button key={item.id} type="button" title={item.label} aria-label={item.label} className={tab === item.id ? "active" : ""} onClick={() => { if (item.id === "organization") { window.location.href = "/admin/organization"; return; } setTab(item.id); setError(""); setNotice(""); }}>
                 <Icon size={18} /><span>{item.label}</span>
                 {!!item.count && <small>{amountFormat.format(item.count)}</small>}
                 {tab === item.id && <ChevronLeft className="nav-arrow" size={15} />}
@@ -345,7 +346,10 @@ export function AdminConsole() {
             <section className="admin-overview">
               <div className="admin-greeting-row">
                 <div><span className="eyebrow">نگاهی به کارهای امروز</span><h1>از همین‌جا، روایت بعدی را بساز</h1><p>محتوا، گفت‌وگوها، پشتیبانی و صدای پس‌زمینه را در یک جا مدیریت کن.</p></div>
-                <button className="button button-primary" type="button" onClick={() => setTab("publish")}><ImagePlus size={17} /> انتشار روایت تازه</button>
+                <div className="admin-greeting-actions">
+                  <Link className="button button-outline" href="/admin/organization"><UsersRound size={17} /> مدیریت اعضا و اعطای سمت</Link>
+                  <button className="button button-primary" type="button" onClick={() => setTab("publish")}><ImagePlus size={17} /> انتشار روایت تازه</button>
+                </div>
               </div>
               <div className="admin-stat-grid">
                 <div className="admin-stat-card"><span className="stat-icon emerald"><FileImage size={19} /></span><small>روایت‌های ثبت‌شده</small><strong>{amountFormat.format(stats.posts)}</strong><span className="stat-meta">تصویر و ویدیو</span></div>
