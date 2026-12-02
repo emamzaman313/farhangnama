@@ -225,6 +225,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .ticket-messages article { padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
 .ticket-messages small { color:var(--muted); font-size:9px; }
 .ticket-messages p { margin:6px 0 0; font-size:11px; line-height:1.9; white-space:pre-wrap; }
+.project-ops { display:grid; gap:12px; margin-top:20px; }
+.project-ops > .workbench-header { padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); }
+.project-ops > .workbench-header h2 { display:flex; align-items:center; gap:7px; font-size:13px; }
+.project-ops > .workbench-header p { color:var(--muted); font-size:10px; }
+.project-ops > .workbench-header select,.task-admin-row select { max-width:280px; padding:9px; color:var(--ink); border:1px solid var(--line-strong); border-radius:9px; background:var(--surface); font-size:10px; }
+.task-admin-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.task-admin-row > div { min-width:0; }
 .project-admin-row { margin:8px 0; padding:12px; border:1px solid var(--line); border-radius:12px; }
 .project-admin-row h3 { margin:0; font-size:12px; }
 .project-admin-row p { color:var(--muted); font-size:10px; }
