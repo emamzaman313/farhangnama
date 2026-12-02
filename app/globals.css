@@ -201,6 +201,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .workbench-header h1 { margin:6px 0 2px; font-size:23px; }
 .workbench-header p { margin:0; color:var(--muted); font-size:11px; }
 .workbench-layout { display:grid; grid-template-columns:minmax(260px,.8fr) minmax(0,1.4fr); gap:14px; align-items:start; }
+.role-catalog { margin-top:16px; }
+.role-catalog-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:10px; }
+.role-catalog-grid article { display:flex; align-items:center; gap:9px; min-width:0; padding:10px; border:1px solid var(--line); border-radius:11px; background:var(--surface); }
+.role-catalog-grid article > span { font-size:17px; }
+.role-catalog-grid article div { display:grid; min-width:0; gap:3px; }
+.role-catalog-grid article b { overflow:hidden; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.role-catalog-grid article small,.role-catalog-grid article code { color:var(--muted); font-size:8px; }
+.role-catalog-grid article code { margin-inline-start:auto; }
+.operations-tabs { display:flex; flex-wrap:wrap; gap:7px; margin:14px 0; padding:5px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); }
+.operations-tabs button { padding:9px 13px; border:0; border-radius:9px; color:var(--muted); background:transparent; font:inherit; font-size:11px; cursor:pointer; }
+.operations-tabs button.active { color:var(--ink); background:var(--surface); box-shadow:0 1px 5px #00000012; }
+.submission-preview { max-height:150px; overflow:auto; white-space:pre-wrap; }
+.editorial-review-actions { display:grid; gap:8px; margin-top:10px; }
+.editorial-review-actions label { display:grid; gap:5px; font-size:10px; }
+.editorial-review-actions input { padding:9px; color:var(--ink); border:1px solid var(--line-strong); border-radius:9px; background:var(--surface); font-size:10px; }
+.ticket-select { display:grid; width:100%; gap:5px; text-align:start; border:0; color:var(--ink); background:transparent; cursor:pointer; }
+.ticket-select b { font-size:11px; }
+.ticket-select small { color:var(--muted); font-size:9px; }
+.ticket-row.selected { border-color:var(--accent); }
+.ticket-thread { display:grid; gap:10px; }
+.ticket-messages { display:grid; gap:8px; max-height:500px; overflow:auto; }
+.ticket-messages article { padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
+.ticket-messages small { color:var(--muted); font-size:9px; }
+.ticket-messages p { margin:6px 0 0; font-size:11px; line-height:1.9; white-space:pre-wrap; }
 .project-admin-row { margin:8px 0; padding:12px; border:1px solid var(--line); border-radius:12px; }
 .project-admin-row h3 { margin:0; font-size:12px; }
 .project-admin-row p { color:var(--muted); font-size:10px; }
@@ -246,7 +270,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (max-width:760px) { .dialogue-wrap { padding:30px 0 0; } .dialogue-grid { grid-template-columns:1fr; } .dialogue-card { padding:18px; } .faq-heading { align-items:stretch; flex-direction:column; } .faq-search { width:100%; } .role-grid { grid-template-columns:1fr; } }
 @media (max-width:760px) { .feed-community-links { grid-template-columns:1fr; gap:0; } .projects-grid { grid-template-columns:1fr; } }
 @media (max-width:760px) { .poll-card dl { grid-template-columns:1fr; } }
-@media (max-width:760px) { .workbench-layout { grid-template-columns:1fr; } .workbench-header { align-items:flex-start; flex-direction:column; } .workbench-shell { padding:14px; } }
+@media (max-width:760px) { .workbench-layout { grid-template-columns:1fr; } .workbench-header { align-items:flex-start; flex-direction:column; } .workbench-shell { padding:14px; } .role-catalog-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:440px) { .role-catalog-grid { grid-template-columns:1fr; } }
 
 .site-shell { position: relative; min-height: 100vh; overflow: hidden; }
 .site-frame { position: relative; z-index: 1; width: min(1320px, calc(100% - 56px)); margin: 0 auto; }

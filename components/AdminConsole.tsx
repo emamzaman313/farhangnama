@@ -317,6 +317,8 @@ export function AdminConsole() {
           <Link href="/admin/polls" className="back-site-link"><MessageCircle size={15} /> مدیریت نظرسنجی</Link>
           <Link href="/admin/projects" className="back-site-link"><Home size={15} /> مدیریت پروژه‌ها</Link>
           <Link href="/admin/dialogue" className="back-site-link"><MessageCircle size={15} /> میز کار پرسش‌وپاسخ</Link>
+          <Link href="/admin/organization" className="back-site-link"><UsersRound size={15} /> سازمان و انتصاب‌ها</Link>
+          <Link href="/admin/operations" className="back-site-link"><BadgeCheck size={15} /> محتوا و پشتیبانی</Link>
           <div className="secure-indicator"><span /><div><b>اتصال امن</b><small>سطح دسترسی مدیر</small></div></div>
           <Link href="/" className="back-site-link">بازگشت به سایت <ArrowLeft size={15} /></Link>
         </div>
