@@ -46,7 +46,7 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
       </nav>}
 
       {compact && menuOpen && <nav id="compact-site-navigation" className="compact-site-navigation" aria-label="صفحه‌های فرهنگ‌نما">
-        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}>مدیریت و انتشار اثر</Link>
+        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}>مدیریت و انتشار اثر</Link>}
         <Link href="/" onClick={() => setMenuOpen(false)}>روایت‌های فرهنگی</Link>
         <Link href="/about" onClick={() => setMenuOpen(false)}>دربارهٔ فرهنگ‌نما</Link>
         <Link href="/participation" onClick={() => setMenuOpen(false)}>اصول گفت‌وگو</Link>
