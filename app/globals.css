@@ -1441,7 +1441,23 @@ select.plain-input { appearance: auto; }
 .compact-site-navigation { position: absolute; z-index: 31; top: calc(100% + 8px); inset-inline-end: 0; display: grid; gap: 2px; width: min(245px, calc(100vw - 30px)); padding: 7px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: var(--shadow-small); }
 .compact-site-navigation a { padding: 10px 12px; border-radius: 10px; color: var(--ink-soft); font-size: 12px; transition: background .2s ease, color .2s ease; }
 .compact-site-navigation a:hover { color: var(--green); background: var(--surface-2); }
-.home-feed-mode .header-support-compact { display: none; }
+.home-feed-mode .header-support-compact {
+  display: inline-flex;
+  min-height: 42px;
+  padding-inline: 16px;
+  color: #17231a;
+  border: 1px solid #f4c96b;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffe49a, #f3b83f 58%, #e69b2e);
+  box-shadow: 0 7px 22px rgb(191 126 26 / 34%), inset 0 1px 0 rgb(255 255 255 / 70%);
+  font-size: 12px;
+  font-weight: 900;
+}
+.home-feed-mode .header-support-compact:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgb(191 126 26 / 42%), inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+.home-feed-mode .header-support-compact svg { width: 18px; height: 18px; stroke-width: 2.5; }
 .home-feed-mode .login-button,
 .home-feed-mode .profile-pill {
   min-height: 37px;
@@ -1564,6 +1580,8 @@ html[data-theme="dark"] .home-feed-mode .story-card-footer { background: #101812
   .home-feed-mode .header-actions { gap: 4px; }
   .home-feed-mode .header-actions .icon-button,
   .home-feed-mode .compact-qr-button { width: 33px; height: 33px; border-radius: 10px; }
+  .home-feed-mode .header-support-compact { min-height: 33px; padding-inline: 8px; gap: 4px; border-radius: 10px; font-size: 8px; }
+  .home-feed-mode .header-support-compact svg { width: 13px; height: 13px; }
   .home-feed-mode .login-button,
   .home-feed-mode .profile-pill { min-height: 33px; padding-inline: 8px; font-size: 8px; }
   .home-feed-mode .home-feed { height: calc(100svh - 70px); min-height: 0; }
