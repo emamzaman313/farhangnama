@@ -74,7 +74,7 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
         </button>}
         <ThemeControl />
         {compact && <button className="icon-button compact-qr-button" type="button" aria-label="نمایش کد QR تراکت" onClick={onQr}><QrCode size={17} /></button>}
-        <button className={"support-button" + (compact ? " header-support-compact" : "")} type="button" onClick={onDonate}>
+        <button className={"support-button" + (compact ? " header-support-compact" : "")} type="button" onClick={onDonate} aria-label="حمایت مالی">
           <HeartHandshake size={17} />
           <span>حمایت مالی</span>
         </button>
@@ -88,7 +88,7 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
             <ArrowUpLeft size={15} />
           </Link>
         ) : (
-          <Link className="login-button" href="/login">
+          <Link className="login-button" href="/login" aria-label="ورود / عضویت">
             <span>ورود / عضویت</span>
             <ArrowUpLeft size={16} />
           </Link>

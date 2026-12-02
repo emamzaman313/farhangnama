@@ -44,6 +44,7 @@ export function PostCard({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [liked, setLiked] = useState(false);
   const [likes, setLikes] = useState(post.reaction_count || 0);
+  const [reactionPending, setReactionPending] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [videoTime, setVideoTime] = useState(0);
@@ -61,21 +62,30 @@ export function PostCard({
     }
   }, [post.reaction_user_ids, user]);
 
+  useEffect(() => {
+    setLikes(post.reaction_count || 0);
+  }, [post.reaction_count]);
+
   const toggleLike = async () => {
     if (!user) {
       onRequestSignIn();
       return;
     }
-    if (!supabase) return;
+    if (!supabase || reactionPending) return;
     const next = !liked;
+    setReactionPending(true);
     setLiked(next);
     setLikes((current) => Math.max(0, current + (next ? 1 : -1)));
-    const { error } = next
-      ? await supabase.from("post_reactions").insert({ post_id: post.id, user_id: user.id })
-      : await supabase.from("post_reactions").delete().eq("post_id", post.id).eq("user_id", user.id);
-    if (error) {
+    try {
+      const { error } = next
+        ? await supabase.from("post_reactions").insert({ post_id: post.id, user_id: user.id })
+        : await supabase.from("post_reactions").delete().eq("post_id", post.id).eq("user_id", user.id);
+      if (error) throw error;
+    } catch {
       setLiked(!next);
       setLikes((current) => Math.max(0, current + (next ? -1 : 1)));
+    } finally {
+      setReactionPending(false);
     }
   };
 
@@ -191,7 +201,7 @@ export function PostCard({
           )}
 
           <div className="story-interactions">
-            <button className={"story-action" + (liked ? " is-liked" : "")} type="button" onClick={() => void toggleLike()} aria-label={liked ? "برداشتن پسند" : "پسندیدن"}>
+            <button className={"story-action" + (liked ? " is-liked" : "")} type="button" onClick={() => void toggleLike()} aria-label={liked ? "برداشتن پسند" : "پسندیدن"} aria-busy={reactionPending} disabled={reactionPending}>
               <span className="story-action-icon"><Heart size={20} fill={liked ? "currentColor" : "none"} /></span>
               <small>{likes ? Intl.NumberFormat("fa-IR").format(likes) : "پسند"}</small>
             </button>

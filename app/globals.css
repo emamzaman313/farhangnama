@@ -1560,6 +1560,59 @@ select.plain-input { appearance: auto; }
   backdrop-filter: blur(16px);
 }
 
+/* Keep the community shortcuts and story feed inside the same responsive viewport. */
+.home-feed-mode .home-feed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: calc(100svh - 80px);
+  min-height: 0;
+  padding-bottom: 8px;
+}
+.home-feed-mode .feed-community-links {
+  flex: none;
+  width: min(720px, calc(100% - 32px));
+  margin: 0 auto 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.home-feed-mode .feed-community-links .feed-dialogue-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 62px;
+  margin: 0;
+  padding: 10px 13px;
+}
+.home-feed-mode .feed-dialogue-link > span,
+.home-feed-mode .feed-dialogue-link > strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.home-feed-mode .feed-dialogue-link > span { color: var(--green); font-size: 11px; font-weight: 700; }
+.home-feed-mode .feed-dialogue-link > strong { justify-content: flex-end; gap: 3px; font-size: 10px; text-align: end; }
+.home-feed-mode .stories-viewport {
+  flex: 1;
+  width: min(760px, 100%);
+  height: auto;
+  min-height: 0;
+  padding: 0 12px 8px;
+}
+.home-feed-mode .story-card {
+  flex: none;
+  height: 100%;
+  min-height: 0;
+}
+.home-feed-mode .feed-loading-card,
+.home-feed-mode .feed-empty-card {
+  flex: none;
+  height: 100%;
+  min-height: 0;
+}
+
 html[data-theme="dark"] .home-feed-mode.site-shell {
   background:
     radial-gradient(ellipse at 50% -26%, rgba(83, 173, 158, .12), transparent 56%),
@@ -1569,6 +1622,26 @@ html[data-theme="dark"] .home-feed-mode .story-card { border-color: rgba(233, 25
 html[data-theme="dark"] .home-feed-mode .story-card-footer { background: #101812; }
 
 @media (max-width: 620px) {
+  .home-feed-mode .home-feed { height: calc(100svh - 70px); gap: 5px; }
+  .home-feed-mode .feed-community-links {
+    width: calc(100% - 14px);
+    gap: 6px;
+    margin-bottom: 0;
+  }
+  .home-feed-mode .feed-community-links .feed-dialogue-link {
+    min-height: 58px;
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 7px 9px;
+    border-radius: 12px;
+  }
+  .home-feed-mode .feed-dialogue-link > span { gap: 4px; font-size: 9px; }
+  .home-feed-mode .feed-dialogue-link > span svg { width: 14px; height: 14px; }
+  .home-feed-mode .feed-dialogue-link > strong { justify-content: flex-start; font-size: 8px; line-height: 1.4; text-align: start; }
+  .home-feed-mode .feed-dialogue-link > strong svg { display: none; }
+  .home-feed-mode .stories-viewport { width: 100%; padding: 0 7px 8px; }
   .home-feed-mode .site-header {
     top: 7px;
     width: calc(100% - 14px);
@@ -1628,4 +1701,21 @@ html[data-theme="dark"] .home-feed-mode .story-card-footer { background: #101812
   .info-section h2 { font-size: 15px; }
   .info-section p, .info-section ul { font-size: 12px; }
   .info-footer { align-items: flex-start; flex-direction: column; font-size: 10px; }
+  .home-feed-mode .story-card,
+  .home-feed-mode .feed-loading-card,
+  .home-feed-mode .feed-empty-card { height: 100%; min-height: 0; }
+}
+@media (max-width: 360px) {
+  .home-feed-mode .site-header { padding-inline: 6px; }
+  .home-feed-mode .header-actions { gap: 3px; }
+  .home-feed-mode .header-support-compact,
+  .home-feed-mode .login-button {
+    width: 33px;
+    min-width: 33px;
+    padding: 0;
+    justify-content: center;
+  }
+  .home-feed-mode .header-support-compact > span,
+  .home-feed-mode .login-button > span { display: none; }
+  .home-feed-mode .login-button svg { width: 14px; }
 }
