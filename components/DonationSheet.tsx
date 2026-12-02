@@ -88,11 +88,23 @@ export function DonationSheet({
           <>
             <h2 id="donation-title">با همراهی تو، کار فرهنگی ادامه پیدا می‌کند</h2>
             <p className="donation-lede">{settings?.donation_message || "هر همراهی، به یک قدم تازه در محله تبدیل می‌شود."}</p>
+            <div className="transfer-card">
+              <div className="transfer-card-top"><span className="bank-chip">{settings?.bank_name || "اطلاعات پرداخت"}</span><span>انتقال امنِ کارت‌به‌کارت</span></div>
+              <div className="card-number-row">
+                <strong dir="ltr">{card ? card.replace(/(\d{4})(?=\d)/g, "$1  ") : "شماره کارت را مدیر تنظیم می‌کند"}</strong>
+                {card && <button className="copy-button" type="button" onClick={() => void copyCard()} aria-label="کپی شماره کارت">{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "کپی شد" : "کپی"}</button>}
+              </div>
+              <div className="transfer-meta">
+                <span>به نام <b>{settings?.card_holder || "هنوز تنظیم نشده"}</b></span>
+                {settings?.iban && <span>شبا <b dir="ltr">{settings.iban}</b></span>}
+              </div>
+            </div>
+
             {!user ? (
               <div className="support-login-card">
                 <span className="lock-icon"><LockKeyhole size={22} /></span>
-                <strong>برای حمایت، یک حساب لازم است</strong>
-                <p>ورود کمک می‌کند درخواستت را پیگیری کنیم و رسید پرداختت را به حساب خودت وصل کنیم.</p>
+                <strong>شماره کارت را دیدی؟</strong>
+                <p>می‌توانی انتقال را انجام بدهی. برای ثبت مبلغ و شماره پیگیری و دیدن وضعیت حمایت، وارد حساب شو.</p>
                 <Link className="button button-primary full-button" href="/login?mode=signup" onClick={onClose}>ورود یا عضویت <ArrowLeft size={17} /></Link>
               </div>
             ) : (
@@ -114,17 +126,6 @@ export function DonationSheet({
                   <span>یا مبلغ دلخواه را وارد کن</span>
                   <span className="input-shell"><Sparkles size={16} /><input inputMode="numeric" value={customAmount} onChange={(event) => setCustomAmount(event.target.value.replace(/[^\d]/g, ""))} placeholder="مثلاً ۱۵۰۰۰۰" /></span>
                 </label>
-                <div className="transfer-card">
-                  <div className="transfer-card-top"><span className="bank-chip">{settings?.bank_name || "اطلاعات پرداخت"}</span><span>انتقال امنِ کارت‌به‌کارت</span></div>
-                  <div className="card-number-row">
-                    <strong dir="ltr">{card ? card.replace(/(\d{4})(?=\d)/g, "$1  ") : "شماره کارت را مدیر تنظیم می‌کند"}</strong>
-                    {card && <button className="copy-button" type="button" onClick={() => void copyCard()} aria-label="کپی شماره کارت">{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? "کپی شد" : "کپی"}</button>}
-                  </div>
-                  <div className="transfer-meta">
-                    <span>به نام <b>{settings?.card_holder || "هنوز تنظیم نشده"}</b></span>
-                    {settings?.iban && <span>شبا <b dir="ltr">{settings.iban}</b></span>}
-                  </div>
-                </div>
                 <label className="field">
                   <span>شماره پیگیری (پس از انتقال)</span>
                   <span className="input-shell"><input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="اختیاری؛ بعداً هم می‌توانی ثبت کنی" /></span>
