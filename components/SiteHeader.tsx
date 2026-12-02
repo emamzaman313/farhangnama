@@ -40,7 +40,7 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
       {!compact && <nav className={"header-nav" + (menuOpen ? " open" : "")} aria-label="فهرست اصلی">
         <a href="#feed" onClick={() => setMenuOpen(false)}>روایت‌ها</a>
         <a href="#about" onClick={() => setMenuOpen(false)}>دربارهٔ ما</a>
-        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}><Shield size={15} /> پنل مدیریت</Link>
+        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}><Shield size={15} /> پنل مدیریت</Link>}
         <button type="button" onClick={() => { onQr(); setMenuOpen(false); }}>
           <QrCode size={16} /> کدِ تراکت
         </button>
