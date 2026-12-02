@@ -40,13 +40,14 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
       {!compact && <nav className={"header-nav" + (menuOpen ? " open" : "")} aria-label="فهرست اصلی">
         <a href="#feed" onClick={() => setMenuOpen(false)}>روایت‌ها</a>
         <a href="#about" onClick={() => setMenuOpen(false)}>دربارهٔ ما</a>
+        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}><Shield size={15} /> پنل مدیریت</Link>
         <button type="button" onClick={() => { onQr(); setMenuOpen(false); }}>
           <QrCode size={16} /> کدِ تراکت
         </button>
       </nav>}
 
       {compact && menuOpen && <nav id="compact-site-navigation" className="compact-site-navigation" aria-label="صفحه‌های فرهنگ‌نما">
-        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}>مدیریت و انتشار اثر</Link>}
+        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}><Shield size={15} /> پنل مدیریت</Link>}
         <Link href="/" onClick={() => setMenuOpen(false)}>روایت‌های فرهنگی</Link>
         <Link href="/about" onClick={() => setMenuOpen(false)}>دربارهٔ فرهنگ‌نما</Link>
         <Link href="/participation" onClick={() => setMenuOpen(false)}>اصول گفت‌وگو</Link>
