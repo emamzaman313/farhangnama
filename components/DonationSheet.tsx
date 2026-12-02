@@ -76,7 +76,7 @@ export function DonationSheet({
     }}>
       <section className="donation-sheet modal-panel" role="dialog" aria-modal="true" aria-labelledby="donation-title">
         <button className="modal-close icon-button" type="button" aria-label="بستن" onClick={onClose}><X size={18} /></button>
-        <span className="modal-kicker"><HeartHandshake size={15} /> همراهی برای ادامهٔ راه</span>
+        <span className="modal-kicker"><HeartHandshake size={15} /> حمایت از برنامه‌ها و کارهای فرهنگی</span>
         {done ? (
           <div className="donation-success">
             <span className="success-orb"><Check size={30} /></span>
@@ -86,7 +86,7 @@ export function DonationSheet({
           </div>
         ) : (
           <>
-            <h2 id="donation-title">یک سهمِ کوچک، یک اثرِ ماندگار</h2>
+            <h2 id="donation-title">با همراهی تو، کار فرهنگی ادامه پیدا می‌کند</h2>
             <p className="donation-lede">{settings?.donation_message || "هر همراهی، به یک قدم تازه در محله تبدیل می‌شود."}</p>
             {!user ? (
               <div className="support-login-card">
