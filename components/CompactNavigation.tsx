@@ -20,6 +20,16 @@ export function CompactNavigation() {
       ...(user ? [{ href: "/?view=saved", label: "روایت‌های ذخیره‌شده" }] : []),
       { href: "/discover", label: "جست‌وجوی همهٔ بخش‌ها" },
     ] },
+    { title: "فضای همراه", links: [
+      { href: "/account", label: "خانهٔ همراه" },
+      { href: "/profile", label: "بیوگرافی و پنل کاربری" },
+      ...(user ? [{ href: `/people/${user.id}`, label: "رزومهٔ فرهنگی من" }] : []),
+      { href: "/notifications", label: "مرکز اعلان‌ها" },
+      { href: "/library", label: "کتابخانهٔ من" },
+      { href: "/my-work", label: "مشارکت و وظایف من" },
+      { href: "/studio", label: "کارگاه تولید محتوا" },
+      { href: "/support-center", label: "پشتیبانی و حریم خصوصی" },
+    ] },
     { title: "مشارکت و همراهی", links: [
       { href: "/dialogue", label: "پرسش و پاسخ" },
       { href: "/chat", label: "گفت‌وگوی زنده" },
