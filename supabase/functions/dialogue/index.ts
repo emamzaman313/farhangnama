@@ -18,6 +18,17 @@ const randomToken = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 };
+const memberIsRestricted = async (request: Request): Promise<boolean | null> => {
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return false;
+  const { data: authData } = await admin.auth.getUser(token);
+  const userId = authData.user?.id;
+  if (!userId) return false;
+  const { data, error } = await admin.from("member_admin_actions").select("id").eq("user_id", userId)
+    .in("action_type", ["ban", "mute"]).is("revoked_at", null)
+    .or("expires_at.is.null,expires_at.gt." + new Date().toISOString()).limit(1).maybeSingle();
+  return error ? null : Boolean(data);
+};
 const rateKey = async (request: Request, action: Action) => {
   const ip = (request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown").split(",")[0].trim();
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(serviceKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -79,6 +90,11 @@ Deno.serve(async (request: Request) => {
   try { input = await request.json(); } catch { return json({ error: "متن درخواست خوانا نیست." }, 400); }
   const action = input.action as Action;
   if (!["create", "lookup", "reply", "poll_vote", "poll_results", "finance_summary", "chat_check", "chat_start", "chat_guest_reply", "chat_guest_poll", "chat_end"].includes(action)) return json({ error: "درخواست نامعتبر است." }, 400);
+  if (["create", "reply", "poll_vote", "chat_start", "chat_guest_reply"].includes(action)) {
+    const restricted = await memberIsRestricted(request);
+    if (restricted === true) return json({ error: "به دلیل محدودیت فعال حساب، ثبت فعالیت ممکن نیست." }, 403);
+    if (restricted === null) return json({ error: "بررسی وضعیت حساب انجام نشد. کمی بعد دوباره تلاش کن." }, 503);
+  }
   const rateAction: RateAction = action === "poll_vote" || action === "poll_results" || action === "finance_summary" ? "poll"
     : action === "chat_guest_reply" ? "chat_reply" : action === "chat_guest_poll" || action === "chat_check" ? "chat_poll" : action;
   if (!await rateLimit(request, rateAction)) return json({ error: "تعداد درخواست‌ها زیاد شده. کمی بعد دوباره تلاش کن." }, 429);

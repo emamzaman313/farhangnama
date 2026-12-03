@@ -1,81 +1,39 @@
 "use client";
-
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Clock3, LoaderCircle, RefreshCw, Search, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowUpRight, Ban, Bell, Clock3, LoaderCircle, Mail, MessageSquareWarning, RefreshCw, Search, ShieldAlert, ShieldCheck, UserRound, UsersRound, VolumeX, X } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeControl } from "@/components/ThemeControl";
 import { useSession } from "@/components/Providers";
 import { supabase } from "@/lib/supabase";
 
-type AdminUser = {
-  id: string;
-  email: string;
-  createdAt: string;
-  lastSignInAt: string | null;
-  profile: { display_name: string; avatar_url: string | null };
-};
-type UserPage = { users: AdminUser[]; page: number; nextPage: number | null };
-
-const faDate = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" });
-const faNumber = new Intl.NumberFormat("fa-IR");
-
-export function AdminUsers() {
-  const { user, role, loading: sessionLoading } = useSession();
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<UserPage>({ users: [], page: 1, nextPage: null });
-  const [search, setSearch] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const loadUsers = useCallback(async () => {
-    if (!supabase || role !== "admin") return;
-    setBusy(true); setError("");
-    const { data, error: invokeError } = await supabase.functions.invoke("admin-users", { body: { page, perPage: 30 } });
-    if (invokeError || data?.error || !Array.isArray(data?.users)) {
-      setError(data?.error || "فهرست کاربران بارگیری نشد. دوباره تلاش کن.");
-    } else {
-      setResult(data as UserPage);
-    }
-    setBusy(false);
-  }, [page, role]);
-
-  useEffect(() => { void loadUsers(); }, [loadUsers]);
-  const shownUsers = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("fa-IR");
-    return result.users.filter((item) => !term || `${item.profile.display_name} ${item.email}`.toLocaleLowerCase("fa-IR").includes(term));
-  }, [result.users, search]);
-
-  if (sessionLoading) return <main className="admin-loading"><span className="spinner" /><span>دسترسی مدیر بررسی می‌شود…</span></main>;
-  if (!user || role !== "admin") return <main className="admin-gate"><div className="admin-gate-card"><span className="auth-icon"><ShieldCheck size={23} /></span><span className="eyebrow">فهرست خصوصی</span><h1>این بخش مخصوص مدیر است</h1><p>برای دیدن حساب‌ها باید با حساب مدیر وارد شوی.</p><Link className="button button-primary full-button" href="/admin">بازگشت به پنل مدیریت <ArrowLeft size={16} /></Link></div></main>;
-
-  return (
-    <main className="admin-users-page">
-      <header className="admin-users-topbar">
-        <Link className="brand-lockup" href="/"><BrandMark /><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>مدیریت جامعه</small></span></Link>
-        <div><ThemeControl /><Link className="button button-secondary" href="/admin">بازگشت به پنل <ArrowLeft size={15} /></Link></div>
-      </header>
-      <section className="admin-users-content">
-        <div className="admin-users-heading"><span className="eyebrow"><UsersRound size={15} /> اعضای فرهنگ‌نما</span><h1>حساب‌ها و آخرین ورود</h1><p>زمان آخرین ورود از سوابق احراز هویت خوانده می‌شود و ممکن است برای حسابی که هنوز وارد نشده خالی باشد.</p></div>
-        <div className="admin-users-toolbar"><label className="admin-users-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="جست‌وجو با نام یا ایمیل" /></label><span className="admin-users-count">{faNumber.format(shownUsers.length)} کاربر در این صفحه</span><button className="button button-secondary" type="button" onClick={() => void loadUsers()} disabled={busy}>{busy ? <LoaderCircle className="spin" size={15} /> : <RefreshCw size={15} />} تازه‌سازی</button></div>
-        {error && <div className="notice notice-error" role="alert">{error}</div>}
-        <section className="admin-users-list" aria-label="فهرست حساب‌های کاربران">
-          {busy && !result.users.length ? <div className="admin-users-empty"><LoaderCircle className="spin" size={24} /><span>در حال دریافت فهرست امن کاربران…</span></div>
-            : shownUsers.length ? shownUsers.map((item) => <article className="admin-user-row" key={item.id}>
-              <span className="admin-user-avatar">{item.profile.avatar_url ? <img src={item.profile.avatar_url} alt="" /> : <UserRound size={20} />}</span>
-              <div className="admin-user-identity"><strong>{item.profile.display_name || "همراه فرهنگ"}</strong><span dir="ltr">{item.email || "ایمیل ثبت نشده"}</span><small>عضویت: {dateLabel(item.createdAt)}</small></div>
-              <div className="admin-user-last-login"><span><Clock3 size={15} /> آخرین ورود</span><b>{item.lastSignInAt ? dateLabel(item.lastSignInAt) : "هنوز وارد نشده"}</b></div>
-              <span className="admin-user-id" title={item.id}>{item.id.slice(0, 8)}…</span>
-            </article>)
-              : <div className="admin-users-empty"><UsersRound size={24} /><span>{search ? "کاربری با این عبارت پیدا نشد." : "کاربری در این صفحه نیست."}</span></div>}
-        </section>
-        <div className="admin-users-pagination"><button className="button button-secondary" type="button" disabled={page <= 1 || busy} onClick={() => setPage((value) => Math.max(1, value - 1))}><ArrowUpRight size={15} /> قبلی</button><span>صفحهٔ {faNumber.format(page)}</span><button className="button button-secondary" type="button" disabled={!result.nextPage || busy} onClick={() => setPage(result.nextPage || page + 1)}>بعدی <ArrowUpRight className="admin-next-arrow" size={15} /></button></div>
-      </section>
-    </main>
-  );
+type AdminUser={id:string;email:string;createdAt:string;lastSignInAt:string|null;profile:{display_name:string;avatar_url:string|null};restrictions?:{ban:boolean;mute:boolean}};
+type Action="ban"|"mute"|"warning"|"announcement"|"detail";
+type Detail={user:{id:string;email:string;createdAt:string;lastSignInAt:string|null;emailConfirmedAt:string|null};activity:{activeSeconds:number;lastSeenAt:string|null};counts:Record<string,number|null>;sessions:{ip:string;last_active_at:string}[];actions:{id:string;action_type:string;body:string;reason:string;created_at:string;expires_at:string|null;acknowledged_at:string|null}[]};
+const faDate=new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"});const faNumber=new Intl.NumberFormat("fa-IR");
+const names:Record<Action,string>={ban:"بن عضو",mute:"میوت عضو",warning:"ارسال اخطار",announcement:"اعلامیهٔ خصوصی",detail:"جزئیات عضو"};
+const durations=[[3600,"۱ ساعت"],[43200,"۱۲ ساعت"],[86400,"۱ روز"],[604800,"۷ روز"],[2592000,"۳۰ روز"]] as const;
+export function AdminUsers(){
+ const {user,role,loading:sessionLoading}=useSession();const [page,setPage]=useState(1);const [users,setUsers]=useState<AdminUser[]>([]);const [nextPage,setNextPage]=useState<number|null>(null);
+ const [search,setSearch]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [selected,setSelected]=useState<{item:AdminUser;action:Action}|null>(null);const [detail,setDetail]=useState<Detail|null>(null);
+ const [durationSeconds,setDurationSeconds]=useState(86400);const [permanent,setPermanent]=useState(false);const [reason,setReason]=useState("");const [title,setTitle]=useState("");const [body,setBody]=useState("");
+ const load=useCallback(async()=>{if(!supabase||role!=="admin")return;setBusy(true);setError("");const {data,error:e}=await supabase.functions.invoke("admin-users",{body:{action:"list",page,perPage:30}});if(e||data?.error){setError(data?.error||"فهرست بارگیری نشد.");}else{setUsers(data.users||[]);setNextPage(data.nextPage||null);}setBusy(false);},[page,role]);
+ useEffect(()=>{void load();},[load]);const shown=useMemo(()=>{const q=search.trim().toLocaleLowerCase("fa-IR");return users.filter(x=>!q||(x.profile.display_name+" "+x.email).toLocaleLowerCase("fa-IR").includes(q));},[users,search]);
+ const open=(item:AdminUser,action:Action)=>{setSelected({item,action});setDetail(null);setError("");setTitle("");setBody("");setReason("");setPermanent(false);};
+ const details=async(item:AdminUser)=>{if(!supabase)return;open(item,"detail");setBusy(true);const {data,error:e}=await supabase.functions.invoke("admin-users",{body:{action:"detail",userId:item.id}});if(e||data?.error)setError(data?.error||"جزئیات بارگیری نشد.");else setDetail(data as Detail);setBusy(false);};
+ const submit=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(!supabase||!selected)return;setBusy(true);setError("");const payload:Record<string,unknown>={action:selected.action,userId:selected.item.id};if(selected.action==="ban"||selected.action==="mute")Object.assign(payload,{durationSeconds,permanent:permanent&&selected.action==="ban",reason});else Object.assign(payload,{title,body});const {data,error:e2}=await supabase.functions.invoke("admin-users",{body:payload});if(e2||data?.error)setError(data?.error||"اقدام انجام نشد.");else{setSelected(null);await load();}setBusy(false);};
+ const lift=async(kind:"ban"|"mute")=>{if(!supabase||!selected)return;setBusy(true);const {data,error:e}=await supabase.functions.invoke("admin-users",{body:{action:"remove_restriction",userId:selected.item.id,kind}});if(e||data?.error)setError(data?.error||"رفع محدودیت انجام نشد.");else{await load();await details(selected.item);}setBusy(false);};
+ if(sessionLoading)return <main className="admin-loading"><span className="spinner"/>دسترسی مدیر بررسی می‌شود…</main>;
+ if(!user||role!=="admin")return <main className="admin-gate"><div className="admin-gate-card"><span className="auth-icon"><ShieldCheck size={23}/></span><h1>این بخش مخصوص مدیر است</h1><p>برای دیدن حساب‌ها با حساب مدیر وارد شو.</p><Link className="button button-primary full-button" href="/admin">بازگشت به پنل <ArrowLeft size={16}/></Link></div></main>;
+ return <main className="admin-users-page"><header className="admin-users-topbar"><Link className="brand-lockup" href="/"><BrandMark/><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>مدیریت جامعه</small></span></Link><div><ThemeControl/><Link className="button button-secondary" href="/admin">بازگشت به پنل <ArrowLeft size={15}/></Link></div></header>
+ <section className="admin-users-content"><div className="admin-users-heading"><span className="eyebrow"><UsersRound size={15}/> اعضای فرهنگ‌نما</span><h1>حساب‌ها و آخرین ورود</h1><p>مدیریت محدودیت‌ها و پیام‌های خصوصی؛ زمان حضور تقریبی از امروز ثبت می‌شود.</p></div>
+ <div className="admin-users-toolbar"><label className="admin-users-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجو با نام یا ایمیل"/></label><span className="admin-users-count">{faNumber.format(shown.length)} کاربر</span><button className="button button-secondary" type="button" onClick={()=>void load()} disabled={busy}>{busy?<LoaderCircle className="spin" size={15}/>:<RefreshCw size={15}/>} تازه‌سازی</button></div>
+ {error&&!selected&&<div className="notice notice-error" role="alert">{error}</div>}<section className="admin-users-list" aria-label="فهرست کاربران">{shown.map(item=><article className="admin-user-row" key={item.id}><span className="admin-user-avatar">{item.profile.avatar_url?<img src={item.profile.avatar_url} alt=""/>:<UserRound size={20}/>}</span><div className="admin-user-identity"><strong>{item.profile.display_name||"همراه فرهنگ"}</strong><span dir="ltr">{item.email}</span><small>عضویت: {dateLabel(item.createdAt)}</small>{item.restrictions?.ban&&<small className="member-status-ban">بن فعال</small>}{item.restrictions?.mute&&<small className="member-status-mute">میوت فعال</small>}</div><div className="admin-user-last-login"><span><Clock3 size={15}/> آخرین ورود</span><b>{item.lastSignInAt?dateLabel(item.lastSignInAt):"هنوز وارد نشده"}</b></div><code className="admin-user-id">{item.id.slice(0,8)}…</code><div className="admin-user-actions"><button type="button" onClick={()=>void details(item)}><UserRound size={14}/>جزئیات</button><button type="button" onClick={()=>open(item,"ban")}><Ban size={14}/>بن</button><button type="button" onClick={()=>open(item,"mute")}><VolumeX size={14}/>میوت</button><button type="button" onClick={()=>open(item,"warning")}><ShieldAlert size={14}/>اخطار</button><button type="button" onClick={()=>open(item,"announcement")}><Mail size={14}/>اعلامیه</button></div></article>)}{!shown.length&&<div className="admin-users-empty">{busy?"در حال دریافت…":"کاربری پیدا نشد."}</div>}</section>
+ <div className="admin-users-pagination"><button className="button button-secondary" disabled={page<=1||busy} onClick={()=>setPage(p=>Math.max(1,p-1))}><ArrowUpRight size={15}/> قبلی</button><span>صفحهٔ {faNumber.format(page)}</span><button className="button button-secondary" disabled={!nextPage||busy} onClick={()=>setPage(nextPage||page+1)}>بعدی <ArrowUpRight className="admin-next-arrow" size={15}/></button></div></section>
+ {selected&&<div className="admin-action-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setSelected(null);}}><section className={"admin-action-dialog "+(selected.action==="detail"?"admin-detail-dialog":"")} role="dialog" aria-modal="true" aria-labelledby="admin-action-title"><header><div><span className="eyebrow">{selected.item.profile.display_name||"عضو فرهنگ‌نما"}</span><h2 id="admin-action-title">{names[selected.action]}</h2></div><button className="admin-action-close" aria-label="بستن" onClick={()=>setSelected(null)}><X size={18}/></button></header>{error&&<div className="notice notice-error" role="alert">{error}</div>}
+ {selected.action==="detail"?(detail?<div className="member-detail-content"><div className="member-detail-grid"><div><small>ایمیل</small><b dir="ltr">{detail.user.email}</b></div><div><small>UUID</small><code dir="ltr">{detail.user.id}</code></div><div><small>ثبت‌نام</small><b>{dateLabel(detail.user.createdAt)}</b></div><div><small>آخرین ورود</small><b>{detail.user.lastSignInAt?dateLabel(detail.user.lastSignInAt):"ندارد"}</b></div><div><small>تأیید ایمیل</small><b>{detail.user.emailConfirmedAt?"بله":"خیر"}</b></div><div><small>زمان حضور تقریبی</small><b>{duration(detail.activity.activeSeconds)}</b></div><div><small>آخرین فعالیت</small><b>{detail.activity.lastSeenAt?dateLabel(detail.activity.lastSeenAt):"ثبت نشده"}</b></div></div><h3>فعالیت ثبت‌شده</h3><div className="member-detail-counts">{[["نوشته",detail.counts.posts],["نظر",detail.counts.comments],["واکنش",detail.counts.reactions],["پرسش",detail.counts.questions],["محتوا",detail.counts.submissions],["درخواست پشتیبانی",detail.counts.tickets],["پیام چت",detail.counts.chatMessages],["رأی ناشناس","—"]].map(x=><span key={String(x[0])}>{x[0]}<b>{typeof x[1]==="number"?faNumber.format(x[1]):"—"}</b></span>)}</div><h3>IP نشست‌های در دسترس</h3>{detail.sessions.length?detail.sessions.map((s,i)=><div className="member-detail-session" key={s.ip+"-"+i}><code dir="ltr">{s.ip}</code><span>{dateLabel(s.last_active_at)}</span></div>):<p className="member-detail-muted">نشست فعالی برای نمایش نیست.</p>}<h3>سابقهٔ مدیریتی</h3>{detail.actions.map(a=><div className="member-detail-action" key={a.id}><b>{names[a.action_type as Action]||a.action_type}</b><span>{a.body||a.reason}</span><small>{dateLabel(a.created_at)}{a.expires_at?" · پایان "+dateLabel(a.expires_at):""}{a.acknowledged_at?" · مشاهده شد":""}</small></div>)}{selected.item.restrictions?.ban&&<button className="button button-outline" disabled={busy} onClick={()=>void lift("ban")}>برداشتن بن</button>}{selected.item.restrictions?.mute&&<button className="button button-outline" disabled={busy} onClick={()=>void lift("mute")}>برداشتن میوت</button>}</div>:<div className="admin-users-empty"><LoaderCircle className="spin"/>در حال دریافت جزئیات…</div>)
+ :<form className="admin-action-form" onSubmit={e=>void submit(e)}>{selected.action==="ban"||selected.action==="mute"?<><label>مدت<select value={durationSeconds} onChange={e=>setDurationSeconds(Number(e.target.value))}>{durations.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{selected.action==="ban"&&<label className="publish-switch"><input type="checkbox" checked={permanent} onChange={e=>setPermanent(e.target.checked)}/>بن دائمی</label>}<label>دلیل<textarea required maxLength={500} rows={3} value={reason} onChange={e=>setReason(e.target.value)}/></label></>:<><label>عنوان<input maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>متن<textarea required maxLength={2000} rows={5} value={body} onChange={e=>setBody(e.target.value)} placeholder={selected.action==="warning"?"متن اخطار":"متن اعلامیه"}/></label><p className="member-action-note">در اولین ورود بعدی، این پیام تا تأیید عضو نمایش داده می‌شود.</p></>}<button className="button button-primary" disabled={busy}>{busy?<LoaderCircle className="spin" size={15}/>:selected.action==="warning"?<MessageSquareWarning size={15}/>:selected.action==="announcement"?<Bell size={15}/>:selected.action==="ban"?<Ban size={15}/>:<VolumeX size={15}/>}ثبت {names[selected.action]}</button></form>}
+ </section></div>}</main>;
 }
-
-function dateLabel(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "نامشخص" : faDate.format(date);
-}
+function dateLabel(value:string){const d=new Date(value);return Number.isNaN(d.getTime())?"نامشخص":faDate.format(d);}
+function duration(seconds:number){const m=Math.floor(seconds/60),h=Math.floor(m/60);return h?faNumber.format(h)+" ساعت و "+faNumber.format(m%60)+" دقیقه":faNumber.format(m)+" دقیقه";}
