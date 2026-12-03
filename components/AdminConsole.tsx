@@ -28,9 +28,10 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { QRCodeCanvas } from "qrcode.react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useSession } from "@/components/Providers";
-import { uploadMediaFile } from "@/lib/upload";
+import { createMediaUploadTarget, uploadMediaFile, type MediaUploadTarget } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
 import { BrandMark } from "@/components/BrandMark";
@@ -78,6 +79,8 @@ export function AdminConsole() {
   const [category, setCategory] = useState("گزارش تصویری");
   const [published, setPublished] = useState(true);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaUploadTarget, setMediaUploadTarget] = useState<MediaUploadTarget | null>(null);
+  const qrCodeRef = useRef<HTMLCanvasElement>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
@@ -142,7 +145,7 @@ export function AdminConsole() {
     setUploading(true);
     setProgress(0);
     try {
-      const mediaUrl = await uploadMediaFile(mediaFile, "posts", setProgress);
+      const mediaUrl = await uploadMediaFile(mediaFile, "posts", setProgress, { target: mediaUploadTarget, qrCanvas: qrCodeRef.current });
       const { error: insertError } = await supabase.from("posts").insert({
         author_id: user.id,
         title: title.trim(),
@@ -159,6 +162,7 @@ export function AdminConsole() {
       setCaption("");
       setLocation("");
       setMediaFile(null);
+      setMediaUploadTarget(null);
       setProgress(0);
       await loadData();
     } catch (caught) {
@@ -392,7 +396,11 @@ export function AdminConsole() {
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime"
-                      onChange={(event: ChangeEvent<HTMLInputElement>) => setMediaFile(event.target.files?.[0] || null)}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                        const selected = event.target.files?.[0] || null;
+                        setMediaFile(selected);
+                        setMediaUploadTarget(selected?.type.startsWith("image/") ? createMediaUploadTarget(selected, "posts") : null);
+                      }}
                     />
                     {mediaFile && previewUrl ? (
                       <div className="media-preview">
@@ -409,6 +417,7 @@ export function AdminConsole() {
                       </span>
                     )}
                   </label>
+                  {mediaUploadTarget && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={160} level="M" /></span>}
                   {uploading && <div className="upload-progress"><div><span>در حال بارگذاریِ امن</span><b>{amountFormat.format(progress)}٪</b></div><span className="progress-track"><i style={{ width: progress + "%" }} /></span></div>}
                   <label className="publish-toggle">
                     <input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} />

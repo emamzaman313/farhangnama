@@ -25,7 +25,9 @@ export type CulturalPost = {
   published?: boolean;
   comments?: PublicComment[];
   reaction_count?: number;
+  dislike_count?: number;
   reaction_user_ids?: string[];
+  reaction_user_types?: { user_id: string; reaction_type: "like" | "dislike" }[];
   demo?: boolean;
 };
 

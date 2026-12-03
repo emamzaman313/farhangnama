@@ -53,7 +53,7 @@ export default function HomePage() {
     const [postResult, settingResult] = await Promise.all([
       supabase
         .from("posts")
-        .select("id, title, caption, category, location, media_type, media_url, thumbnail_url, created_at, comments(id, content, created_at, user_id, profiles(display_name, avatar_url)), post_reactions(user_id)")
+        .select("id, title, caption, category, location, media_type, media_url, thumbnail_url, created_at, comments(id, content, created_at, user_id, profiles(display_name, avatar_url)), post_reactions(user_id, reaction_type)")
         .eq("published", true)
         .order("created_at", { ascending: false }),
       supabase
@@ -68,12 +68,14 @@ export default function HomePage() {
       setPosts([]);
     } else {
       const mapped = (postResult.data || []).map((item) => {
-        const row = item as unknown as CulturalPost & { post_reactions?: { user_id: string }[] };
+        const row = item as unknown as CulturalPost & { post_reactions?: { user_id: string; reaction_type: "like" | "dislike" }[] };
         return {
           ...row,
           comments: [...(row.comments || [])].sort((a, b) => b.created_at.localeCompare(a.created_at)),
-          reaction_count: row.post_reactions?.length || 0,
-          reaction_user_ids: row.post_reactions?.map((reaction) => reaction.user_id) || [],
+          reaction_count: row.post_reactions?.filter((reaction) => reaction.reaction_type === "like").length || 0,
+          dislike_count: row.post_reactions?.filter((reaction) => reaction.reaction_type === "dislike").length || 0,
+          reaction_user_ids: row.post_reactions?.filter((reaction) => reaction.reaction_type === "like").map((reaction) => reaction.user_id) || [],
+          reaction_user_types: row.post_reactions || [],
         };
       });
       setPosts(mapped);

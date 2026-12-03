@@ -6,6 +6,10 @@ import {
   ArrowRight,
   Bookmark,
   Check,
+  Copy,
+  Download,
+  Maximize,
+  Menu,
   Heart,
   HeartHandshake,
   MapPin,
@@ -17,6 +21,7 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
+  ThumbsDown,
   Volume2,
   VolumeX,
   X,
@@ -50,7 +55,9 @@ export function PostCard({
   const { user, profile } = useSession();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [liked, setLiked] = useState(false);
+  const [disliked, setDisliked] = useState(false);
   const [likes, setLikes] = useState(post.reaction_count || 0);
+  const [dislikes, setDislikes] = useState(post.dislike_count || 0);
   const [reactionPending, setReactionPending] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -62,6 +69,9 @@ export function PostCard({
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [commentError, setCommentError] = useState("");
+  const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
+  const [mediaActionNotice, setMediaActionNotice] = useState("");
+  const mediaMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const article = document.getElementById("story-" + post.id);
@@ -74,33 +84,60 @@ export function PostCard({
   }, [onViewed, post.id]);
 
   useEffect(() => {
-    if (user && post.reaction_user_ids) {
-      setLiked(post.reaction_user_ids.includes(user.id));
-    }
-  }, [post.reaction_user_ids, user]);
+    const ownReaction = user ? post.reaction_user_types?.find((reaction) => reaction.user_id === user.id)?.reaction_type : undefined;
+    setLiked(ownReaction === "like");
+    setDisliked(ownReaction === "dislike");
+  }, [post.reaction_user_types, user]);
 
   useEffect(() => {
     setLikes(post.reaction_count || 0);
-  }, [post.reaction_count]);
+    setDislikes(post.dislike_count || 0);
+  }, [post.dislike_count, post.reaction_count]);
 
-  const toggleLike = async () => {
+  useEffect(() => {
+    if (!mediaMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!mediaMenuRef.current?.contains(event.target as Node)) setMediaMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMediaMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mediaMenuOpen]);
+
+  const toggleReaction = async (type: "like" | "dislike") => {
     if (!user) {
       onRequestSignIn();
       return;
     }
-    if (!supabase || reactionPending) return;
-    const next = !liked;
+    if (!supabase || reactionPending || post.demo) return;
+    const previousType = liked ? "like" : disliked ? "dislike" : null;
+    const nextType = previousType === type ? null : type;
     setReactionPending(true);
-    setLiked(next);
-    setLikes((current) => Math.max(0, current + (next ? 1 : -1)));
+    setLiked(nextType === "like");
+    setDisliked(nextType === "dislike");
+    setLikes((current) => Math.max(0, current + (nextType === "like" ? 1 : 0) - (previousType === "like" ? 1 : 0)));
+    setDislikes((current) => Math.max(0, current + (nextType === "dislike" ? 1 : 0) - (previousType === "dislike" ? 1 : 0)));
     try {
-      const { error } = next
-        ? await supabase.from("post_reactions").insert({ post_id: post.id, user_id: user.id })
-        : await supabase.from("post_reactions").delete().eq("post_id", post.id).eq("user_id", user.id);
+      const reaction = supabase.from("post_reactions");
+      const { error } = previousType
+        ? nextType
+          ? await reaction.update({ reaction_type: nextType }).eq("post_id", post.id).eq("user_id", user.id)
+          : await reaction.delete().eq("post_id", post.id).eq("user_id", user.id)
+        : nextType
+          ? await reaction.insert({ post_id: post.id, user_id: user.id, reaction_type: nextType })
+          : { error: null };
       if (error) throw error;
     } catch {
-      setLiked(!next);
-      setLikes((current) => Math.max(0, current + (next ? -1 : 1)));
+      setLiked(previousType === "like");
+      setDisliked(previousType === "dislike");
+      setLikes(post.reaction_count || 0);
+      setDislikes(post.dislike_count || 0);
     } finally {
       setReactionPending(false);
     }
@@ -129,6 +166,7 @@ export function PostCard({
   };
 
   const sharePost = async () => {
+    setMediaMenuOpen(false);
     const url = window.location.origin + "/#story-" + post.id;
     if (navigator.share) {
       try {
@@ -142,6 +180,52 @@ export function PostCard({
       await navigator.clipboard.writeText(url);
     } catch {
       router.push("/#story-" + post.id);
+    }
+  };
+
+  const downloadMedia = async () => {
+    setMediaMenuOpen(false);
+    try {
+      const response = await fetch(post.media_url);
+      if (!response.ok) throw new Error("Download failed");
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = blobUrl;
+      const extension = blobExtension(blob.type || response.headers.get("content-type") || "");
+      anchor.download = (post.title.trim() || "farhangnama") + "." + extension;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch {
+      window.open(post.media_url, "_blank", "noopener,noreferrer");
+      setMediaActionNotice("فایل در زبانهٔ تازه باز شد؛ از آنجا می‌توانی ذخیره‌اش کنی.");
+      window.setTimeout(() => setMediaActionNotice(""), 5000);
+    }
+  };
+
+  const toggleFullscreen = async () => {
+    setMediaMenuOpen(false);
+    const media = document.getElementById("story-" + post.id)?.querySelector<HTMLImageElement | HTMLVideoElement>(".story-media");
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (media?.requestFullscreen) await media.requestFullscreen();
+    } catch {
+      setMediaActionNotice("تمام‌صفحه در این مرورگر در دسترس نیست.");
+      window.setTimeout(() => setMediaActionNotice(""), 4000);
+    }
+  };
+
+  const copyMediaLink = async () => {
+    setMediaMenuOpen(false);
+    try {
+      await navigator.clipboard.writeText(post.media_url);
+      setMediaActionNotice("نشانی تصویر کپی شد.");
+      window.setTimeout(() => setMediaActionNotice(""), 3000);
+    } catch {
+      setMediaActionNotice("کپی نشانی در این مرورگر در دسترس نیست.");
+      window.setTimeout(() => setMediaActionNotice(""), 4000);
     }
   };
 
@@ -171,10 +255,75 @@ export function PostCard({
     onCommentSubmitted();
   };
 
+  const storyTopline = <div className="story-topline">
+    <div className="story-brand-chip">
+      <span className="story-avatar">ف</span>
+      <span><b>فرهنگ‌نما</b><small>{localDate.format(new Date(post.created_at))}</small></span>
+    </div>
+    <span className="story-category">{post.category}</span>
+    {post.demo && post.media_type === "image" && <span className="preview-badge story-preview-inline">پیش‌نمایشِ نمونه</span>}
+    <div className="story-media-menu" ref={mediaMenuRef}>
+      <button className="story-menu-trigger" type="button" aria-label="ابزارهای تصویر" aria-haspopup="menu" aria-expanded={mediaMenuOpen} onClick={() => setMediaMenuOpen((open) => !open)}><Menu size={19} /></button>
+      {mediaMenuOpen && <div className="story-media-menu-panel" role="menu" aria-label="ابزارهای تصویر">
+        <button type="button" role="menuitem" onClick={() => void sharePost()}><Share2 size={16} /> هم‌رسانی روایت</button>
+        <button type="button" role="menuitem" onClick={() => void downloadMedia()}><Download size={16} /> دانلود {post.media_type === "video" ? "ویدیو" : "تصویر"}</button>
+        <button type="button" role="menuitem" onClick={() => void copyMediaLink()}><Copy size={16} /> کپی نشانی {post.media_type === "video" ? "رسانه" : "تصویر"}</button>
+        <button type="button" role="menuitem" onClick={() => void toggleFullscreen()}><Maximize size={16} /> نمایش تمام‌صفحه</button>
+        <button type="button" role="menuitem" className={saved ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); onToggleSaved(post); }}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "برداشتن از ذخیره‌ها" : "ذخیره برای بعد"}</button>
+        <button type="button" role="menuitem" className={disliked ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); void toggleReaction("dislike"); }} disabled={post.demo || reactionPending}><ThumbsDown size={16} /> {disliked ? "برداشتن نپسند" : "نپسندیدن"}{dislikes > 0 && <small>{Intl.NumberFormat("fa-IR").format(dislikes)}</small>}</button>
+      </div>}
+    </div>
+  </div>;
+
+  const storyInteractions = <div className="story-interactions">
+    <button className={"story-action" + (liked ? " is-liked" : "")} type="button" onClick={() => void toggleReaction("like")} aria-label={liked ? "برداشتن پسند" : "پسندیدن"} aria-busy={reactionPending} disabled={reactionPending}>
+      <span className="story-action-icon"><Heart size={20} fill={liked ? "currentColor" : "none"} /></span>
+      <small>{likes ? Intl.NumberFormat("fa-IR").format(likes) : "پسند"}</small>
+    </button>
+    <button className="story-action" type="button" onClick={() => setCommentsOpen(true)} aria-label="دیدن نظرها">
+      <span className="story-action-icon"><MessageCircle size={20} /></span>
+      <small>{Intl.NumberFormat("fa-IR").format(post.comments?.length || 0)} نظر</small>
+    </button>
+    <button className="story-action story-action-heart" type="button" onClick={onDonate} aria-label="حمایت از کارهای فرهنگی">
+      <span className="story-action-icon"><HeartHandshake size={19} /></span>
+      <small>حمایت</small>
+    </button>
+  </div>;
+
+  const storyCaption = (showVideoControls: boolean) => <div className="story-caption">
+    {post.location && <span className="story-location"><MapPin size={13} /> {post.location}</span>}
+    <h3>{post.title}</h3>
+    <p>{post.caption}</p>
+    {showVideoControls && <div className="story-video-controls" onClick={(event) => event.stopPropagation()}>
+      <button type="button" onClick={() => seekVideo(-10)} aria-label="۱۰ ثانیه عقب"><SkipBack size={14} /><span>۱۰</span></button>
+      <button type="button" onClick={() => void toggleVideo()} aria-label={playing ? "مکث" : "پخش"}>{playing ? <Pause size={14} /> : <Play size={14} />}</button>
+      <input
+        aria-label="جایگاه ویدیو"
+        type="range"
+        min="0"
+        max={videoDuration || 0}
+        value={Math.min(videoTime, videoDuration || 0)}
+        onChange={(event) => {
+          const value = Number(event.currentTarget.value);
+          if (videoRef.current) videoRef.current.currentTime = value;
+        }}
+      />
+      <button type="button" onClick={() => seekVideo(10)} aria-label="۱۰ ثانیه جلو"><SkipForward size={14} /><span>۱۰</span></button>
+      <button type="button" onClick={() => {
+        setMuted((value) => {
+          if (videoRef.current) videoRef.current.muted = !value;
+          return !value;
+        });
+      }} aria-label={muted ? "فعال کردن صدای ویدیو" : "بی‌صدا کردن ویدیو"}>{muted ? <VolumeX size={14} /> : <Volume2 size={14} />}</button>
+      <span className="video-time">{mediaClock(videoTime)}</span>
+    </div>}
+  </div>;
+
   return (
     <>
-      <article id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "")}>
-        <div className="story-media-wrap">
+      <article id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "")}>
+        {post.media_type === "image" && storyTopline}
+        <div className={"story-media-wrap" + (post.media_type === "image" ? " story-image-wrap" : "")}>
           <div className="story-media-backdrop" />
           {post.media_type === "video" ? (
             <video
@@ -201,15 +350,9 @@ export function PostCard({
             </div>
           )}
 
-          <div className="story-topline">
-            <div className="story-brand-chip">
-              <span className="story-avatar">ف</span>
-              <span><b>فرهنگ‌نما</b><small>{localDate.format(new Date(post.created_at))}</small></span>
-            </div>
-            <span className="story-category">{post.category}</span>
-          </div>
+          {post.media_type === "video" && storyTopline}
 
-          {post.demo && <span className="preview-badge">پیش‌نمایشِ نمونه</span>}
+          {post.demo && post.media_type === "video" && <span className="preview-badge">پیش‌نمایشِ نمونه</span>}
 
           {post.media_type === "video" && (
             <button className="video-center-play" type="button" onClick={() => void toggleVideo()} aria-label={playing ? "مکث ویدیو" : "پخش ویدیو"}>
@@ -217,62 +360,16 @@ export function PostCard({
             </button>
           )}
 
-          <div className="story-interactions">
-            <button className={"story-action" + (liked ? " is-liked" : "")} type="button" onClick={() => void toggleLike()} aria-label={liked ? "برداشتن پسند" : "پسندیدن"} aria-busy={reactionPending} disabled={reactionPending}>
-              <span className="story-action-icon"><Heart size={20} fill={liked ? "currentColor" : "none"} /></span>
-              <small>{likes ? Intl.NumberFormat("fa-IR").format(likes) : "پسند"}</small>
-            </button>
-            <button className="story-action" type="button" onClick={() => setCommentsOpen(true)} aria-label="دیدن نظرها">
-              <span className="story-action-icon"><MessageCircle size={20} /></span>
-              <small>{Intl.NumberFormat("fa-IR").format(post.comments?.length || 0)} نظر</small>
-            </button>
-            <button className="story-action" type="button" onClick={() => void sharePost()} aria-label="اشتراک‌گذاری روایت">
-              <span className="story-action-icon"><Share2 size={19} /></span>
-              <small>هم‌رسانی</small>
-            </button>
-            <button className={"story-action story-action-save" + (saved ? " is-saved" : "")} type="button" onClick={() => onToggleSaved(post)} aria-label={saved ? "حذف از روایت‌های ذخیره‌شده" : "ذخیرهٔ روایت برای بعد"} aria-pressed={saved}>
-              <span className="story-action-icon"><Bookmark size={19} fill={saved ? "currentColor" : "none"} /></span>
-              <small>{saved ? "ذخیره شد" : "ذخیره"}</small>
-            </button>
-            <button className="story-action story-action-heart" type="button" onClick={onDonate} aria-label="حمایت از کارهای فرهنگی">
-              <span className="story-action-icon"><HeartHandshake size={19} /></span>
-              <small>حمایت</small>
-            </button>
-          </div>
+          {post.media_type === "video" && storyInteractions}
 
-          <div className="story-gradient" />
-          <div className="story-caption">
-            {post.location && <span className="story-location"><MapPin size={13} /> {post.location}</span>}
-            <h3>{post.title}</h3>
-            <p>{post.caption}</p>
-            {post.media_type === "video" && (
-              <div className="story-video-controls" onClick={(event) => event.stopPropagation()}>
-                <button type="button" onClick={() => seekVideo(-10)} aria-label="۱۰ ثانیه عقب"><SkipBack size={14} /><span>۱۰</span></button>
-                <button type="button" onClick={() => void toggleVideo()} aria-label={playing ? "مکث" : "پخش"}>{playing ? <Pause size={14} /> : <Play size={14} />}</button>
-                <input
-                  aria-label="جایگاه ویدیو"
-                  type="range"
-                  min="0"
-                  max={videoDuration || 0}
-                  value={Math.min(videoTime, videoDuration || 0)}
-                  onChange={(event) => {
-                    const value = Number(event.currentTarget.value);
-                    if (videoRef.current) videoRef.current.currentTime = value;
-                  }}
-                />
-                <button type="button" onClick={() => seekVideo(10)} aria-label="۱۰ ثانیه جلو"><SkipForward size={14} /><span>۱۰</span></button>
-                <button type="button" onClick={() => {
-                  setMuted((value) => {
-                    if (videoRef.current) videoRef.current.muted = !value;
-                    return !value;
-                  });
-                }} aria-label={muted ? "فعال کردن صدای ویدیو" : "بی‌صدا کردن ویدیو"}>{muted ? <VolumeX size={14} /> : <Volume2 size={14} />}</button>
-                <span className="video-time">{mediaClock(videoTime)}</span>
-              </div>
-            )}
-          </div>
-          <span className="story-index">{String(post.demo ? "۰" + (post.id === "sample-one" ? "۱" : post.id === "sample-two" ? "۲" : "۳") : "۰۱")}</span>
+          {post.media_type === "video" && <div className="story-gradient" />}
+          {mediaActionNotice && post.media_type === "video" && <span className="story-media-notice" role="status">{mediaActionNotice}</span>}
+          {post.media_type === "video" && storyCaption(true)}
+          {post.media_type === "video" && <span className="story-index">{String(post.demo ? "۰" + (post.id === "sample-one" ? "۱" : post.id === "sample-two" ? "۲" : "۳") : "۰۱")}</span>}
         </div>
+        {post.media_type === "image" && storyCaption(false)}
+        {post.media_type === "image" && storyInteractions}
+        {mediaActionNotice && post.media_type === "image" && <span className="story-media-notice story-image-notice" role="status">{mediaActionNotice}</span>}
         <div className="story-card-footer">
           <div className="footer-community">
             <span className="tiny-avatar one">س</span><span className="tiny-avatar two">م</span><span className="tiny-avatar three">ر</span>
@@ -339,4 +436,13 @@ function mediaClock(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   const rest = Math.floor(seconds % 60).toString().padStart(2, "0");
   return (minutes ? String(minutes) : "۰") + ":" + rest;
+}
+
+function blobExtension(mimeType: string) {
+  if (mimeType.includes("png")) return "png";
+  if (mimeType.includes("webp")) return "webp";
+  if (mimeType.includes("gif")) return "gif";
+  if (mimeType.includes("avif")) return "avif";
+  if (mimeType.startsWith("video/")) return mimeType.split("/")[1]?.split(";")[0] || "mp4";
+  return "jpg";
 }
