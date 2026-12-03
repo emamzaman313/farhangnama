@@ -28,11 +28,24 @@ Deno.serve(async (request: Request) => {
   const isAdmin = callerRole?.role === "admin";
 
   if (action === "pending") {
-    const { data, error } = await admin.from("member_admin_actions").select("id,action_type,title,body,created_at")
-      .eq("user_id", callerId).in("action_type", ["warning", "announcement"]).is("acknowledged_at", null).is("revoked_at", null)
+    const now = new Date();
+    const { data, error } = await admin.from("member_admin_actions").select("id,action_type,title,body,created_at,display_mode,display_limit,display_count,expires_at")
+      .eq("user_id", callerId).in("action_type", ["warning", "announcement"]).is("revoked_at", null)
       .order("created_at", { ascending: true }).limit(10);
     if (error) return json({ error: "پیام‌های حساب بارگیری نشدند." }, 503);
-    return json({ notices: data || [] });
+    const eligible = (data || []).filter((notice) => {
+      if (notice.display_mode === "forever") return true;
+      if (notice.display_mode === "days") return !!notice.expires_at && new Date(notice.expires_at) > now;
+      return (notice.display_count || 0) < (notice.display_limit || 1);
+    });
+    for (const notice of eligible) {
+      if (notice.display_mode !== "forever") {
+        const { error: updateError } = await admin.from("member_admin_actions")
+          .update({ display_count: (notice.display_count || 0) + 1 }).eq("id", notice.id);
+        if (updateError) return json({ error: "ثبت نمایش پیام انجام نشد." }, 503);
+      }
+    }
+    return json({ notices: eligible });
   }
   if (action === "acknowledge") {
     const noticeId = clean(input.noticeId, 64);
@@ -68,7 +81,20 @@ Deno.serve(async (request: Request) => {
         if (error) return json({ error: "بن حساب در سرویس ورود اعمال نشد." }, 503);
       }
     } else if (!body) return json({ error: "متن پیام را بنویس." }, 400);
-    const { error } = await admin.from("member_admin_actions").insert({ user_id: userId, action_type: action, title, body, reason, created_by: callerId, expires_at: expiresAt });
+    let displayMode: "opens" | "days" | "forever" = "opens";
+    let displayLimit = 1;
+    if (action === "warning" || action === "announcement") {
+      const requestedMode = input.displayMode;
+      const amount = Number(input.displayAmount);
+      if (requestedMode === "opens" && [1, 2, 5, 10, 100].includes(amount)) {
+        displayMode = "opens"; displayLimit = amount;
+      } else if (requestedMode === "days" && [1, 2, 3, 4, 7, 30, 60, 100, 365].includes(amount)) {
+        displayMode = "days"; expiresAt = new Date(Date.now() + amount * 86400000).toISOString();
+      } else if (requestedMode === "forever") {
+        displayMode = "forever"; expiresAt = null;
+      } else return json({ error: "تعداد دفعات یا مدت نمایش معتبر نیست." }, 400);
+    }
+    const { error } = await admin.from("member_admin_actions").insert({ user_id: userId, action_type: action, title, body, reason, created_by: callerId, expires_at: expiresAt, display_mode: displayMode, display_limit: displayLimit });
     if (error) return json({ error: "ثبت اقدام مدیریتی انجام نشد." }, 503);
     return json({ ok: true });
   }
