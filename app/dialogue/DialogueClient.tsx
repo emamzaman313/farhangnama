@@ -5,12 +5,13 @@ import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpLeft, BookOpenText, Check, Copy, LockKeyhole, MessageCircleQuestion, Search, Send } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { QuestionSources } from "@/components/QuestionSources";
 import { supabase } from "@/lib/supabase";
 
 type Category = { id: string; title: string };
 type Faq = { id: string; question: string; answer_short: string; answer: string; category_id: string | null; sources: unknown[] };
-type DialogueMessage = { id: string; author_kind: string; body: string; created_at: string };
-type TrackedQuestion = { id: string; title: string; body: string; status: string; is_published: boolean; published_question: string | null; published_answer_short: string | null; published_answer: string | null };
+type DialogueMessage = { id: string; author_kind: string; body: string; answer_short?: string; sources?: unknown[]; created_at: string };
+type TrackedQuestion = { id: string; title: string; body: string; status: string; is_published: boolean; published_question: string | null; published_answer_short: string | null; published_answer: string | null; sources: unknown[] };
 type Lookup = { question: TrackedQuestion; messages: DialogueMessage[] };
 
 const statusNames: Record<string, string> = {
@@ -100,7 +101,7 @@ export default function DialoguePage() {
   return <main className="dialogue-page site-shell"><div className="site-frame">
     <SiteHeader compact onDonate={() => { window.location.href = "/#feed"; }} onQr={() => { window.location.href = "/#feed"; }} />
     <div className="dialogue-wrap">
-      <section className="dialogue-intro"><span className="eyebrow"><MessageCircleQuestion size={15} /> پرسش، بررسی و پاسخ</span><h1>پرسشت را با <em>آرامش</em> مطرح کن</h1><p>برای پرسیدن نیازی به ساخت حساب نیست. پرسش‌ها در آغاز خصوصی‌اند و پاسخ‌ها پس از بررسی انسانی و ثبت منبع به بانک پاسخ‌های عمومی راه پیدا می‌کنند.</p><div className="dialogue-trust"><span><LockKeyhole size={16} /> حریم خصوصی پیش‌فرض</span><span><BookOpenText size={16} /> پاسخ مستند و بازبینی‌شده</span></div></section>
+      <section className="dialogue-intro"><span className="eyebrow"><MessageCircleQuestion size={15} /> پرسش، بررسی و پاسخ</span><h1>پرسشت را با <em>آرامش</em> مطرح کن</h1><p>پرسش‌ها در آغاز خصوصی‌اند. اگر با حساب واردشده سؤال کنی، پاسخ کوتاه در اعلان اولین بازدید بعدی و پاسخ کامل و منابع در صفحهٔ خصوصی خودت نمایش داده می‌شود. مهمان‌ها با کد رهگیری پاسخ را می‌بینند.</p><div className="dialogue-trust"><span><LockKeyhole size={16} /> حریم خصوصی پیش‌فرض</span><span><BookOpenText size={16} /> پاسخ مستند و بازبینی‌شده</span></div></section>
       <section className="dialogue-grid">
         <form className="dialogue-card dialogue-form" onSubmit={ask}>
           <div className="dialogue-card-heading"><span>۱</span><div><h2>طرح پرسش</h2><p>نشانی ایمیل یا اطلاعات حساس ننویس.</p></div></div>
@@ -117,7 +118,7 @@ export default function DialoguePage() {
         <div className="dialogue-card tracking-card">
           <div className="dialogue-card-heading"><span>۲</span><div><h2>پیگیری خصوصی</h2><p>با کدی که پس از ثبت دریافت کردی، پیام‌هایت را ببین.</p></div></div>
           <form onSubmit={findQuestion} className="tracking-form"><label>کد پیگیری<input dir="ltr" autoComplete="off" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} placeholder="کد ۴۳ نویسه‌ای" /></label><button className="button button-outline" disabled={busy || !tokenInput.trim()}><Search size={16} /> نمایش</button></form>
-          {lookup && <div className="tracked-question"><div className="tracked-status">{statusNames[lookup.question.status] || "در حال پیگیری"}</div><h3>{lookup.question.title}</h3><p>{lookup.question.body}</p>{lookup.question.published_answer && <article className="published-answer"><span>پاسخ تأییدشده</span><p>{lookup.question.published_answer}</p></article>}<div className="message-list">{lookup.messages.map((message) => <article key={message.id} className={`dialogue-message ${message.author_kind}`}><small>{message.author_kind === "staff" ? "پاسخ همکار فرهنگ‌نما" : "پیام شما"} · {new Date(message.created_at).toLocaleDateString("fa-IR")}</small><p>{message.body}</p></article>)}</div><form className="reply-form" onSubmit={sendReply}><label>پیام تکمیلی یا پرسش بعدی<textarea rows={3} maxLength={8000} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="پیام خودت را بنویس…" /></label><button className="button button-primary" disabled={busy || !reply.trim()}><Send size={15} /> ارسال پیام</button></form></div>}
+          {lookup && <div className="tracked-question"><div className="tracked-status">{statusNames[lookup.question.status] || "در حال پیگیری"}</div><h3>{lookup.question.title}</h3><p>{lookup.question.body}</p>{lookup.question.published_answer && <article className="published-answer"><span>پاسخ تأییدشده</span><p>{lookup.question.published_answer}</p><QuestionSources sources={lookup.question.sources} /></article>}<div className="message-list">{lookup.messages.map((message) => <article key={message.id} className={`dialogue-message ${message.author_kind}`}><small>{message.author_kind === "staff" ? "پاسخ همکار فرهنگ‌نما" : "پیام شما"} · {new Date(message.created_at).toLocaleDateString("fa-IR")}</small>{message.answer_short && <strong className="dialogue-message-summary">{message.answer_short}</strong>}<p>{message.body}</p><QuestionSources sources={message.sources} /></article>)}</div><form className="reply-form" onSubmit={sendReply}><label>پیام تکمیلی یا پرسش بعدی<textarea rows={3} maxLength={8000} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="پیام خودت را بنویس…" /></label><button className="button button-primary" disabled={busy || !reply.trim()}><Send size={15} /> ارسال پیام</button></form></div>}
           {!lookup && <p className="dialogue-empty">هنوز پرسشی برای پیگیری باز نکرده‌ای. کد پیگیری را خصوصی نگه دار؛ امکان بازیابی آن بدون کد وجود ندارد.</p>}
           <Link className="dialogue-small-link" href="/privacy">جزئیات حریم خصوصی <ArrowUpLeft size={14} /></Link>
         </div>

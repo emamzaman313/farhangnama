@@ -74,11 +74,11 @@ const getQuestionForToken = async (token: string) => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const tokenHash = await digest(token);
   const { data, error } = await admin.from("question_private_tokens")
-    .select("question_id, community_questions(id, title, body, category_id, visibility, status, is_published, published_question, published_answer_short, published_answer, created_at, updated_at)")
+    .select("question_id, community_questions(id, title, body, category_id, visibility, status, is_published, published_question, published_answer_short, published_answer, sources, created_at, updated_at)")
     .eq("token_hash", tokenHash).is("revoked_at", null).maybeSingle();
   if (error || !data?.question_id || !data.community_questions) return null;
   await admin.from("question_private_tokens").update({ last_used_at: new Date().toISOString() }).eq("question_id", data.question_id);
-  const { data: messages } = await admin.from("question_messages").select("id, author_kind, body, created_at")
+  const { data: messages } = await admin.from("question_messages").select("id, author_kind, body, answer_short, sources, created_at")
     .eq("question_id", data.question_id).eq("is_internal", false).order("created_at", { ascending: true });
   return { question: data.community_questions, messages: messages || [] };
 };

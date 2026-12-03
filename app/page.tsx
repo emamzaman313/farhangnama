@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUpLeft, BookOpenText, Bookmark, ChevronDown, Clock3, MapPin, Play, Search, Share2, TrendingUp, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUpLeft, BookOpenText, Bookmark, ChevronDown, Clock3, MapPin, MessageCircleQuestion, Play, Search, Share2, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DonationSheet } from "@/components/DonationSheet";
@@ -217,6 +217,7 @@ export default function HomePage() {
             <section className="feed-toolbar" aria-label="ابزارهای روایت‌ها">
               <span className="feed-discovery-label"><span className="feed-live-indicator" /> روایت‌ها <small>{Intl.NumberFormat("fa-IR").format(visiblePosts.length)} قاب</small></span>
               <div className="feed-toolbar-actions">
+                <Link className="feed-discovery-link qa-discovery-link" href="/dialogue"><MessageCircleQuestion size={15} /> پرسش و پاسخ</Link>
                 <Link className="feed-discovery-link" href="/discover"><Search size={15}/> همهٔ بخش‌ها</Link>
                 {lastStoryId && posts.some((post) => post.id === lastStoryId) && <button type="button" className="continue-story-link" onClick={() => document.getElementById(`story-${lastStoryId}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}><Clock3 size={14} /> ادامهٔ روایت <ArrowUpLeft size={13} /></button>}
                 <button type="button" className="feed-search-toggle" aria-expanded={searchOpen} aria-controls="story-discovery-panel" onClick={() => setSearchOpen((open) => !open)}><Search size={16} /> جست‌وجو و پالایش {activeFilterCount > 0 && <span>{Intl.NumberFormat("fa-IR").format(activeFilterCount)}</span>} <ChevronDown size={15} /></button>

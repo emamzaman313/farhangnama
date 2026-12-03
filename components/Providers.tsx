@@ -108,16 +108,30 @@ export function useSession() {
   return context;
 }
 
-type MemberNotice = { id: string; action_type: "warning" | "announcement"; title: string; body: string };
+type MemberNotice = {
+  id: string;
+  source: "admin" | "question_answer";
+  action_type?: "warning" | "announcement";
+  title: string;
+  body: string;
+  href?: string | null;
+};
 function MemberExperience() {
   const { user } = useSession();
   const [notices, setNotices] = useState<MemberNotice[]>([]);
+  const [noticeError, setNoticeError] = useState("");
   const current = notices[0];
   useEffect(() => {
     if (!user || !supabase) { setNotices([]); return; }
     let active = true;
-    supabase.functions.invoke("admin-users", { body: { action: "pending" } }).then(({ data }) => {
-      if (active && Array.isArray(data?.notices)) setNotices(data.notices as MemberNotice[]);
+    void Promise.all([
+      supabase.functions.invoke("admin-users", { body: { action: "pending" } }),
+      supabase.from("notifications").select("id,notification_type,title,body,href").eq("notification_type", "question_answer").is("read_at", null).order("created_at", { ascending: true }).limit(20),
+    ]).then(([actionResult, notificationResult]) => {
+      if (!active) return;
+      const adminNotices = (Array.isArray(actionResult.data?.notices) ? actionResult.data.notices : []).map((notice: Omit<MemberNotice, "source">) => ({ ...notice, source: "admin" as const }));
+      const answerNotices = (notificationResult.data || []).map((notice) => ({ ...notice, source: "question_answer" as const }));
+      setNotices([...adminNotices, ...answerNotices]);
     });
     return () => { active = false; };
   }, [user?.id]);
@@ -137,20 +151,32 @@ function MemberExperience() {
   }, [user?.id]);
 
   const acknowledge = async () => {
-    if (!current || !supabase) return;
-    const { error } = await supabase.functions.invoke("admin-users", { body: { action: "acknowledge", noticeId: current.id } });
-    if (!error) setNotices((items) => items.slice(1));
+    if (!current || !supabase) return false;
+    setNoticeError("");
+    const result = current.source === "admin"
+      ? await supabase.functions.invoke("admin-users", { body: { action: "acknowledge", noticeId: current.id } })
+      : await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", current.id).is("read_at", null);
+    const error = result.error;
+    if (!error) { setNotices((items) => items.slice(1)); return true; }
+    setNoticeError("اعلان هنوز ثبت‌نشده مانده است؛ دوباره تلاش کن.");
+    return false;
   };
   if (!current) return null;
   const warning = current.action_type === "warning";
+  const answerHref = current.source === "question_answer" && /^\/dialogue\/answers\/[0-9a-f-]{36}$/i.test(current.href || "") ? current.href : null;
+  const openAnswer = async () => {
+    if (!answerHref) return;
+    if (await acknowledge()) window.location.assign(answerHref);
+  };
   return <div className={"member-notice-backdrop " + (warning ? "is-warning" : "is-announcement")} role={warning ? "alertdialog" : "dialog"} aria-modal="true" aria-labelledby="member-notice-title" aria-describedby="member-notice-body">
     <section className="member-notice-card">
       {warning && <div className="member-warning-mark" aria-hidden="true"><span>!</span><AlertTriangle/><ShieldAlert/><AlertTriangle/></div>}
-      <span className="member-notice-kicker">{warning ? <><ShieldAlert size={18}/> اخطار رسمی مدیریت</> : <><Bell size={18}/> پیام خصوصی فرهنگ‌نما</>}</span>
+      <span className="member-notice-kicker">{warning ? <><ShieldAlert size={18}/> اخطار رسمی مدیریت</> : current.source === "question_answer" ? <><Bell size={18}/> پاسخ پرسش شما</> : <><Bell size={18}/> پیام خصوصی فرهنگ‌نما</>}</span>
       <h2 id="member-notice-title">{current.title || (warning ? "اخطار مدیریتی" : "اعلامیهٔ خصوصی")}</h2>
       <p id="member-notice-body">{current.body}</p>
       {warning && <div className="member-warning-stamp">نیازمند توجه</div>}
-      <button className="button button-primary" type="button" onClick={() => void acknowledge()}><AlertTriangle size={16}/> متوجه شدم</button>
+      {noticeError && <p className="dialogue-error" role="alert">{noticeError}</p>}
+      {current.source === "question_answer" ? <div className="member-notice-actions"><button className="button button-primary" type="button" disabled={!answerHref} onClick={() => void openAnswer()}>دیدن پاسخ کامل و منابع</button><button className="button button-outline" type="button" onClick={() => setNotices((items) => items.slice(1))}>بعداً</button></div> : <button className="button button-primary" type="button" onClick={() => void acknowledge()}><AlertTriangle size={16}/> متوجه شدم</button>}
     </section>
   </div>;
 }
