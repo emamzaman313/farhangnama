@@ -96,9 +96,22 @@ export default function HomePage() {
     setActiveLocation(params.get("location") || "همهٔ مکان‌ها");
     setSortMode(params.get("sort") || "newest");
     setSavedOnly(params.get("view") === "saved");
-    setLastStoryId(window.localStorage.getItem("farhangnama-last-story") || "");
+    setLastStoryId(params.get("story") || window.localStorage.getItem("farhangnama-last-story") || "");
     setUrlReady(true);
   }, []);
+
+  useEffect(() => {
+    if (loading || !lastStoryId || !new URLSearchParams(window.location.search).has("story")) return;
+    const timer = window.setTimeout(() => {
+      const card = document.getElementById(`story-${lastStoryId}`);
+      if (!card) return;
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+      const params = new URLSearchParams(window.location.search);
+      params.delete("story");
+      window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}${window.location.hash}`);
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [lastStoryId, loading, posts]);
 
   useEffect(() => {
     let active = true;
@@ -118,6 +131,8 @@ export default function HomePage() {
     if (activeLocation !== "همهٔ مکان‌ها") params.set("location", activeLocation);
     if (sortMode !== "newest") params.set("sort", sortMode);
     if (savedOnly) params.set("view", "saved");
+    const deepLinkStory = new URLSearchParams(window.location.search).get("story");
+    if (deepLinkStory) params.set("story", deepLinkStory);
     const next = params.size ? `/?${params.toString()}` : "/";
     window.history.replaceState(null, "", next);
   }, [activeCategory, activeLocation, query, savedOnly, sortMode, urlReady]);
@@ -202,6 +217,7 @@ export default function HomePage() {
             <section className="feed-toolbar" aria-label="ابزارهای روایت‌ها">
               <span className="feed-discovery-label"><span className="feed-live-indicator" /> روایت‌ها <small>{Intl.NumberFormat("fa-IR").format(visiblePosts.length)} قاب</small></span>
               <div className="feed-toolbar-actions">
+                <Link className="feed-discovery-link" href="/discover"><Search size={15}/> همهٔ بخش‌ها</Link>
                 {lastStoryId && posts.some((post) => post.id === lastStoryId) && <button type="button" className="continue-story-link" onClick={() => document.getElementById(`story-${lastStoryId}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}><Clock3 size={14} /> ادامهٔ روایت <ArrowUpLeft size={13} /></button>}
                 <button type="button" className="feed-search-toggle" aria-expanded={searchOpen} aria-controls="story-discovery-panel" onClick={() => setSearchOpen((open) => !open)}><Search size={16} /> جست‌وجو و پالایش {activeFilterCount > 0 && <span>{Intl.NumberFormat("fa-IR").format(activeFilterCount)}</span>} <ChevronDown size={15} /></button>
               </div>

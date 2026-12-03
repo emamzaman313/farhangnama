@@ -207,7 +207,7 @@ export function PostCard({
 
   const sharePost = async () => {
     setMediaMenuOpen(false);
-    const url = window.location.origin + "/#story-" + post.id;
+    const url = window.location.origin + "/story/" + post.id;
     if (navigator.share) {
       try {
         await navigator.share({ title: post.title, text: post.caption, url });
@@ -219,7 +219,7 @@ export function PostCard({
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      router.push("/#story-" + post.id);
+      router.push("/story/" + post.id);
     }
   };
 
