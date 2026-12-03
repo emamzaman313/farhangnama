@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowLeft, ArrowUpLeft, BarChart3, BookOpenText, Check, Play, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUpLeft, BarChart3, BookOpenText, Bookmark, Check, Clock3, MapPin, Play, Search, Share2, Sparkles, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DonationSheet } from "@/components/DonationSheet";
 import { PostCard } from "@/components/PostCard";
 import { QrModal } from "@/components/QrModal";
@@ -24,7 +24,7 @@ const initialSettings: SiteSettings = {
 };
 
 export default function HomePage() {
-  const { role } = useSession();
+  const { role, user } = useSession();
   const [posts, setPosts] = useState<CulturalPost[]>(supabaseConfigured ? [] : demoPosts);
   const [settings, setSettings] = useState<SiteSettings>(initialSettings);
   const [loading, setLoading] = useState(supabaseConfigured);
@@ -32,6 +32,15 @@ export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState("همهٔ روایت‌ها");
   const [donationOpen, setDonationOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeLocation, setActiveLocation] = useState("همهٔ مکان‌ها");
+  const [sortMode, setSortMode] = useState("newest");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedPostIds, setSavedPostIds] = useState<string[]>([]);
+  const [savedBusyId, setSavedBusyId] = useState("");
+  const [lastStoryId, setLastStoryId] = useState("");
+  const [urlReady, setUrlReady] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const loadFeed = useCallback(async () => {
     if (!supabase) {
@@ -78,6 +87,39 @@ export default function HomePage() {
   useEffect(() => { void loadFeed(); }, [loadFeed]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setQuery(params.get("q") || "");
+    setActiveCategory(params.get("category") || "همهٔ روایت‌ها");
+    setActiveLocation(params.get("location") || "همهٔ مکان‌ها");
+    setSortMode(params.get("sort") || "newest");
+    setSavedOnly(params.get("view") === "saved");
+    setLastStoryId(window.localStorage.getItem("farhangnama-last-story") || "");
+    setUrlReady(true);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!supabase || !user) { setSavedPostIds([]); return () => { active = false; }; }
+    void (async () => {
+      const { data: rows, error } = await supabase.from("saved_stories").select("post_id").eq("user_id", user.id);
+      if (active) setSavedPostIds(error ? [] : (rows || []).map((row) => row.post_id));
+    })();
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (activeCategory !== "همهٔ روایت‌ها") params.set("category", activeCategory);
+    if (activeLocation !== "همهٔ مکان‌ها") params.set("location", activeLocation);
+    if (sortMode !== "newest") params.set("sort", sortMode);
+    if (savedOnly) params.set("view", "saved");
+    const next = params.size ? `/?${params.toString()}` : "/";
+    window.history.replaceState(null, "", next);
+  }, [activeCategory, activeLocation, query, savedOnly, sortMode, urlReady]);
+
+  useEffect(() => {
     const client = supabase;
     if (!client) return;
     const channel = client
@@ -93,10 +135,58 @@ export default function HomePage() {
     () => ["همهٔ روایت‌ها", ...Array.from(new Set(posts.map((post) => post.category).filter(Boolean)))],
     [posts],
   );
-  const visiblePosts = useMemo(
-    () => activeCategory === "همهٔ روایت‌ها" ? posts : posts.filter((post) => post.category === activeCategory),
-    [activeCategory, posts],
-  );
+  const locations = useMemo(() => ["همهٔ مکان‌ها", ...Array.from(new Set(posts.map((post) => post.location.trim()).filter(Boolean)))], [posts]);
+  const visiblePosts = useMemo(() => {
+    const normalized = normalizeSearch(query);
+    return posts.filter((post) => {
+      const matchesCategory = activeCategory === "همهٔ روایت‌ها" || post.category === activeCategory;
+      const matchesLocation = activeLocation === "همهٔ مکان‌ها" || post.location === activeLocation;
+      const matchesSaved = !savedOnly || savedPostIds.includes(post.id);
+      const haystack = normalizeSearch(`${post.title} ${post.caption} ${post.category} ${post.location}`);
+      return matchesCategory && matchesLocation && matchesSaved && (!normalized || haystack.includes(normalized));
+    }).sort((a, b) => sortMode === "oldest" ? a.created_at.localeCompare(b.created_at) : sortMode === "popular" ? (b.reaction_count || 0) - (a.reaction_count || 0) : b.created_at.localeCompare(a.created_at));
+  }, [activeCategory, activeLocation, posts, query, savedOnly, savedPostIds, sortMode]);
+
+  const rememberViewedStory = useCallback((postId: string) => {
+    setLastStoryId((current) => {
+      if (current !== postId) window.localStorage.setItem("farhangnama-last-story", postId);
+      return postId;
+    });
+  }, []);
+
+  const toggleSaved = async (post: CulturalPost) => {
+    if (!supabase || !user) { requestSignIn(); return; }
+    if (savedBusyId) return;
+    const isSaved = savedPostIds.includes(post.id);
+    setSavedBusyId(post.id);
+    setSavedPostIds((current) => isSaved ? current.filter((id) => id !== post.id) : [...current, post.id]);
+    const result = isSaved
+      ? await supabase.from("saved_stories").delete().eq("user_id", user.id).eq("post_id", post.id)
+      : await supabase.from("saved_stories").insert({ user_id: user.id, post_id: post.id });
+    if (result.error) setSavedPostIds((current) => isSaved ? [...current, post.id] : current.filter((id) => id !== post.id));
+    setSavedBusyId("");
+  };
+
+  const shareDiscovery = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); } catch { /* Clipboard may be unavailable in older browsers. */ }
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches("input, textarea, select, [contenteditable=true]")) return;
+      if (event.key === "/") { event.preventDefault(); searchRef.current?.focus(); return; }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      const cards = Array.from(document.querySelectorAll<HTMLElement>(".stories-viewport .story-card"));
+      if (!cards.length) return;
+      event.preventDefault();
+      const current = cards.findIndex((card) => card.getBoundingClientRect().top > -80);
+      const next = event.key === "ArrowDown" ? Math.min(cards.length - 1, Math.max(0, current) + 1) : Math.max(0, (current < 0 ? cards.length - 1 : current) - 1);
+      cards[next]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <>
@@ -125,6 +215,14 @@ export default function HomePage() {
               </div>
               <span className="feed-item-count">{Intl.NumberFormat("fa-IR").format(visiblePosts.length)} قاب</span>
             </div>
+            <section className="story-discovery-tools" aria-label="جست‌وجو و پالایش روایت‌ها">
+              <label className="story-search-field"><Search size={16} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو در عنوان، روایت، دسته یا مکان…" aria-label="جست‌وجوی روایت‌ها" /><kbd>/</kbd>{query && <button type="button" aria-label="پاک‌کردن جست‌وجو" onClick={() => setQuery("")}><X size={14} /></button>}</label>
+              <label className="story-sort-field"><span>ترتیب</span><select value={sortMode} onChange={(event) => setSortMode(event.target.value)}><option value="newest">تازه‌ترین</option><option value="popular">محبوب‌ترین</option><option value="oldest">قدیمی‌ترین</option></select>{sortMode === "oldest" ? <ArrowDown size={14} /> : <TrendingUp size={14} />}</label>
+              <label className="story-location-field"><MapPin size={15} /><select value={activeLocation} onChange={(event) => setActiveLocation(event.target.value)} aria-label="فیلتر بر اساس مکان">{locations.map((location) => <option key={location}>{location}</option>)}</select></label>
+              <button type="button" className={"saved-view-toggle" + (savedOnly ? " active" : "")} aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}><Bookmark size={15} fill={savedOnly ? "currentColor" : "none"} /> ذخیره‌ها <span>{Intl.NumberFormat("fa-IR").format(savedPostIds.length)}</span></button>
+              <button type="button" className="discovery-share-button" onClick={() => void shareDiscovery()} aria-label="کپی پیوند این جست‌وجو"><Share2 size={15} /> <span>اشتراک فیلترها</span></button>
+            </section>
+            {lastStoryId && posts.some((post) => post.id === lastStoryId) && <button type="button" className="continue-story-link" onClick={() => document.getElementById(`story-${lastStoryId}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}><Clock3 size={15} /> ادامه از آخرین روایت <ArrowUpLeft size={14} /></button>}
             {role === "admin" && (
               <Link className="feed-admin-shortcut" href="/admin">
                 <span><Check size={13} /></span> انتشار اثر <ArrowUpLeft size={15} />
@@ -146,14 +244,17 @@ export default function HomePage() {
                   onRequestSignIn={requestSignIn}
                   onDonate={openDonation}
                   onCommentSubmitted={() => void loadFeed()}
+                  saved={savedPostIds.includes(post.id)}
+                  onToggleSaved={(item) => void toggleSaved(item)}
+                  onViewed={rememberViewedStory}
                 />
               )) : (
                 <div className="feed-empty-card">
                   <span className="empty-orb"><BookOpenText size={23} /></span>
                   <span className="eyebrow">{activeCategory === "همهٔ روایت‌ها" ? "قاب‌های فرهنگ‌نما" : activeCategory}</span>
-                  <h3>{posts.length ? "در این دسته روایتی نیست" : supabaseConfigured ? "هنوز اثری منتشر نشده" : "پیش‌نمایش روایت‌های فرهنگی"}</h3>
-                  <p>{posts.length ? "دستهٔ دیگری را انتخاب کن تا روایت‌های بیشتری ببینی." : supabaseConfigured ? "با انتشار نخستین عکس یا ویدیو، اثر همین‌جا برای تماشا نمایش داده می‌شود." : "عکس‌ها و ویدیوهای کارهای فرهنگی در این فید عمودی نمایش داده می‌شوند."}</p>
-                  {posts.length > 0 && <button className="button button-secondary" type="button" onClick={() => setActiveCategory("همهٔ روایت‌ها")}>دیدن همهٔ روایت‌ها <ArrowLeft size={15} /></button>}
+                  <h3>{posts.length ? savedOnly ? "هنوز روایتی ذخیره نکرده‌ای" : "روایتی با این فیلتر پیدا نشد" : supabaseConfigured ? "هنوز اثری منتشر نشده" : "پیش‌نمایش روایت‌های فرهنگی"}</h3>
+                  <p>{posts.length ? savedOnly ? "با زدن نشانک روی هر روایت، آن را برای دیدن دوباره اینجا نگه دار." : "عبارت جست‌وجو یا فیلترها را تغییر بده تا روایت‌های بیشتری ببینی." : supabaseConfigured ? "با انتشار نخستین عکس یا ویدیو، اثر همین‌جا برای تماشا نمایش داده می‌شود." : "عکس‌ها و ویدیوهای کارهای فرهنگی در این فید عمودی نمایش داده می‌شوند."}</p>
+                  {(query || activeLocation !== "همهٔ مکان‌ها" || activeCategory !== "همهٔ روایت‌ها" || savedOnly) && <button className="button button-secondary" type="button" onClick={() => { setQuery(""); setActiveLocation("همهٔ مکان‌ها"); setActiveCategory("همهٔ روایت‌ها"); setSavedOnly(false); }}>پاک‌کردن پالایه‌ها <X size={15} /></button>}
                   {role === "admin" && (
                     <Link className="button button-primary" href="/admin"><Play size={16} /> انتشار اولین اثر <ArrowLeft size={16} /></Link>
                   )}
@@ -167,4 +268,8 @@ export default function HomePage() {
       <QrModal open={qrOpen} onClose={() => setQrOpen(false)} />
     </>
   );
+}
+
+function normalizeSearch(value: string) {
+  return value.toLocaleLowerCase("fa-IR").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u064B-\u065F\u0670]/g, "").trim();
 }

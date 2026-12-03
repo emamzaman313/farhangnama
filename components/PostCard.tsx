@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  Bookmark,
   Check,
   Heart,
   HeartHandshake,
@@ -33,11 +34,17 @@ export function PostCard({
   onRequestSignIn,
   onDonate,
   onCommentSubmitted,
+  saved,
+  onToggleSaved,
+  onViewed,
 }: {
   post: CulturalPost;
   onRequestSignIn: () => void;
   onDonate: () => void;
   onCommentSubmitted: () => void;
+  saved: boolean;
+  onToggleSaved: (post: CulturalPost) => void;
+  onViewed: (postId: string) => void;
 }) {
   const router = useRouter();
   const { user, profile } = useSession();
@@ -55,6 +62,16 @@ export function PostCard({
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [commentError, setCommentError] = useState("");
+
+  useEffect(() => {
+    const article = document.getElementById("story-" + post.id);
+    if (!article) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.6) onViewed(post.id);
+    }, { threshold: [0.6] });
+    observer.observe(article);
+    return () => observer.disconnect();
+  }, [onViewed, post.id]);
 
   useEffect(() => {
     if (user && post.reaction_user_ids) {
@@ -212,6 +229,10 @@ export function PostCard({
             <button className="story-action" type="button" onClick={() => void sharePost()} aria-label="اشتراک‌گذاری روایت">
               <span className="story-action-icon"><Share2 size={19} /></span>
               <small>هم‌رسانی</small>
+            </button>
+            <button className={"story-action story-action-save" + (saved ? " is-saved" : "")} type="button" onClick={() => onToggleSaved(post)} aria-label={saved ? "حذف از روایت‌های ذخیره‌شده" : "ذخیرهٔ روایت برای بعد"} aria-pressed={saved}>
+              <span className="story-action-icon"><Bookmark size={19} fill={saved ? "currentColor" : "none"} /></span>
+              <small>{saved ? "ذخیره شد" : "ذخیره"}</small>
             </button>
             <button className="story-action story-action-heart" type="button" onClick={onDonate} aria-label="حمایت از کارهای فرهنگی">
               <span className="story-action-icon"><HeartHandshake size={19} /></span>
