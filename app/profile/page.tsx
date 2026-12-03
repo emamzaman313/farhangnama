@@ -25,7 +25,7 @@ export default function ProfilePage() {
   const [bio, setBio] = useState("");
   const [city, setCity] = useState("");
   const [website, setWebsite] = useState("");
-  const [publicProfile, setPublicProfile] = useState(true);
+  const [publicProfile, setPublicProfile] = useState(false);
   const [showPublicRoles, setShowPublicRoles] = useState(true);
   const [supports, setSupports] = useState<SupportRequest[]>([]);
   const [comments, setComments] = useState<MemberComment[]>([]);
