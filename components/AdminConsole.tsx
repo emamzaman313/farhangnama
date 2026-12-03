@@ -31,7 +31,7 @@ import Link from "next/link";
 import { QRCodeCanvas } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useSession } from "@/components/Providers";
-import { createMediaUploadTarget, uploadMediaFile, type MediaUploadTarget } from "@/lib/upload";
+import { createMediaUploadTarget, uploadMediaFile, type ImageWatermarkStyle, type MediaUploadTarget } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
 import { BrandMark } from "@/components/BrandMark";
@@ -78,6 +78,8 @@ export function AdminConsole() {
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState("گزارش تصویری");
   const [published, setPublished] = useState(true);
+  const [watermarkEnabled, setWatermarkEnabled] = useState(true);
+  const [watermarkStyle, setWatermarkStyle] = useState<ImageWatermarkStyle>("soft-background");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaUploadTarget, setMediaUploadTarget] = useState<MediaUploadTarget | null>(null);
   const qrCodeRef = useRef<HTMLCanvasElement>(null);
@@ -145,7 +147,12 @@ export function AdminConsole() {
     setUploading(true);
     setProgress(0);
     try {
-      const mediaUrl = await uploadMediaFile(mediaFile, "posts", setProgress, { target: mediaUploadTarget, qrCanvas: qrCodeRef.current });
+      const mediaUrl = await uploadMediaFile(mediaFile, "posts", setProgress, {
+        target: mediaUploadTarget,
+        qrCanvas: qrCodeRef.current,
+        watermarkEnabled,
+        watermarkStyle,
+      });
       const { error: insertError } = await supabase.from("posts").insert({
         author_id: user.id,
         title: title.trim(),
@@ -417,7 +424,24 @@ export function AdminConsole() {
                       </span>
                     )}
                   </label>
-                  {mediaUploadTarget && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={160} level="M" /></span>}
+                  {mediaFile?.type.startsWith("image/") && <fieldset className="image-watermark-options" disabled={uploading}>
+                    <legend>امضای تصویر</legend>
+                    <label className="image-watermark-toggle">
+                      <input type="checkbox" checked={watermarkEnabled} onChange={(event) => setWatermarkEnabled(event.target.checked)} />
+                      <span><b>افزودن واترمارک فرهنگ‌نما</b><small>نام فرهنگ‌نما روی تصویر می‌آید و QR به نشانی سایت وصل می‌شود.</small></span>
+                    </label>
+                    {watermarkEnabled && <div className="image-watermark-styles">
+                      <label className={"image-watermark-style" + (watermarkStyle === "transparent" ? " is-selected" : "")}>
+                        <input type="radio" name="image-watermark-style" value="transparent" checked={watermarkStyle === "transparent"} onChange={() => setWatermarkStyle("transparent")} />
+                        <span><b>QR شفاف</b><small>بدون زمینه؛ اسکن آن به روشنایی و جزئیات عکس بستگی دارد.</small></span>
+                      </label>
+                      <label className={"image-watermark-style" + (watermarkStyle === "soft-background" ? " is-selected" : "")}>
+                        <input type="radio" name="image-watermark-style" value="soft-background" checked={watermarkStyle === "soft-background"} onChange={() => setWatermarkStyle("soft-background")} />
+                        <span><b>QR با زمینهٔ روشن کم‌رنگ</b><small>زمینهٔ نیمه‌شفاف، خوانایی اسکن را بهتر می‌کند.</small></span>
+                      </label>
+                    </div>}
+                  </fieldset>}
+                  {mediaUploadTarget && watermarkEnabled && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={256} level="M" bgColor="transparent" fgColor="#111111" /></span>}
                   {uploading && <div className="upload-progress"><div><span>در حال بارگذاریِ امن</span><b>{amountFormat.format(progress)}٪</b></div><span className="progress-track"><i style={{ width: progress + "%" }} /></span></div>}
                   <label className="publish-toggle">
                     <input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} />

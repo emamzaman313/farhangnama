@@ -2181,6 +2181,17 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
 .story-media-menu-panel button small { margin-inline-start: auto; opacity: .78; font-size: 8px; }
 .story-media-notice { position: absolute; z-index: 6; top: 66px; left: 16px; max-width: min(280px, calc(100% - 32px)); padding: 8px 11px; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: rgba(18,34,27,.82); font-size: 8px; }
 .signature-qr-source { position: fixed; top: -300px; left: -300px; width: 160px; height: 160px; overflow: hidden; pointer-events: none; }
+.image-watermark-options { display: grid; gap: 9px; min-width: 0; margin: 4px 0 8px; padding: 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.image-watermark-options legend { padding: 0 5px; color: var(--ink-soft); font-size: 9px; font-weight: 800; }
+.image-watermark-toggle,.image-watermark-style { display: flex; align-items: flex-start; gap: 8px; min-width: 0; cursor: pointer; }
+.image-watermark-toggle input,.image-watermark-style input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--green); }
+.image-watermark-toggle > span,.image-watermark-style > span { display: grid; gap: 3px; min-width: 0; }
+.image-watermark-toggle b,.image-watermark-style b { color: var(--ink); font-size: 8px; }
+.image-watermark-toggle small,.image-watermark-style small { color: var(--muted); font-size: 7px; line-height: 1.7; }
+.image-watermark-styles { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.image-watermark-style { padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.image-watermark-style.is-selected { border-color: color-mix(in srgb,var(--green) 48%,var(--line)); background: color-mix(in srgb,var(--green-pale) 55%,var(--surface)); }
+@media (max-width: 540px) { .image-watermark-styles { grid-template-columns: 1fr; } }
 .story-card-image .story-topline { position: relative; inset: auto; z-index: 5; flex: 0 0 auto; justify-content: flex-start; gap: 8px; padding: 9px 12px; background: var(--surface); }
 .story-card-image .story-brand-chip { color: var(--ink); border-color: var(--line); background: var(--surface-2); backdrop-filter: none; }
 .story-card-image .story-brand-chip small { color: var(--muted); }

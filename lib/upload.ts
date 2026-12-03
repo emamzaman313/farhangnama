@@ -4,11 +4,12 @@ import { supabase } from "@/lib/supabase";
 const maxBytes = 150 * 1024 * 1024;
 
 export type MediaUploadTarget = { objectPath: string; publicUrl: string };
+export type ImageWatermarkStyle = "transparent" | "soft-background";
 
 export function createMediaUploadTarget(file: File, folder: "posts" | "music" | "avatars"): MediaUploadTarget {
   const originalExtension = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() : undefined;
   const extension = folder === "posts" && file.type.startsWith("image/")
-    ? file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/avif" ? "png" : "jpg"
+    ? file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/avif" ? "avif" : "jpg"
     : originalExtension;
   const objectPath = folder + "/" + crypto.randomUUID() + (extension ? "." + extension : "");
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -16,33 +17,60 @@ export function createMediaUploadTarget(file: File, folder: "posts" | "music" | 
   return { objectPath, publicUrl };
 }
 
-async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement) {
+async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, style: ImageWatermarkStyle) {
   const bitmap = await createImageBitmap(file);
-  const bandHeight = Math.max(150, Math.round(bitmap.width * 0.075));
-  const qrSize = Math.min(bandHeight - 20, 130, Math.max(100, Math.round(bitmap.width * 0.16)));
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
-  canvas.height = bitmap.height + bandHeight;
+  canvas.height = bitmap.height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("ساخت امضای تصویر در این مرورگر ممکن نشد.");
-  context.fillStyle = "#f4f1e8";
-  context.fillRect(0, 0, canvas.width, bandHeight);
-  context.fillStyle = "#23523e";
-  const textWidth = canvas.width - qrSize - 42;
-  context.font = "700 " + Math.max(12, Math.min(30, Math.round(textWidth * 0.27))) + "px sans-serif";
-  context.textAlign = "right";
+  context.drawImage(bitmap, 0, 0);
+
+  const shortSide = Math.min(canvas.width, canvas.height);
+  const diagonal = Math.hypot(canvas.width, canvas.height);
+  const fontSize = Math.max(20, Math.min(96, Math.round(shortSide * 0.055)));
+  context.save();
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.rotate(-Math.PI / 7);
+  context.font = "700 " + fontSize + "px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
   context.direction = "rtl";
-  context.fillText("فرهنگ‌نما", canvas.width - qrSize - 28, Math.round(bandHeight * 0.5), textWidth);
-  if (textWidth >= 180) {
-    context.fillStyle = "#65766b";
-    context.font = Math.max(11, Math.min(18, Math.round(bandHeight * 0.13))) + "px sans-serif";
-    context.fillText("برای دیدن فرهنگ‌نما اسکن کنید", canvas.width - qrSize - 28, Math.round(bandHeight * 0.73), textWidth);
+  context.fillStyle = "#fffdf6";
+  context.globalAlpha = 0.2;
+  context.shadowColor = "rgba(12, 30, 23, 0.42)";
+  context.shadowBlur = Math.max(2, fontSize * 0.08);
+  context.shadowOffsetY = Math.max(1, fontSize * 0.025);
+  for (let y = -diagonal; y <= diagonal; y += fontSize * 3.2) {
+    for (let x = -diagonal; x <= diagonal; x += fontSize * 8.5) {
+      context.fillText("فرهنگ‌نما", x, y);
+    }
   }
-  const qrX = canvas.width - qrSize - 12;
-  context.fillStyle = "#ffffff";
-  context.fillRect(qrX - 4, Math.round((bandHeight - qrSize) / 2) - 4, qrSize + 8, qrSize + 8);
-  context.drawImage(qrCanvas, qrX, Math.round((bandHeight - qrSize) / 2), qrSize, qrSize);
-  context.drawImage(bitmap, 0, bandHeight);
+  context.restore();
+
+  const qrSize = Math.round(Math.min(shortSide * 0.42, Math.max(96, shortSide * 0.34)));
+  if (style === "transparent") {
+    context.save();
+    context.translate(canvas.width / 2, canvas.height / 2);
+    context.rotate(-Math.PI / 12);
+    context.beginPath();
+    context.rect(-qrSize / 2 - 9, -qrSize / 2 - 9, qrSize + 18, qrSize + 18);
+    context.clip();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.drawImage(bitmap, 0, 0);
+    context.restore();
+  }
+  context.save();
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.rotate(-Math.PI / 12);
+  context.imageSmoothingEnabled = false;
+  if (style === "soft-background") {
+    context.fillStyle = "rgba(250, 248, 240, 0.9)";
+    context.fillRect(-qrSize / 2 - 9, -qrSize / 2 - 9, qrSize + 18, qrSize + 18);
+  }
+  context.globalAlpha = style === "transparent" ? 0.72 : 1;
+  context.drawImage(qrCanvas, -qrSize / 2, -qrSize / 2, qrSize, qrSize);
+  context.restore();
   bitmap.close();
   const outputType = file.type === "image/avif" ? "image/png" : file.type;
   const blob = await new Promise<Blob>((resolve, reject) => {
@@ -57,7 +85,12 @@ export async function uploadMediaFile(
   file: File,
   folder: "posts" | "music" | "avatars",
   onProgress: (percent: number) => void,
-  options?: { target?: MediaUploadTarget | null; qrCanvas?: HTMLCanvasElement | null },
+  options?: {
+    target?: MediaUploadTarget | null;
+    qrCanvas?: HTMLCanvasElement | null;
+    watermarkEnabled?: boolean;
+    watermarkStyle?: ImageWatermarkStyle;
+  },
 ) {
   if (!supabase) throw new Error("اتصال Supabase آماده نیست.");
   const client = supabase;
@@ -74,12 +107,13 @@ export async function uploadMediaFile(
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!projectUrl || !publishableKey) throw new Error("متغیرهای Supabase تنظیم نشده‌اند.");
 
-  const target = options?.target || createMediaUploadTarget(file, folder);
+  let target = options?.target || createMediaUploadTarget(file, folder);
   let uploadFile = file;
-  if (folder === "posts" && file.type.startsWith("image/")) {
+  if (folder === "posts" && file.type.startsWith("image/") && options?.watermarkEnabled !== false) {
     if (!options?.qrCanvas) throw new Error("کد امضای تصویر آماده نیست.");
-    uploadFile = await addImageSignature(file, options.qrCanvas);
+    uploadFile = await addImageSignature(file, options.qrCanvas, options.watermarkStyle || "soft-background");
   }
+  if (uploadFile.type !== file.type) target = createMediaUploadTarget(uploadFile, folder);
   if (uploadFile.size > maxBytes) throw new Error("حجم عکس امضاشده از سقف ۱۵۰ مگابایت بیشتر است.");
   const objectPath = target.objectPath;
   const endpoint = projectUrl.replace(/\/$/, "") + "/storage/v1/upload/resumable";
