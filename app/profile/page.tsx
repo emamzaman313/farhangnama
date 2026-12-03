@@ -21,6 +21,12 @@ export default function ProfilePage() {
   const router = useRouter();
   const { user, profile, role, loading, refreshProfile, signOut } = useSession();
   const [displayName, setDisplayName] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [bio, setBio] = useState("");
+  const [city, setCity] = useState("");
+  const [website, setWebsite] = useState("");
+  const [publicProfile, setPublicProfile] = useState(true);
+  const [showPublicRoles, setShowPublicRoles] = useState(true);
   const [supports, setSupports] = useState<SupportRequest[]>([]);
   const [comments, setComments] = useState<MemberComment[]>([]);
   const [roleBadges, setRoleBadges] = useState<RoleBadge[]>([]);
@@ -32,6 +38,17 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
 
   useEffect(() => { setDisplayName(profile?.display_name || ""); }, [profile?.display_name]);
+
+  useEffect(() => {
+    if (!supabase || !user) return;
+    let active = true;
+    void supabase.from("member_bios").select("headline,bio,city,website,is_public,show_public_roles").eq("id", user.id).maybeSingle().then(({ data }) => {
+      if (!active || !data) return;
+      setHeadline(data.headline || ""); setBio(data.bio || ""); setCity(data.city || ""); setWebsite(data.website || "");
+      setPublicProfile(Boolean(data.is_public)); setShowPublicRoles(Boolean(data.show_public_roles));
+    });
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!supabase || !user) return;
@@ -58,12 +75,19 @@ export default function ProfilePage() {
     if (!supabase) return;
     setBusy(true);
     setError("");
-    const { error: updateError } = await supabase.from("profiles").update({ display_name: displayName.trim() }).eq("id", user.id);
+    const [profileResult, bioResult] = await Promise.all([
+      supabase.from("profiles").update({ display_name: displayName.trim() }).eq("id", user.id),
+      supabase.from("member_bios").upsert({
+        id: user.id, headline: headline.trim(), bio: bio.trim(), city: city.trim(),
+        website: website.trim(), is_public: publicProfile, show_public_roles: showPublicRoles,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "id" }),
+    ]);
     setBusy(false);
-    if (updateError) setError("تغییر نام ذخیره نشد.");
+    if (profileResult.error || bioResult.error) setError("ذخیرهٔ اطلاعات انجام نشد. اتصال را بررسی کن و دوباره تلاش کن.");
     else {
       await refreshProfile();
-      setNotice("نام نمایشی پروفایل به‌روز شد.");
+      setNotice("بیوگرافی و تنظیمات نمایش عمومی ذخیره شد.");
     }
   };
 
@@ -107,6 +131,7 @@ export default function ProfilePage() {
           <span className="eyebrow">حساب همراه</span>
           <h1>{profile?.display_name || "همراه فرهنگ"}</h1>
           <p dir="ltr">{user.email}</p>
+          <Link className="button button-outline" href={"/people/"+user.id}>پیش‌نمایش رزومهٔ عمومی <ArrowUpRight size={14}/></Link>
           <span className={"member-role-pill" + (role === "admin" ? " is-admin" : "")}>{role === "admin" ? <ShieldCheck size={14} /> : <Flower2 size={14} />}{role === "admin" ? "مدیر فرهنگ‌نما" : "عضو جامعهٔ فرهنگ‌نما"}</span>
           {roleBadges.map((assignment) => assignment.role && <span className="member-role-pill role-assignment-badge" key={assignment.role_code} title="نشان پس از انتصاب پذیرفته‌شده نمایش داده می‌شود؛ مجوز از نقش فعال محاسبه می‌شود.">{assignment.role.symbol} {assignment.role.badge_label}</span>)}
           <div className="identity-divider" />
@@ -122,9 +147,17 @@ export default function ProfilePage() {
           {error && <div className="notice notice-error">{error}</div>}
           <form className="profile-edit-card profile-surface" onSubmit={(event) => void saveProfile(event)}>
             <div className="profile-surface-heading"><div><span className="settings-heading-icon green"><UserRound size={17} /></span><div><b>اطلاعات نمایشی</b><small>ایمیل در روایت‌ها نشان داده نمی‌شود.</small></div></div><BadgeCheck size={18} className="profile-verified" /></div>
-            <label className="field"><span>نامی که کنار نظرت دیده می‌شود</span><input className="plain-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required /></label>
+            <label className="field"><span>نام نمایشی</span><input className="plain-input" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} required /></label>
+            <label className="field"><span>عنوان کوتاه معرفی</span><input className="plain-input" value={headline} onChange={(event) => setHeadline(event.target.value)} maxLength={120} placeholder="مثلاً فعال فرهنگی، نویسنده یا پژوهشگر" /></label>
+            <label className="field"><span>دربارهٔ من</span><textarea className="plain-input" value={bio} onChange={(event) => setBio(event.target.value)} maxLength={1200} rows={5} placeholder="مسیر، علاقه‌ها، تجربه‌ها و حوزه‌های فعالیتت را معرفی کن." /></label>
+            <div className="member-hub-two-col">
+              <label className="field"><span>شهر یا منطقه</span><input className="plain-input" value={city} onChange={(event) => setCity(event.target.value)} maxLength={90} placeholder="اختیاری" /></label>
+              <label className="field"><span>وب‌سایت یا پیوند عمومی</span><input className="plain-input" value={website} onChange={(event) => setWebsite(event.target.value)} maxLength={300} dir="ltr" placeholder="https://example.com" /></label>
+            </div>
+            <label className="member-hub-toggle"><input type="checkbox" checked={publicProfile} onChange={(event) => setPublicProfile(event.target.checked)} /><span><b>نمایش عمومی بیوگرافی</b><small>با غیرفعال‌کردن این گزینه، صفحهٔ معرفی و آثار منتسب در رزومهٔ عمومی نمایش داده نمی‌شوند.</small></span></label>
+            <label className="member-hub-toggle"><input type="checkbox" checked={showPublicRoles} onChange={(event) => setShowPublicRoles(event.target.checked)} disabled={!publicProfile} /><span><b>نمایش نشان‌ها و مسئولیت‌های تأییدشده</b><small>فقط انتصاب‌های فعال و پذیرفته‌شده نمایش داده می‌شوند؛ مجوزهای مدیریتی هرگز عمومی نمی‌شوند.</small></span></label>
             <div className="profile-email-row"><span>ایمیل حساب</span><b dir="ltr">{user.email}</b><span className="email-lock"><ShieldCheck size={14} /> خصوصی</span></div>
-            <button className="button button-primary" type="submit" disabled={busy}><Save size={15} />{busy ? "در حال ذخیره…" : "ذخیرهٔ تغییرات"} <ArrowLeft size={15} /></button>
+            <div className="member-hub-actions"><button className="button button-primary" type="submit" disabled={busy}><Save size={15} />{busy ? "در حال ذخیره…" : "ذخیرهٔ بیوگرافی"} <ArrowLeft size={15} /></button><Link className="button button-outline" href={"/people/"+user.id}>پیش‌نمایش صفحهٔ عمومی <ArrowUpRight size={14}/></Link></div>
           </form>
 
           <section className="profile-surface profile-history">
