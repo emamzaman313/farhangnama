@@ -1491,8 +1491,12 @@ select.plain-input { appearance: auto; }
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scroll-snap-type: y mandatory;
-  scrollbar-color: color-mix(in srgb, var(--green) 38%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--green) 58%, transparent) color-mix(in srgb, var(--green) 10%, transparent);
+  scrollbar-width: auto;
 }
+.home-feed-mode .stories-viewport::-webkit-scrollbar { width: 16px; }
+.home-feed-mode .stories-viewport::-webkit-scrollbar-track { border-radius: 12px; background: color-mix(in srgb, var(--green) 10%, transparent); }
+.home-feed-mode .stories-viewport::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 12px; background: color-mix(in srgb, var(--green) 58%, transparent); background-clip: padding-box; }
 .home-feed-mode .story-card {
   width: min(100%, 720px);
   height: calc(100svh - 104px);
