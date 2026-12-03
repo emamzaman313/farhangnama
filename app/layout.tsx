@@ -4,6 +4,7 @@ import { ThemeBoot } from "@/components/ThemeControl";
 import { MusicDock } from "@/components/MusicDock";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
+import "./member-hub.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://farhangnama.vercel.app"),
