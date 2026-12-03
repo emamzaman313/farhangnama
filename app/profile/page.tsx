@@ -8,6 +8,7 @@ import { useSession } from "@/components/Providers";
 import { supabase } from "@/lib/supabase";
 import { uploadMediaFile } from "@/lib/upload";
 import { BrandMark } from "@/components/BrandMark";
+import { CompactNavigation } from "@/components/CompactNavigation";
 import type { SupportRequest } from "@/lib/types";
 
 type MemberComment = { id: string; content: string; visible: boolean; created_at: string; posts?: { title: string } | null };
@@ -98,7 +99,7 @@ export default function ProfilePage() {
     <main className="profile-page">
       <header className="profile-topbar">
         <Link className="brand-lockup" href="/"><BrandMark /><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span></Link>
-        <div className="profile-top-links">{role === "admin" && <Link href="/admin"><ShieldCheck size={15} /> اتاق فرمان <ArrowUpRight size={14} /></Link>}<Link href="/"><ArrowLeft size={15} /> برگشت به روایت‌ها</Link></div>
+        <div className="profile-top-links"><CompactNavigation />{role === "admin" && <Link href="/admin"><ShieldCheck size={15} /> اتاق فرمان <ArrowUpRight size={14} /></Link>}<Link href="/"><ArrowLeft size={15} /> برگشت به روایت‌ها</Link></div>
       </header>
       <div className="profile-layout">
         <aside className="profile-identity-card">

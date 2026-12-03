@@ -2,13 +2,14 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { AuthForm } from "@/components/AuthForm";
 import { BrandMark } from "@/components/BrandMark";
+import { CompactNavigation } from "@/components/CompactNavigation";
 
 export default function LoginPage() {
   return (
     <main className="auth-page">
       <div className="auth-page-top">
         <Link className="brand-lockup" href="/"><BrandMark /><span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span></Link>
-        <Link className="back-home-link" href="/"><ArrowRight size={15} /> بازگشت به سایت</Link>
+        <div className="auth-page-actions"><CompactNavigation /><Link className="back-home-link" href="/"><ArrowRight size={15} /> بازگشت به سایت</Link></div>
       </div>
       <div className="auth-page-grid">
         <section className="auth-story-side">

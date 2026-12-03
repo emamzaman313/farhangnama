@@ -7,7 +7,6 @@ import {
   Menu,
   Music2,
   QrCode,
-  Search,
   Shield,
   UserRound,
 } from "lucide-react";
@@ -15,6 +14,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "@/components/Providers";
 import { ThemeControl } from "@/components/ThemeControl";
 import { BrandMark } from "@/components/BrandMark";
+import { CompactNavigation } from "@/components/CompactNavigation";
 
 export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () => void; onQr: () => void; compact?: boolean }) {
   const { user, profile, role } = useSession();
@@ -56,34 +56,8 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
         </button>
       </nav>}
 
-      {compact && menuOpen && <nav id="compact-site-navigation" className="compact-site-navigation" aria-label="صفحه‌های فرهنگ‌نما">
-        {role === "admin" && <Link href="/admin" onClick={() => setMenuOpen(false)}><Shield size={15} /> پنل مدیریت</Link>}
-        <Link href="/" onClick={() => setMenuOpen(false)}>روایت‌های فرهنگی</Link>
-        <Link href="/discover" onClick={() => setMenuOpen(false)}><Search size={15}/> جست‌وجوی همهٔ بخش‌ها</Link>
-        {user && <Link href="/?view=saved" onClick={() => setMenuOpen(false)}>روایت‌های ذخیره‌شده</Link>}
-        <Link href="/about" onClick={() => setMenuOpen(false)}>دربارهٔ فرهنگ‌نما</Link>
-        <Link href="/participation" onClick={() => setMenuOpen(false)}>اصول گفت‌وگو</Link>
-        <Link href="/dialogue" onClick={() => setMenuOpen(false)}>پرسش و پاسخ</Link>
-        <Link href="/chat" onClick={() => setMenuOpen(false)}>گفت‌وگوی زنده</Link>
-        <Link href="/organization" onClick={() => setMenuOpen(false)}>همکاران و سمت‌ها</Link>
-        <Link href="/projects" onClick={() => setMenuOpen(false)}>پروژه‌های فرهنگی</Link>
-        <Link href="/polls" onClick={() => setMenuOpen(false)}>نظرسنجی‌ها</Link>
-        <Link href="/support" onClick={() => setMenuOpen(false)}>پشتیبانی خصوصی</Link>
-        <Link href="/privacy" onClick={() => setMenuOpen(false)}>حریم خصوصی</Link>
-        <Link href="/transparency" onClick={() => setMenuOpen(false)}>شفافیت کمک‌ها</Link>
-      </nav>}
-
       <div className="header-actions">
-        {compact && <button
-          className="icon-button compact-menu-trigger"
-          type="button"
-          aria-label={menuOpen ? "بستن فهرست" : "بازکردن فهرست"}
-          aria-expanded={menuOpen}
-          aria-controls="compact-site-navigation"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <Menu size={18} />
-        </button>}
+        {compact && <CompactNavigation />}
         {compact && musicAvailable && <button className="icon-button compact-music-trigger" type="button" aria-label="باز کردن کنترل موسیقی" title="موسیقی" onClick={() => window.dispatchEvent(new Event("farhangnama:open-music"))}>
           <Music2 size={17} />
         </button>}

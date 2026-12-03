@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import { ThemeControl } from "@/components/ThemeControl";
+import { CompactNavigation } from "@/components/CompactNavigation";
 
 type GalleryImage = { src: string; alt: string; caption: string };
 
@@ -32,6 +33,7 @@ export function InfoPage({
           <span className="brand-copy"><strong>فرهنگ‌نما</strong><small>روایتِ کارهای خوب</small></span>
         </Link>
         <div className="info-top-actions">
+          <CompactNavigation />
           <ThemeControl />
           <Link className="info-back-link" href="/"><ArrowRight size={15} /> بازگشت به روایت‌ها</Link>
         </div>
