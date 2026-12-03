@@ -2195,6 +2195,9 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
 .story-card-image .story-caption p { max-width: none; color: var(--ink-soft); font-size: 9px; }
 .story-card-image .story-location { color: var(--muted); }
 .story-card-image .story-interactions { position: relative; inset: auto; z-index: auto; flex: 0 0 auto; flex-direction: row; justify-content: center; gap: 25px; padding: 7px 12px; border-top: 1px solid var(--line); background: var(--surface); }
+.home-feed-mode .story-card-portrait { width: min(100%, max(290px, 54svh)); height: auto; min-height: 0; }
+.home-feed-mode .story-card-portrait .story-image-wrap { flex: 0 0 auto; width: 100%; min-height: 0; }
+.home-feed-mode .story-card-portrait img.story-media { object-fit: cover; }
 .story-card-image .story-action { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); filter: none; }
 .story-card-image .story-action-icon { width: 34px; height: 34px; color: var(--ink-soft); border-color: var(--line); background: var(--surface-2); backdrop-filter: none; }
 .story-card-image .story-action small { color: var(--ink-soft); font-size: 9px; text-shadow: none; }
