@@ -1,10 +1,10 @@
 import * as tus from "tus-js-client";
+import { getWatermarkRect, type ImageWatermarkSettings } from "@/lib/image-watermark";
 import { supabase } from "@/lib/supabase";
 
 const maxBytes = 150 * 1024 * 1024;
 
 export type MediaUploadTarget = { objectPath: string; publicUrl: string };
-export type ImageWatermarkStyle = "transparent" | "soft-background";
 
 export function createMediaUploadTarget(file: File, folder: "posts" | "music" | "avatars"): MediaUploadTarget {
   const originalExtension = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() : undefined;
@@ -17,7 +17,7 @@ export function createMediaUploadTarget(file: File, folder: "posts" | "music" | 
   return { objectPath, publicUrl };
 }
 
-async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, style: ImageWatermarkStyle) {
+async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, settings: ImageWatermarkSettings) {
   const bitmap = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
@@ -36,40 +36,60 @@ async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, style:
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.direction = "rtl";
-  context.fillStyle = "#fffdf6";
-  context.globalAlpha = 0.2;
-  context.shadowColor = "rgba(12, 30, 23, 0.42)";
+  context.fillStyle = settings.textColor;
+  context.strokeStyle = settings.textOutlineColor;
+  context.lineWidth = Math.max(1, fontSize * 0.035);
+  context.shadowColor = "rgba(12, 30, 23, 0.32)";
   context.shadowBlur = Math.max(2, fontSize * 0.08);
   context.shadowOffsetY = Math.max(1, fontSize * 0.025);
+  context.globalAlpha = settings.textOpacity / 100;
   for (let y = -diagonal; y <= diagonal; y += fontSize * 3.2) {
     for (let x = -diagonal; x <= diagonal; x += fontSize * 8.5) {
+      context.globalAlpha = settings.textOpacity / 100 * 0.38;
+      context.strokeText("فرهنگ‌نما", x, y);
+      context.globalAlpha = settings.textOpacity / 100;
       context.fillText("فرهنگ‌نما", x, y);
     }
   }
   context.restore();
 
-  const qrSize = Math.round(Math.min(shortSide * 0.42, Math.max(96, shortSide * 0.34)));
-  if (style === "transparent") {
+  const qrRect = getWatermarkRect(canvas.width, canvas.height, settings.position, settings.sizePercent);
+  const qrSize = qrRect.size;
+  const qrCenterX = qrRect.x + qrSize / 2;
+  const qrCenterY = qrRect.y + qrSize / 2;
+  const qrTintCanvas = document.createElement("canvas");
+  qrTintCanvas.width = qrCanvas.width;
+  qrTintCanvas.height = qrCanvas.height;
+  const qrTintContext = qrTintCanvas.getContext("2d");
+  if (!qrTintContext) throw new Error("رنگ‌آمیزی کد امضای تصویر ممکن نشد.");
+  qrTintContext.drawImage(qrCanvas, 0, 0);
+  qrTintContext.globalCompositeOperation = "source-in";
+  qrTintContext.fillStyle = settings.qrColor;
+  qrTintContext.fillRect(0, 0, qrTintCanvas.width, qrTintCanvas.height);
+
+  const padding = Math.max(6, qrSize * 0.035);
+  if (settings.style === "transparent") {
     context.save();
-    context.translate(canvas.width / 2, canvas.height / 2);
+    context.translate(qrCenterX, qrCenterY);
     context.rotate(-Math.PI / 12);
     context.beginPath();
-    context.rect(-qrSize / 2 - 9, -qrSize / 2 - 9, qrSize + 18, qrSize + 18);
+    context.rect(-qrSize / 2 - padding, -qrSize / 2 - padding, qrSize + padding * 2, qrSize + padding * 2);
     context.clip();
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.drawImage(bitmap, 0, 0);
     context.restore();
   }
   context.save();
-  context.translate(canvas.width / 2, canvas.height / 2);
+  context.translate(qrCenterX, qrCenterY);
   context.rotate(-Math.PI / 12);
   context.imageSmoothingEnabled = false;
-  if (style === "soft-background") {
-    context.fillStyle = "rgba(250, 248, 240, 0.9)";
-    context.fillRect(-qrSize / 2 - 9, -qrSize / 2 - 9, qrSize + 18, qrSize + 18);
+  if (settings.style === "soft-background") {
+    context.globalAlpha = settings.backgroundOpacity / 100;
+    context.fillStyle = settings.backgroundColor;
+    context.fillRect(-qrSize / 2 - padding, -qrSize / 2 - padding, qrSize + padding * 2, qrSize + padding * 2);
   }
-  context.globalAlpha = style === "transparent" ? 0.72 : 1;
-  context.drawImage(qrCanvas, -qrSize / 2, -qrSize / 2, qrSize, qrSize);
+  context.globalAlpha = settings.qrOpacity / 100;
+  context.drawImage(qrTintCanvas, -qrSize / 2, -qrSize / 2, qrSize, qrSize);
   context.restore();
   bitmap.close();
   const outputType = file.type === "image/avif" ? "image/png" : file.type;
@@ -89,7 +109,7 @@ export async function uploadMediaFile(
     target?: MediaUploadTarget | null;
     qrCanvas?: HTMLCanvasElement | null;
     watermarkEnabled?: boolean;
-    watermarkStyle?: ImageWatermarkStyle;
+    watermarkSettings?: ImageWatermarkSettings;
   },
 ) {
   if (!supabase) throw new Error("اتصال Supabase آماده نیست.");
@@ -111,7 +131,18 @@ export async function uploadMediaFile(
   let uploadFile = file;
   if (folder === "posts" && file.type.startsWith("image/") && options?.watermarkEnabled !== false) {
     if (!options?.qrCanvas) throw new Error("کد امضای تصویر آماده نیست.");
-    uploadFile = await addImageSignature(file, options.qrCanvas, options.watermarkStyle || "soft-background");
+    uploadFile = await addImageSignature(file, options.qrCanvas, options.watermarkSettings || {
+      style: "soft-background",
+      position: "center",
+      sizePercent: 36,
+      qrOpacity: 100,
+      textOpacity: 20,
+      backgroundOpacity: 90,
+      qrColor: "#111713",
+      backgroundColor: "#fffdf6",
+      textColor: "#fffdf6",
+      textOutlineColor: "#17231d",
+    });
   }
   if (uploadFile.type !== file.type) target = createMediaUploadTarget(uploadFile, folder);
   if (uploadFile.size > maxBytes) throw new Error("حجم عکس امضاشده از سقف ۱۵۰ مگابایت بیشتر است.");

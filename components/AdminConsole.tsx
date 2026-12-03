@@ -31,7 +31,17 @@ import Link from "next/link";
 import { QRCodeCanvas } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useSession } from "@/components/Providers";
-import { createMediaUploadTarget, uploadMediaFile, type ImageWatermarkStyle, type MediaUploadTarget } from "@/lib/upload";
+import {
+  analyzeImageWatermark,
+  getAdaptiveWatermarkColors,
+  imageWatermarkPositions,
+  recommendImageWatermark,
+  type ImageWatermarkPosition,
+  type ImageWatermarkSettings,
+  type ImageWatermarkStyle,
+  type ImageWatermarkAnalysis,
+} from "@/lib/image-watermark";
+import { createMediaUploadTarget, uploadMediaFile, type MediaUploadTarget } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
 import { BrandMark } from "@/components/BrandMark";
@@ -60,6 +70,10 @@ const blankSettings: SiteSettings = {
 
 const amountFormat = new Intl.NumberFormat("fa-IR");
 
+function detailLevelLabel(detail: number) {
+  return detail < 22 ? "کم" : detail < 42 ? "متوسط" : "زیاد";
+}
+
 export function AdminConsole() {
   const { user, profile, role, loading } = useSession();
   const [tab, setTab] = useState<AdminTab>("overview");
@@ -80,6 +94,18 @@ export function AdminConsole() {
   const [published, setPublished] = useState(true);
   const [watermarkEnabled, setWatermarkEnabled] = useState(true);
   const [watermarkStyle, setWatermarkStyle] = useState<ImageWatermarkStyle>("soft-background");
+  const [watermarkPosition, setWatermarkPosition] = useState<ImageWatermarkPosition>("center");
+  const [watermarkSizePercent, setWatermarkSizePercent] = useState(36);
+  const [watermarkQrOpacity, setWatermarkQrOpacity] = useState(100);
+  const [watermarkTextOpacity, setWatermarkTextOpacity] = useState(20);
+  const [watermarkBackgroundOpacity, setWatermarkBackgroundOpacity] = useState(90);
+  const [watermarkAutoContrast, setWatermarkAutoContrast] = useState(true);
+  const [manualQrColor, setManualQrColor] = useState("#111713");
+  const [manualBackgroundColor, setManualBackgroundColor] = useState("#fffdf6");
+  const [manualTextColor, setManualTextColor] = useState("#fffdf6");
+  const [manualTextOutlineColor, setManualTextOutlineColor] = useState("#17231d");
+  const [watermarkAnalysis, setWatermarkAnalysis] = useState<ImageWatermarkAnalysis | null>(null);
+  const [watermarkAnalyzing, setWatermarkAnalyzing] = useState(false);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaUploadTarget, setMediaUploadTarget] = useState<MediaUploadTarget | null>(null);
   const qrCodeRef = useRef<HTMLCanvasElement>(null);
@@ -128,6 +154,59 @@ export function AdminConsole() {
     return () => URL.revokeObjectURL(url);
   }, [mediaFile]);
 
+  useEffect(() => {
+    let cancelled = false;
+    setWatermarkAnalysis(null);
+    if (!mediaFile?.type.startsWith("image/")) {
+      setWatermarkAnalyzing(false);
+      return;
+    }
+    setWatermarkAnalyzing(true);
+    void analyzeImageWatermark(mediaFile).then((analysis) => {
+      if (cancelled) return;
+      setWatermarkAnalysis(analysis);
+      const recommendation = recommendImageWatermark(analysis, "soft-background");
+      setWatermarkPosition(recommendation.position);
+      setWatermarkSizePercent(recommendation.sizePercent);
+      setWatermarkQrOpacity(recommendation.qrOpacity);
+      setWatermarkTextOpacity(recommendation.textOpacity);
+      setWatermarkBackgroundOpacity(recommendation.backgroundOpacity);
+    }).catch(() => {
+      if (!cancelled) setWatermarkAnalysis(null);
+    }).finally(() => {
+      if (!cancelled) setWatermarkAnalyzing(false);
+    });
+    return () => { cancelled = true; };
+  }, [mediaFile]);
+
+  const watermarkRecommendation = watermarkAnalysis ? recommendImageWatermark(watermarkAnalysis, watermarkStyle) : null;
+  const selectedWatermarkRegion = watermarkAnalysis?.regions.find((region) => region.position === watermarkPosition) || null;
+  const recommendedWatermarkPosition = watermarkRecommendation
+    ? imageWatermarkPositions.find((position) => position.value === watermarkRecommendation.position)?.label
+    : "";
+  const adaptiveWatermarkColors = getAdaptiveWatermarkColors(watermarkAnalysis, watermarkPosition, watermarkStyle);
+  const imageWatermarkSettings: ImageWatermarkSettings = {
+    style: watermarkStyle,
+    position: watermarkPosition,
+    sizePercent: watermarkSizePercent,
+    qrOpacity: watermarkQrOpacity,
+    textOpacity: watermarkTextOpacity,
+    backgroundOpacity: watermarkBackgroundOpacity,
+    qrColor: watermarkAutoContrast ? adaptiveWatermarkColors.qrColor : manualQrColor,
+    backgroundColor: watermarkAutoContrast ? adaptiveWatermarkColors.backgroundColor : manualBackgroundColor,
+    textColor: watermarkAutoContrast ? adaptiveWatermarkColors.textColor : manualTextColor,
+    textOutlineColor: watermarkAutoContrast ? adaptiveWatermarkColors.textOutlineColor : manualTextOutlineColor,
+  };
+
+  const applyWatermarkRecommendation = () => {
+    if (!watermarkAnalysis || !watermarkRecommendation) return;
+    setWatermarkPosition(watermarkRecommendation.position);
+    setWatermarkSizePercent(watermarkRecommendation.sizePercent);
+    setWatermarkQrOpacity(watermarkRecommendation.qrOpacity);
+    setWatermarkTextOpacity(watermarkRecommendation.textOpacity);
+    setWatermarkBackgroundOpacity(watermarkRecommendation.backgroundOpacity);
+  };
+
   const updateSetting = (key: keyof SiteSettings, value: string | boolean) => {
     setSettings((current) => ({ ...current, [key]: value }));
   };
@@ -151,7 +230,7 @@ export function AdminConsole() {
         target: mediaUploadTarget,
         qrCanvas: qrCodeRef.current,
         watermarkEnabled,
-        watermarkStyle,
+        watermarkSettings: imageWatermarkSettings,
       });
       const { error: insertError } = await supabase.from("posts").insert({
         author_id: user.id,
@@ -440,6 +519,64 @@ export function AdminConsole() {
                         <span><b>QR با زمینهٔ روشن کم‌رنگ</b><small>زمینهٔ نیمه‌شفاف، خوانایی اسکن را بهتر می‌کند.</small></span>
                       </label>
                     </div>}
+                    {watermarkEnabled && <div className="watermark-editor">
+                      <section className="watermark-position-control">
+                        <div className="watermark-control-heading"><b>جای QR روی عکس</b><small>جایگاه پیشنهادی: {recommendedWatermarkPosition || "در حال تحلیل"}</small></div>
+                        <div className="watermark-position-grid" role="group" aria-label="جای QR روی عکس">
+                          {imageWatermarkPositions.map((position) => <button
+                            key={position.value}
+                            type="button"
+                            className={"watermark-position-button" + (watermarkPosition === position.value ? " is-selected" : "") + (watermarkRecommendation?.position === position.value ? " is-recommended" : "")}
+                            aria-label={position.label}
+                            aria-pressed={watermarkPosition === position.value}
+                            title={position.label + (watermarkRecommendation?.position === position.value ? " · پیشنهاد هوشمند" : "")}
+                            onClick={() => setWatermarkPosition(position.value)}
+                          ><span className="watermark-position-dot" /></button>)}
+                        </div>
+                      </section>
+                      <div className="watermark-range-grid">
+                        <label className="watermark-range-control">
+                          <span><b>اندازهٔ QR</b><strong>{amountFormat.format(watermarkSizePercent)}٪</strong></span>
+                          <input type="range" min="18" max="55" step="1" value={watermarkSizePercent} onChange={(event) => setWatermarkSizePercent(Number(event.target.value))} />
+                          <small>درصدی از ضلع کوتاه تصویر</small>
+                        </label>
+                        <label className="watermark-range-control">
+                          <span><b>شفافیت QR</b><strong>{amountFormat.format(watermarkQrOpacity)}٪</strong></span>
+                          <input type="range" min="50" max="100" step="1" value={watermarkQrOpacity} onChange={(event) => setWatermarkQrOpacity(Number(event.target.value))} />
+                          <small>مقدار بالاتر، اسکن آسان‌تر</small>
+                        </label>
+                        <label className="watermark-range-control">
+                          <span><b>شفافیت نوشته</b><strong>{amountFormat.format(watermarkTextOpacity)}٪</strong></span>
+                          <input type="range" min="5" max="38" step="1" value={watermarkTextOpacity} onChange={(event) => setWatermarkTextOpacity(Number(event.target.value))} />
+                          <small>نام فرهنگ‌نما در سراسر تصویر</small>
+                        </label>
+                        {watermarkStyle === "soft-background" && <label className="watermark-range-control">
+                          <span><b>زمینهٔ QR</b><strong>{amountFormat.format(watermarkBackgroundOpacity)}٪</strong></span>
+                          <input type="range" min="55" max="100" step="1" value={watermarkBackgroundOpacity} onChange={(event) => setWatermarkBackgroundOpacity(Number(event.target.value))} />
+                          <small>زمینهٔ پررنگ‌تر، کنتراست QR را بیشتر می‌کند</small>
+                        </label>}
+                      </div>
+                      <label className="image-watermark-toggle watermark-auto-contrast">
+                        <input type="checkbox" checked={watermarkAutoContrast} onChange={(event) => setWatermarkAutoContrast(event.target.checked)} />
+                        <span><b>تغییر خودکار رنگ برای کنتراست بهتر</b><small>روشنایی و جزئیات محل QR و کل عکس بررسی می‌شود.</small></span>
+                      </label>
+                      {watermarkAutoContrast ? <div className="watermark-contrast-note">
+                        <span className="watermark-color-chip" style={{ background: adaptiveWatermarkColors.qrColor }} />
+                        <span>رنگ QR: {adaptiveWatermarkColors.qrContrast} · جزئیات این بخش: {selectedWatermarkRegion ? detailLevelLabel(selectedWatermarkRegion.detail) : "در حال تحلیل"}</span>
+                        {watermarkStyle === "soft-background" && <span className="watermark-color-chip" style={{ background: adaptiveWatermarkColors.backgroundColor }} title="رنگ زمینهٔ QR" />}
+                      </div> : <div className="watermark-color-controls">
+                        <label>رنگ QR<input type="color" value={manualQrColor} onChange={(event) => setManualQrColor(event.target.value)} /></label>
+                        <label>رنگ نوشته<input type="color" value={manualTextColor} onChange={(event) => setManualTextColor(event.target.value)} /></label>
+                        <label>خط دور نوشته<input type="color" value={manualTextOutlineColor} onChange={(event) => setManualTextOutlineColor(event.target.value)} /></label>
+                        {watermarkStyle === "soft-background" && <label>رنگ زمینه<input type="color" value={manualBackgroundColor} onChange={(event) => setManualBackgroundColor(event.target.value)} /></label>}
+                      </div>}
+                      <div className="watermark-recommendation">
+                        <div><b>پیشنهاد ویژهٔ همین عکس</b><small>{watermarkAnalysis ? `روشنایی QR ${selectedWatermarkRegion?.brightness ?? 0} از ۲۵۵ · جزئیات کلی ${detailLevelLabel(watermarkAnalysis.detail)}` : watermarkAnalyzing ? "در حال بررسی روشنایی و جزئیات عکس…" : "تحلیل عکس در دسترس نیست؛ مقدارهای فعلی حفظ می‌شوند."}</small></div>
+                        {watermarkRecommendation && <p>جایگاه {recommendedWatermarkPosition} · اندازه {amountFormat.format(watermarkRecommendation.sizePercent)}٪ · QR {amountFormat.format(watermarkRecommendation.qrOpacity)}٪ · نوشته {amountFormat.format(watermarkRecommendation.textOpacity)}٪</p>}
+                        {watermarkRecommendation && <button type="button" className="button button-outline" onClick={applyWatermarkRecommendation}>اعمال پیشنهاد هوشمند</button>}
+                        {watermarkRecommendation && (watermarkSizePercent < watermarkRecommendation.sizePercent - 4 || watermarkQrOpacity < watermarkRecommendation.qrOpacity - 6 || (watermarkStyle === "soft-background" && watermarkBackgroundOpacity < watermarkRecommendation.backgroundOpacity - 6)) && <small className="watermark-scan-warning">اندازه یا شفافیت فعلی از مقدار پیشنهادی کمتر است و اسکن ممکن است دشوارتر شود.</small>}
+                      </div>
+                    </div>}
                   </fieldset>}
                   {mediaUploadTarget && watermarkEnabled && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={256} level="M" bgColor="transparent" fgColor="#111111" /></span>}
                   {uploading && <div className="upload-progress"><div><span>در حال بارگذاریِ امن</span><b>{amountFormat.format(progress)}٪</b></div><span className="progress-track"><i style={{ width: progress + "%" }} /></span></div>}
@@ -448,7 +585,7 @@ export function AdminConsole() {
                     <span className="toggle-track" />
                     <span><b>هم‌زمان در فید منتشر شود</b><small>با خاموش کردن، روایت فقط پیش‌نویس می‌ماند.</small></span>
                   </label>
-                  <button className="button button-primary full-button" type="submit" disabled={uploading || !mediaFile || !title.trim()}>
+                  <button className="button button-primary full-button" type="submit" disabled={uploading || (watermarkEnabled && watermarkAnalyzing) || !mediaFile || !title.trim()}>
                     {uploading ? <><LoaderCircle className="spin" size={16} /> در حال بارگذاری</> : <>{published ? <Send size={16} /> : <Save size={16} />}{published ? "انتشار روایت" : "ذخیرهٔ پیش‌نویس"}<ArrowLeft size={16} /></>}
                   </button>
                 </form>
