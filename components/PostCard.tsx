@@ -64,6 +64,7 @@ export function PostCard({
   const [videoTime, setVideoTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
   const [brokenImage, setBrokenImage] = useState(false);
+  const [portraitImageRatio, setPortraitImageRatio] = useState<number | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
@@ -321,9 +322,9 @@ export function PostCard({
 
   return (
     <>
-      <article id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "")}>
+      <article id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (portraitImageRatio ? " story-card-portrait" : "")}>
         {post.media_type === "image" && storyTopline}
-        <div className={"story-media-wrap" + (post.media_type === "image" ? " story-image-wrap" : "")}>
+        <div className={"story-media-wrap" + (post.media_type === "image" ? " story-image-wrap" : "")} style={portraitImageRatio ? { aspectRatio: portraitImageRatio } : undefined}>
           <div className="story-media-backdrop" />
           {post.media_type === "video" ? (
             <video
@@ -341,7 +342,10 @@ export function PostCard({
               onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
             />
           ) : !brokenImage ? (
-            <img className="story-media" src={post.media_url} alt={post.title} onError={() => setBrokenImage(true)} />
+            <img className="story-media" src={post.media_url} alt={post.title} onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
+            }} onError={() => setBrokenImage(true)} />
           ) : (
             <div className="story-art-fallback">
               <span className="fallback-sun" />
