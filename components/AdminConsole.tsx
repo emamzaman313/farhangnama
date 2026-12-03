@@ -15,6 +15,7 @@ import {
   Home,
   ImagePlus,
   LoaderCircle,
+  Menu,
   MessageCircle,
   Music2,
   Save,
@@ -77,6 +78,7 @@ function detailLevelLabel(detail: number) {
 export function AdminConsole() {
   const { user, profile, role, loading } = useSession();
   const [tab, setTab] = useState<AdminTab>("overview");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [posts, setPosts] = useState<CulturalPost[]>([]);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [supportRequests, setSupportRequests] = useState<SupportRequest[]>([]);
@@ -116,6 +118,15 @@ export function AdminConsole() {
   const [musicProgress, setMusicProgress] = useState(0);
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingMusic, setSavingMusic] = useState(false);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileNavOpen]);
 
   const loadData = useCallback(async () => {
     if (!supabase || role !== "admin") return;
@@ -390,10 +401,11 @@ export function AdminConsole() {
 
   return (
     <main className="admin-layout">
-      <aside className="admin-sidebar">
+      {mobileNavOpen && <button className="admin-sidebar-backdrop" type="button" aria-label="بستن منوی مدیریت" onClick={() => setMobileNavOpen(false)} />}
+      <aside className={`admin-sidebar${mobileNavOpen ? " mobile-open" : ""}`} onClick={() => setMobileNavOpen(false)}>
         <Link href="/" className="admin-brand"><BrandMark /><span><b>اتاق فرمان</b><small>فرهنگ‌نما / مدیر</small></span></Link>
         <div className="admin-side-label">مدیریت جامعه</div>
-        <nav className="admin-nav">
+        <nav className="admin-nav" id="admin-navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -421,6 +433,7 @@ export function AdminConsole() {
 
       <section className="admin-workspace">
         <header className="admin-topbar">
+          <button className="admin-menu-trigger" type="button" aria-label={mobileNavOpen ? "بستن منوی مدیریت" : "باز کردن منوی مدیریت"} aria-expanded={mobileNavOpen} aria-controls="admin-navigation" onClick={() => setMobileNavOpen((open) => !open)}><Menu size={20} /></button>
           <div>
             <div className="breadcrumb"><span>فرهنگ‌نما</span><ChevronLeft size={14} /><b>{navItems.find((item) => item.id === tab)?.label}</b></div>
             <span className="admin-top-caption">خوش آمدی، {profile?.display_name || "مدیر"}؛ هر روایت می‌تواند یک چراغ باشد.</span>
