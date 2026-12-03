@@ -8,7 +8,7 @@ const nav = [
   { href: "/profile", label: "بیوگرافی", Icon: CircleUserRound },
   { href: "/notifications", label: "اعلان‌ها", Icon: Bell },
   { href: "/library", label: "کتابخانهٔ من", Icon: BookMarked },
-  { href: "/participation", label: "مشارکت و وظایف", Icon: BriefcaseBusiness },
+  { href: "/my-work", label: "مشارکت و وظایف", Icon: BriefcaseBusiness },
   { href: "/studio", label: "کارگاه محتوا", Icon: FileText },
   { href: "/support-center", label: "پشتیبانی و حریم خصوصی", Icon: ShieldCheck },
 ];
