@@ -28,6 +28,16 @@ export function MusicDock() {
   const [playBlocked, setPlayBlocked] = useState(false);
 
   useEffect(() => {
+    const openPlayer = () => setExpanded(true);
+    window.addEventListener("farhangnama:open-music", openPlayer);
+    return () => window.removeEventListener("farhangnama:open-music", openPlayer);
+  }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("farhangnama:music-availability", { detail: Boolean(settings.music_url && settings.music_enabled) }));
+  }, [settings.music_enabled, settings.music_url]);
+
+  useEffect(() => {
     const client = supabase;
     if (!client) return;
     void client

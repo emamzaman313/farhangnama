@@ -5,11 +5,12 @@ import {
   ArrowUpLeft,
   HeartHandshake,
   Menu,
+  Music2,
   QrCode,
   Shield,
   UserRound,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "@/components/Providers";
 import { ThemeControl } from "@/components/ThemeControl";
 import { BrandMark } from "@/components/BrandMark";
@@ -17,6 +18,14 @@ import { BrandMark } from "@/components/BrandMark";
 export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () => void; onQr: () => void; compact?: boolean }) {
   const { user, profile, role } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [musicAvailable, setMusicAvailable] = useState(false);
+
+  useEffect(() => {
+    const syncMusicAvailability = (event: Event) => setMusicAvailable(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener("farhangnama:music-availability", syncMusicAvailability);
+    setMusicAvailable(Boolean(document.querySelector(".music-dock")));
+    return () => window.removeEventListener("farhangnama:music-availability", syncMusicAvailability);
+  }, []);
 
   return (
     <header className="site-header">
@@ -72,6 +81,9 @@ export function SiteHeader({ onDonate, onQr, compact = false }: { onDonate: () =
           onClick={() => setMenuOpen((open) => !open)}
         >
           <Menu size={18} />
+        </button>}
+        {compact && musicAvailable && <button className="icon-button compact-music-trigger" type="button" aria-label="باز کردن کنترل موسیقی" title="موسیقی" onClick={() => window.dispatchEvent(new Event("farhangnama:open-music"))}>
+          <Music2 size={17} />
         </button>}
         <ThemeControl />
         {compact && <button className="icon-button compact-qr-button" type="button" aria-label="نمایش کد QR تراکت" onClick={onQr}><QrCode size={17} /></button>}

@@ -2205,3 +2205,76 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
 .story-card-image .story-image-notice { position: static; flex: 0 0 auto; max-width: calc(100% - 28px); margin: 0 14px 7px; color: var(--ink-soft); border-color: var(--line); background: var(--surface-2); }
 .media-preview img { object-fit: contain; opacity: 1; }
 .home-feed-mode .story-card:hover img.story-media { transform: none; filter: none; }
+
+/* Keep the published work as the homepage's main focus. */
+.home-feed-mode .feed-community-links { display: none; }
+.home-feed-mode .feed-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(760px, calc(100% - 32px));
+  min-height: 38px;
+  margin: 0 auto;
+}
+.home-feed-mode .feed-discovery-label { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 10px; font-weight: 800; }
+.home-feed-mode .feed-discovery-label small { color: var(--muted); font-size: 9px; font-weight: 500; }
+.feed-toolbar-actions { display: flex; align-items: center; gap: 7px; }
+.feed-search-toggle,.feed-toolbar .continue-story-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  color: var(--green);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.feed-search-toggle > span { display: grid; min-width: 18px; height: 18px; place-items: center; border-radius: 50%; color: var(--green-dark); background: var(--green-pale); font-size: 8px; }
+.feed-search-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.story-discovery-panel {
+  z-index: 8;
+  flex: 0 0 auto;
+  width: min(760px, calc(100% - 32px));
+  max-height: min(43svh, 330px);
+  margin: 0 auto;
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: var(--shadow-small);
+}
+.story-discovery-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.story-discovery-panel-head strong { color: var(--ink-soft); font-size: 10px; }
+.story-discovery-panel-head button { display: grid; width: 28px; height: 28px; place-items: center; color: var(--muted); border: 0; border-radius: 9px; background: var(--surface-2); cursor: pointer; }
+.story-discovery-panel .feed-category-filters { flex-wrap: wrap; margin-bottom: 8px; }
+.story-discovery-panel .story-discovery-tools { width: 100%; margin: 0; }
+.clear-discovery-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 9px; color: var(--terracotta); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: inherit; font-size: 8px; cursor: pointer; }
+.home-feed-mode .story-card-portrait { width: min(100%, 720px); height: auto; min-height: 0; flex: 0 0 auto; }
+.home-feed-mode .story-card-portrait .story-image-wrap { flex: 0 0 auto; width: 100%; min-height: 0; }
+.home-feed-mode .story-card-portrait img.story-media { object-fit: cover; }
+.home-feed-mode .story-card-portrait .story-card-footer { display: none; }
+.home-feed-mode .story-card-portrait .story-caption { max-height: 66px; padding: 5px 12px; }
+.home-feed-mode .story-card-portrait .story-caption h3 { font-size: 13px; }
+.home-feed-mode .story-card-portrait .story-caption p { display: none; }
+.home-feed-mode .compact-music-trigger { color: var(--green); }
+.home-feed-mode ~ .music-dock.collapsed { display: none; }
+.home-feed-mode ~ .music-dock.expanded { top: 82px; bottom: auto; }
+.home-feed-mode ~ .music-dock.expanded .music-panel { max-height: calc(100svh - 100px); overflow: auto; }
+@media (max-width: 620px) {
+  .home-feed-mode .feed-toolbar { width: calc(100% - 20px); min-height: 36px; }
+  .feed-toolbar-actions { gap: 5px; }
+  .feed-search-toggle,.feed-toolbar .continue-story-link { min-height: 33px; padding-inline: 8px; gap: 5px; font-size: 8px; }
+  .feed-search-toggle > svg { width: 14px; height: 14px; }
+  .feed-toolbar .continue-story-link { margin: 0; }
+  .story-discovery-panel { width: calc(100% - 20px); padding: 8px; }
+  .home-feed-mode ~ .music-dock.expanded { top: 72px; left: max(10px, env(safe-area-inset-left)); }
+}

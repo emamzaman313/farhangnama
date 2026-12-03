@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUpLeft, BarChart3, BookOpenText, Bookmark, Check, Clock3, MapPin, Play, Search, Share2, Sparkles, TrendingUp, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUpLeft, BookOpenText, Bookmark, ChevronDown, Clock3, MapPin, Play, Search, Share2, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DonationSheet } from "@/components/DonationSheet";
@@ -36,6 +36,7 @@ export default function HomePage() {
   const [activeLocation, setActiveLocation] = useState("همهٔ مکان‌ها");
   const [sortMode, setSortMode] = useState("newest");
   const [savedOnly, setSavedOnly] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [savedPostIds, setSavedPostIds] = useState<string[]>([]);
   const [savedBusyId, setSavedBusyId] = useState("");
   const [lastStoryId, setLastStoryId] = useState("");
@@ -148,6 +149,7 @@ export default function HomePage() {
       return matchesCategory && matchesLocation && matchesSaved && (!normalized || haystack.includes(normalized));
     }).sort((a, b) => sortMode === "oldest" ? a.created_at.localeCompare(b.created_at) : sortMode === "popular" ? (b.reaction_count || 0) - (a.reaction_count || 0) : b.created_at.localeCompare(a.created_at));
   }, [activeCategory, activeLocation, posts, query, savedOnly, savedPostIds, sortMode]);
+  const activeFilterCount = [query.trim(), activeCategory !== "همهٔ روایت‌ها", activeLocation !== "همهٔ مکان‌ها", sortMode !== "newest", savedOnly].filter(Boolean).length;
 
   const rememberViewedStory = useCallback((postId: string) => {
     setLastStoryId((current) => {
@@ -177,7 +179,7 @@ export default function HomePage() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.matches("input, textarea, select, [contenteditable=true]")) return;
-      if (event.key === "/") { event.preventDefault(); searchRef.current?.focus(); return; }
+      if (event.key === "/") { event.preventDefault(); setSearchOpen(true); window.requestAnimationFrame(() => searchRef.current?.focus()); return; }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       const cards = Array.from(document.querySelectorAll<HTMLElement>(".stories-viewport .story-card"));
       if (!cards.length) return;
@@ -197,39 +199,27 @@ export default function HomePage() {
           <SiteHeader compact onDonate={openDonation} onQr={() => setQrOpen(true)} />
 
           <main className="home-feed" id="feed">
-            <div className="feed-community-links">
-              <Link href="/projects" className="feed-dialogue-link"><span><BookOpenText size={17} /> پروژه‌های فرهنگی</span><strong>همراهِ قدم بعدی <ArrowUpLeft size={16} /></strong></Link>
-              <Link href="/dialogue" className="feed-dialogue-link"><span><Sparkles size={17} /> پرسشی داری؟</span><strong>گفت‌وگوی محرمانه <ArrowUpLeft size={16} /></strong></Link>
-              <Link href="/polls" className="feed-dialogue-link feed-poll-link"><span><BarChart3 size={17} /> نظر جمع</span><strong>در نظرسنجی‌ها شرکت کن <ArrowUpLeft size={16} /></strong></Link>
-            </div>
-            <div className="feed-discovery-bar">
-              <span className="feed-discovery-label"><span className="feed-live-indicator" /> روایت‌ها</span>
-              <div className="feed-category-filters" role="group" aria-label="دسته‌بندی روایت‌ها">
-                {categories.map((category) => (
-                  <button
-                    key={category}
-                    type="button"
-                    className={"feed-category-chip" + (activeCategory === category ? " active" : "")}
-                    aria-pressed={activeCategory === category}
-                    onClick={() => setActiveCategory(category)}
-                  >{category}</button>
-                ))}
+            <section className="feed-toolbar" aria-label="ابزارهای روایت‌ها">
+              <span className="feed-discovery-label"><span className="feed-live-indicator" /> روایت‌ها <small>{Intl.NumberFormat("fa-IR").format(visiblePosts.length)} قاب</small></span>
+              <div className="feed-toolbar-actions">
+                {lastStoryId && posts.some((post) => post.id === lastStoryId) && <button type="button" className="continue-story-link" onClick={() => document.getElementById(`story-${lastStoryId}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}><Clock3 size={14} /> ادامهٔ روایت <ArrowUpLeft size={13} /></button>}
+                <button type="button" className="feed-search-toggle" aria-expanded={searchOpen} aria-controls="story-discovery-panel" onClick={() => setSearchOpen((open) => !open)}><Search size={16} /> جست‌وجو و پالایش {activeFilterCount > 0 && <span>{Intl.NumberFormat("fa-IR").format(activeFilterCount)}</span>} <ChevronDown size={15} /></button>
               </div>
-              <span className="feed-item-count">{Intl.NumberFormat("fa-IR").format(visiblePosts.length)} قاب</span>
-            </div>
-            <section className="story-discovery-tools" aria-label="جست‌وجو و پالایش روایت‌ها">
-              <label className="story-search-field"><Search size={16} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو در عنوان، روایت، دسته یا مکان…" aria-label="جست‌وجوی روایت‌ها" /><kbd>/</kbd>{query && <button type="button" aria-label="پاک‌کردن جست‌وجو" onClick={() => setQuery("")}><X size={14} /></button>}</label>
-              <label className="story-sort-field"><span>ترتیب</span><select value={sortMode} onChange={(event) => setSortMode(event.target.value)}><option value="newest">تازه‌ترین</option><option value="popular">محبوب‌ترین</option><option value="oldest">قدیمی‌ترین</option></select>{sortMode === "oldest" ? <ArrowDown size={14} /> : <TrendingUp size={14} />}</label>
-              <label className="story-location-field"><MapPin size={15} /><select value={activeLocation} onChange={(event) => setActiveLocation(event.target.value)} aria-label="فیلتر بر اساس مکان">{locations.map((location) => <option key={location}>{location}</option>)}</select></label>
-              <button type="button" className={"saved-view-toggle" + (savedOnly ? " active" : "")} aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}><Bookmark size={15} fill={savedOnly ? "currentColor" : "none"} /> ذخیره‌ها <span>{Intl.NumberFormat("fa-IR").format(savedPostIds.length)}</span></button>
-              <button type="button" className="discovery-share-button" onClick={() => void shareDiscovery()} aria-label="کپی پیوند این جست‌وجو"><Share2 size={15} /> <span>اشتراک فیلترها</span></button>
             </section>
-            {lastStoryId && posts.some((post) => post.id === lastStoryId) && <button type="button" className="continue-story-link" onClick={() => document.getElementById(`story-${lastStoryId}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}><Clock3 size={15} /> ادامه از آخرین روایت <ArrowUpLeft size={14} /></button>}
-            {role === "admin" && (
-              <Link className="feed-admin-shortcut" href="/admin">
-                <span><Check size={13} /></span> انتشار اثر <ArrowUpLeft size={15} />
-              </Link>
-            )}
+            <section className="story-discovery-panel" id="story-discovery-panel" aria-label="جست‌وجو و پالایش روایت‌ها" hidden={!searchOpen}>
+              <div className="story-discovery-panel-head"><strong>پیدا کردن یک روایت</strong><button type="button" aria-label="بستن بخش جست‌وجو" onClick={() => setSearchOpen(false)}><X size={16} /></button></div>
+              <div className="feed-category-filters" role="group" aria-label="دسته‌بندی روایت‌ها">
+                {categories.map((category) => <button key={category} type="button" className={"feed-category-chip" + (activeCategory === category ? " active" : "")} aria-pressed={activeCategory === category} onClick={() => setActiveCategory(category)}>{category}</button>)}
+              </div>
+              <section className="story-discovery-tools">
+                <label className="story-search-field"><Search size={16} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو در عنوان، روایت، دسته یا مکان…" aria-label="جست‌وجوی روایت‌ها" /><kbd>/</kbd>{query && <button type="button" aria-label="پاک‌کردن جست‌وجو" onClick={() => setQuery("")}><X size={14} /></button>}</label>
+                <label className="story-sort-field"><span>ترتیب</span><select value={sortMode} onChange={(event) => setSortMode(event.target.value)}><option value="newest">تازه‌ترین</option><option value="popular">محبوب‌ترین</option><option value="oldest">قدیمی‌ترین</option></select>{sortMode === "oldest" ? <ArrowDown size={14} /> : <TrendingUp size={14} />}</label>
+                <label className="story-location-field"><MapPin size={15} /><select value={activeLocation} onChange={(event) => setActiveLocation(event.target.value)} aria-label="فیلتر بر اساس مکان">{locations.map((location) => <option key={location}>{location}</option>)}</select></label>
+                <button type="button" className={"saved-view-toggle" + (savedOnly ? " active" : "")} aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}><Bookmark size={15} fill={savedOnly ? "currentColor" : "none"} /> ذخیره‌ها <span>{Intl.NumberFormat("fa-IR").format(savedPostIds.length)}</span></button>
+                <button type="button" className="discovery-share-button" onClick={() => void shareDiscovery()} aria-label="کپی پیوند این جست‌وجو"><Share2 size={15} /> <span>اشتراک فیلترها</span></button>
+                {activeFilterCount > 0 && <button className="clear-discovery-button" type="button" onClick={() => { setQuery(""); setActiveCategory("همهٔ روایت‌ها"); setActiveLocation("همهٔ مکان‌ها"); setSortMode("newest"); setSavedOnly(false); }}>پاک‌کردن پالایه‌ها <X size={14} /></button>}
+              </section>
+            </section>
             {feedError && (
               <div className="notice notice-error feed-error">
                 {feedError}<button type="button" className="text-link" onClick={() => void loadFeed()}>تلاش دوباره</button>

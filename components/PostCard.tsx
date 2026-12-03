@@ -54,6 +54,7 @@ export function PostCard({
   const router = useRouter();
   const { user, profile } = useSession();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const storyCardRef = useRef<HTMLElement>(null);
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const [likes, setLikes] = useState(post.reaction_count || 0);
@@ -65,6 +66,7 @@ export function PostCard({
   const [videoDuration, setVideoDuration] = useState(0);
   const [brokenImage, setBrokenImage] = useState(false);
   const [portraitImageRatio, setPortraitImageRatio] = useState<number | null>(null);
+  const [portraitCardWidth, setPortraitCardWidth] = useState<number | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
@@ -94,6 +96,43 @@ export function PostCard({
     setLikes(post.reaction_count || 0);
     setDislikes(post.dislike_count || 0);
   }, [post.dislike_count, post.reaction_count]);
+
+  useEffect(() => {
+    const card = storyCardRef.current;
+    const viewport = card?.closest<HTMLElement>(".stories-viewport");
+    const media = card?.querySelector<HTMLElement>(".story-media-wrap");
+    if (!card || !viewport || !media || !portraitImageRatio) {
+      setPortraitCardWidth(null);
+      return;
+    }
+
+    let frame = 0;
+    const measure = () => {
+      const cardStyle = getComputedStyle(card);
+      const viewportStyle = getComputedStyle(viewport);
+      const fixedContentHeight = Array.from(card.children)
+        .filter((child) => child !== media)
+        .reduce((height, child) => {
+          const element = child as HTMLElement;
+          const style = getComputedStyle(element);
+          return height + element.getBoundingClientRect().height + (parseFloat(style.marginBlockStart) || 0) + (parseFloat(style.marginBlockEnd) || 0);
+        }, 0);
+      const rowGap = parseFloat(cardStyle.rowGap) || 0;
+      const cardPadding = (parseFloat(cardStyle.paddingBlockStart) || 0) + (parseFloat(cardStyle.paddingBlockEnd) || 0);
+      const viewportPadding = (parseFloat(viewportStyle.paddingBlockStart) || 0) + (parseFloat(viewportStyle.paddingBlockEnd) || 0);
+      const availableMediaHeight = Math.max(100, viewport.clientHeight - fixedContentHeight - rowGap * Math.max(0, card.children.length - 1) - cardPadding - viewportPadding - 12);
+      const maxCardWidth = Math.max(1, viewport.clientWidth - (parseFloat(viewportStyle.paddingInlineStart) || 0) - (parseFloat(viewportStyle.paddingInlineEnd) || 0) - 20);
+      const nextWidth = Math.round(Math.min(maxCardWidth, availableMediaHeight * portraitImageRatio));
+      setPortraitCardWidth((current) => current === nextWidth ? current : nextWidth);
+    };
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    observer.observe(viewport);
+    measure();
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [portraitImageRatio, post.id]);
 
   useEffect(() => {
     if (!mediaMenuOpen) return;
@@ -322,7 +361,7 @@ export function PostCard({
 
   return (
     <>
-      <article id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (portraitImageRatio ? " story-card-portrait" : "")}>
+      <article ref={storyCardRef} id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (portraitImageRatio ? " story-card-portrait" : "")} style={portraitCardWidth ? { width: portraitCardWidth } : undefined}>
         {post.media_type === "image" && storyTopline}
         <div className={"story-media-wrap" + (post.media_type === "image" ? " story-image-wrap" : "")} style={portraitImageRatio ? { aspectRatio: portraitImageRatio } : undefined}>
           <div className="story-media-backdrop" />
