@@ -82,7 +82,7 @@ export function AccountDashboard() {
         <Link className="member-shortcut" href={"/people/"+user.id}><span><ShieldCheck size={18}/></span><span><b>رزومهٔ فرهنگی</b><small>نمایش مشارکت‌های تأییدشده</small></span></Link>
         <Link className="member-shortcut" href="/notifications"><span><Bell size={18}/></span><span><b>مرکز اعلان‌ها</b><small>{counts.unread.toLocaleString("fa-IR")} اعلان خوانده‌نشده</small></span></Link>
         <Link className="member-shortcut" href="/library"><span><BookMarked size={18}/></span><span><b>کتابخانهٔ من</b><small>مدیریت روایت‌های نشان‌شده</small></span></Link>
-        <Link className="member-shortcut" href="/participation"><span><BriefcaseBusiness size={18}/></span><span><b>میز مشارکت</b><small>پروژه‌ها و وظایف محول‌شده</small></span></Link>
+        <Link className="member-shortcut" href="/my-work"><span><BriefcaseBusiness size={18}/></span><span><b>میز مشارکت</b><small>پروژه‌ها و وظایف محول‌شده</small></span></Link>
         <Link className="member-shortcut" href="/studio"><span><FileText size={18}/></span><span><b>کارگاه تولید محتوا</b><small>پیش‌نویس و ارسال اثر</small></span></Link>
         <Link className="member-shortcut" href="/support-center"><span><HeartHandshake size={18}/></span><span><b>مرکز پشتیبانی</b><small>تیکت‌ها و درخواست‌های حریم خصوصی</small></span></Link>
         {role==="admin" && <Link className="member-shortcut" href="/admin"><span><ShieldCheck size={18}/></span><span><b>اتاق فرمان</b><small>ابزارهای مدیریت سامانه</small></span></Link>}
