@@ -53,3 +53,6 @@ jobs:
           grep -q 'کاخ سلطنتی' /tmp/light-city.html
           grep -q 'قلعه' /tmp/light-city.html
           grep -q 'مسجد جامع' /tmp/light-city.html
+          grep -q 'استخدام نیرو' /tmp/light-city.html
+          grep -q 'گردشگری' /tmp/light-city.html
+          grep -q 'فرهنگ' /tmp/light-city.html
