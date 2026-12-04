@@ -218,7 +218,7 @@ await patchFile("src/core/Engine.js", (source) => {
   );
   next = insertAfter(
     next,
-    "    this._envSpecDirty = true; // newly registered material\n",
+    "    this._registeredList.add(material);\n",
     "    this._envSpecDirty = true;\n",
     "Engine material registration dirty flag",
   );
