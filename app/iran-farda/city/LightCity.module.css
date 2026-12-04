@@ -27,3 +27,21 @@
 .staffActions button:disabled{opacity:.42;cursor:not-allowed}
 .workforceSummary{display:grid;gap:5px;background:#eaf3eb;color:#2c6546;font-size:10px}
 .workforceSummary span{color:#7a8d7f;font-size:9px}
+
+.graphicsControl{display:flex!important;align-items:center;gap:7px!important;white-space:nowrap}
+.graphicsControl label{font-size:9px;font-weight:800;color:#355c43}
+.graphicsControl input{width:88px;accent-color:#287451;cursor:pointer}
+.qualityOverlay{position:absolute;z-index:10;inset:0;display:grid;place-items:center;padding:18px;background:#10271dcc;backdrop-filter:blur(7px)}
+.qualityDialog{width:min(440px,100%);padding:23px;border:1px solid #d5e5d9;border-radius:18px;background:#f8fbf8;color:#244b39;box-shadow:0 24px 80px #06190f66;text-align:right}
+.qualityEyebrow{color:#43815a;font-size:10px;font-weight:900}
+.qualityDialog h2{margin:8px 0;color:#1c4833;font-size:19px}
+.qualityDialog p{margin:0 0 15px;color:#718378;font-size:11px;line-height:2}
+.qualityValue{margin:4px 0;color:#216b49;font-size:30px;font-weight:900;text-align:center}
+.qualityValue small{font-size:11px;color:#809086}
+.qualityDialog>input{width:100%;accent-color:#287451;cursor:pointer}
+.qualityScale{display:flex;justify-content:space-between;margin-top:5px;color:#849188;font-size:9px}
+.qualityTips{display:grid;gap:7px;margin:17px 0;padding:12px;border-radius:11px;background:#edf4ee;color:#64776a;font-size:10px}
+.qualityTips span{display:flex;justify-content:space-between;gap:10px}
+.qualityTips b{color:#286546}
+.qualityDialog>button{width:100%;padding:11px;border:0;border-radius:10px;background:#226b49;color:white;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+@media(max-width:700px){.mapHud{align-items:flex-start;flex-wrap:wrap}.graphicsControl{order:3}.graphicsControl input{width:72px}.qualityDialog{padding:18px}.qualityDialog h2{font-size:16px}}
