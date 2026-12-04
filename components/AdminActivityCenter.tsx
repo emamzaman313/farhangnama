@@ -113,6 +113,7 @@ function eventDescription(event: ActivityRow, people: Record<string, string> = {
   }
   if (event.action.startsWith("comment.")) return excerpt ? "«" + excerpt + "»" : "یک نظر ثبت یا بازبینی شد.";
   if (event.action.startsWith("reaction.")) return metaText(meta.reaction_type, "تعامل") + " برای یک روایت ثبت شد.";
+  if (event.action === "poll.response_submitted") return "یک پاسخ " + (meta.anonymous === true ? "ناشناس " : "") + "برای «" + title + "» ثبت شد.";
   if (event.action.startsWith("poll.")) return title ? "«" + title + "» · " + (status || "در جریان") : "یک نظرسنجی تغییر وضعیت داد.";
   if (event.action === "question.response_added") return "برای پروندهٔ این پرسش پاسخ یا یادداشت ثبت شد.";
   if (event.action === "question.message_added") return "پیام تازه‌ای به پروندهٔ پرسش افزوده شد.";
@@ -122,7 +123,9 @@ function eventDescription(event: ActivityRow, people: Record<string, string> = {
   }
   if (event.action.startsWith("question.")) return title ? "«" + title + "» · " + (questionStatuses[status] || status || "در انتظار رسیدگی") : "یک پروندهٔ پرسش تغییر کرد.";
   if (event.action.startsWith("story.")) return title ? "«" + title + "»" : "یک روایت فرهنگی تغییر کرد.";
+  if (event.action === "content.reviewed") return "«" + title + "» · " + metaText(meta.stage, "مرحلهٔ بازبینی") + " · " + metaText(meta.decision, "ثبت تصمیم");
   if (event.action.startsWith("content.")) return title ? "«" + title + "» · " + status : "یک محتوای ارسالی تغییر کرد.";
+  if (event.action === "member.admin_action_created") { const targetId = metaText(meta.target_user_id); return (people[targetId] || (targetId ? "عضو " + targetId.slice(0,6) : "عضو")) + " · " + metaText(meta.action_type, "اقدام مدیریتی") + (title ? " · " + title : ""); }
   if (event.action.startsWith("ticket.")) return title ? "«" + title + "» · " + status : "یک درخواست پشتیبانی تغییر کرد.";
   if (event.action === "support.message_added") return "پیام تازه‌ای در پروندهٔ پشتیبانی ثبت شد.";
   if (event.action.startsWith("support.")) return status ? "وضعیت درخواست حمایت: " + status : "درخواست حمایت ثبت شد.";
