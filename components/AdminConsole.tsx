@@ -135,7 +135,7 @@ export function AdminConsole() {
       await Promise.all([
         supabase.from("posts").select("*").order("created_at", { ascending: false }).limit(100),
         supabase.from("comments").select("id, post_id, content, visible, created_at, profiles(display_name), posts(title)").order("created_at", { ascending: false }).limit(100),
-        supabase.from("support_requests").select("id, amount_toman, donor_name, message, transfer_reference, payment_status, created_at, profiles(display_name)").order("created_at", { ascending: false }).limit(100),
+        supabase.from("support_requests").select("id, amount_toman, donor_name, message, transfer_reference, payment_status, created_at, items_snapshot, campaign_id, profiles(display_name)").order("created_at", { ascending: false }).limit(100),
         supabase.from("site_settings").select("bank_name, card_holder, card_number, iban, donation_message, music_url, music_title, music_enabled").eq("id", 1).maybeSingle(),
         supabase.from("posts").select("*", { count: "exact", head: true }),
         supabase.from("comments").select("*", { count: "exact", head: true }),
@@ -657,6 +657,7 @@ export function AdminConsole() {
                     <div className="support-person"><b>{request.donor_name || request.profiles?.display_name || "همراه ناشناس"}</b><small>{new Date(request.created_at).toLocaleString("fa-IR")}</small></div>
                     <strong className="support-amount">{amountFormat.format(request.amount_toman)} <small>تومان</small></strong>
                     <div className="support-reference"><small>پیگیری بانکی</small><b>{request.transfer_reference || "ثبت نشده"}</b></div>
+                    {request.items_snapshot?.length ? <div className="support-reference"><small>اقلام چاپی</small><b>{request.items_snapshot.map((item) => item.title + " × " + amountFormat.format(item.quantity) + " " + item.unit_label).join("، ")}</b></div> : null}
                     <select className="status-select" value={request.payment_status} onChange={(event) => void updateRequestStatus(request.id, event.target.value as SupportRequest["payment_status"])}>
                       <option value="awaiting_transfer">در انتظار انتقال</option><option value="under_review">در حال بررسی</option><option value="confirmed">تأیید شد</option><option value="rejected">رد شد</option>
                     </select>

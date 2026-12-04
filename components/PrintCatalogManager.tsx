@@ -1,0 +1,35 @@
+"use client";
+import Link from "next/link";
+import {useCallback,useEffect,useState} from "react";
+import {ArrowUpLeft,Check,FileText,Printer,RefreshCw,Save,ShieldCheck} from "lucide-react";
+import {useSession} from "@/components/Providers";
+import {supabase} from "@/lib/supabase";
+type Item={id:string;code:string;item_type:"paper"|"banner";size_code:string;size_label:string;title:string;description:string;print_mode:"mono"|"color"|"full_color";unit_label:string;unit_price_toman:number;is_active:boolean;sort_order:number};
+type Draft={title:string;description:string;price:string;active:boolean};
+const money=new Intl.NumberFormat("fa-IR"),mode=(v:Item["print_mode"])=>v==="mono"?"سیاه‌وسفید":v==="color"?"رنگی":"تمام‌رنگی";
+export function PrintCatalogManager(){
+ const {user,role,loading:sessionLoading}=useSession();const [items,setItems]=useState<Item[]>([]),[drafts,setDrafts]=useState<Record<string,Draft>>({}),[kind,setKind]=useState<"paper"|"banner">("paper"),[loading,setLoading]=useState(true),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const load=useCallback(async()=>{if(!supabase||role!=="admin"){setLoading(false);return;}setLoading(true);const {data,error:e}=await supabase.from("print_support_catalog").select("id,code,item_type,size_code,size_label,title,description,print_mode,unit_label,unit_price_toman,is_active,sort_order").order("sort_order");if(e)setError("فهرست اقلام خوانده نشد؛ مهاجرت فهرست چاپی را بررسی کن.");else{const rows=(data||[]) as Item[];setItems(rows);setDrafts(Object.fromEntries(rows.map(x=>[x.id,{title:x.title,description:x.description,price:String(x.unit_price_toman),active:x.is_active}])));setError("");}setLoading(false);},[role]);
+ useEffect(()=>{if(!sessionLoading)void load();},[load,sessionLoading]);
+ const update=(id:string,patch:Partial<Draft>)=>setDrafts(c=>({...c,[id]:{...c[id],...patch}}));
+ const save=async(item:Item)=>{if(!supabase||!user)return;const d=drafts[item.id],price=Number((d?.price||"").replace(/[^\d]/g,""));if(!d?.title.trim()){setError("عنوان قلم چاپی را وارد کن.");return;}if(!Number.isSafeInteger(price)||price<0){setError("قیمت باید عدد صحیح و صفر یا بیشتر باشد.");return;}if(d.active&&price<=0){setError("برای فعال‌کردن هر قلم، ابتدا قیمت واقعی و مثبت ثبت کن.");return;}setBusyId(item.id);setError("");setNotice("");const {error:e}=await supabase.from("print_support_catalog").update({title:d.title.trim(),description:d.description.trim(),unit_price_toman:price,is_active:d.active,updated_by:user.id}).eq("id",item.id);setBusyId("");if(e)setError("ذخیرهٔ قیمت انجام نشد؛ سطح دسترسی مدیر را بررسی کن.");else{setNotice("«"+d.title+"» با موفقیت به‌روز شد.");await load();}};
+ const visible=items.filter(x=>x.item_type===kind),active=items.filter(x=>x.is_active&&x.unit_price_toman>0).length;
+ if(sessionLoading||loading)return <main className="catalog-admin-page"><div className="catalog-admin-loading">در حال دریافت فهرست چاپ…</div></main>;
+ if(!user||role!=="admin")return <main className="catalog-admin-page"><section className="catalog-admin-gate"><ShieldCheck size={30}/><h1>این بخش مخصوص مدیر است</h1><p>برای مدیریت قیمت و انتشار اقلام چاپی باید با حساب مدیر وارد شوی.</p><Link href="/login" className="catalog-admin-primary">ورود به حساب <ArrowUpLeft size={15}/></Link></section></main>;
+ return <main className="catalog-admin-page"><div className="catalog-admin-shell">
+  <header className="catalog-admin-header"><div><Link href="/admin/finance" className="catalog-admin-back">دفتر مالی و کمپین‌ها <ArrowUpLeft size={15}/></Link><span className="catalog-admin-kicker">مرکز قیمت‌گذاری</span><h1>مدیریت اقلام چاپی</h1><p>قیمت هر برگ یا بنر را اینجا ثبت کن؛ فقط اقلام دارای قیمت مثبت و وضعیت فعال در صفحهٔ حمایت نمایش داده می‌شوند.</p></div><button type="button" className="catalog-refresh" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></header>
+  <section className="catalog-admin-stats"><article><span>کل مدل‌ها</span><strong>{money.format(items.length)}</strong></article><article><span>مدل‌های فعال و قیمت‌دار</span><strong>{money.format(active)}</strong></article><article><span>نیازمند تعیین قیمت</span><strong>{money.format(items.length-active)}</strong></article></section>
+  {error&&<p className="catalog-admin-alert error" role="alert">{error}</p>}{notice&&<p className="catalog-admin-alert success" role="status"><Check size={15}/>{notice}</p>}
+  <div className="catalog-admin-tabs"><button type="button" className={kind==="paper"?"active":""} onClick={()=>setKind("paper")}><FileText size={17}/> کاغذ و تراکت</button><button type="button" className={kind==="banner"?"active":""} onClick={()=>setKind("banner")}><Printer size={17}/> بنر و پوستر</button></div>
+  <section className="catalog-admin-list">{visible.map(item=>{const d=drafts[item.id]||{title:item.title,description:item.description,price:String(item.unit_price_toman),active:item.is_active};return <article className={"catalog-admin-item"+(item.is_active?" active":"")} key={item.id}>
+   <div className={"catalog-admin-preview "+item.item_type}><span>فرهنگ‌نما</span><strong>{item.size_code}</strong><small>{item.item_type==="paper"?"PAPER / PRINT":"BANNER / PRINT"}</small></div>
+   <div className="catalog-admin-fields"><div className="catalog-admin-item-title"><div><span>{item.size_label} · {mode(item.print_mode)}</span><h2>{item.title}</h2></div><b className={item.is_active?"on":"off"}>{item.is_active?"منتشر":"پیش‌نویس"}</b></div>
+    <label>عنوان نمایشی<input value={d.title} maxLength={120} onChange={e=>update(item.id,{title:e.target.value})}/></label>
+    <label>توضیح کوتاه<input value={d.description} maxLength={240} onChange={e=>update(item.id,{description:e.target.value})}/></label>
+    <div className="catalog-admin-controls"><label>قیمت هر {item.unit_label} · تومان<input inputMode="numeric" value={d.price} onChange={e=>update(item.id,{price:e.target.value.replace(/[^\d]/g,"")})} placeholder="قیمت واقعی"/></label><label className="catalog-active-toggle"><input type="checkbox" checked={d.active} onChange={e=>update(item.id,{active:e.target.checked})}/><span>نمایش در صفحهٔ عمومی</span></label></div>
+    <div className="catalog-admin-footer"><small>کد داخلی: <code>{item.code}</code></small><button type="button" onClick={()=>void save(item)} disabled={busyId===item.id}><Save size={14}/>{busyId===item.id?"در حال ذخیره…":"ذخیرهٔ تغییرات"}</button></div>
+   </div></article>;})}{!visible.length&&<div className="catalog-admin-empty">برای این گروه قلمی تعریف نشده است.</div>}</section>
+  <aside className="catalog-admin-note"><ShieldCheck size={18}/><p>قیمت در زمان ثبت سفارش از پایگاه داده دوباره خوانده و محاسبه می‌شود؛ تغییر عدد در مرورگر نمی‌تواند مبلغ ثبت‌شده را دست‌کاری کند. برای تغییر اندازه‌ها یا ایجاد مدل تازه، ساختار کاتالوگ باید گسترش پیدا کند.</p></aside>
+  <footer className="catalog-admin-bottom"><Link href="/admin">بازگشت به اتاق فرمان <ArrowUpLeft size={15}/></Link><Link href="/donate">مشاهدهٔ صفحهٔ عمومی <ArrowUpLeft size={15}/></Link></footer>
+ </div></main>;
+}
