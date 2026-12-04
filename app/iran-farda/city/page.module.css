@@ -10,3 +10,7 @@
 @media(max-width:540px){.setup{padding:16px}.setupHeading{gap:10px}.setupIcon{flex-basis:40px;height:40px}.machineInfo{grid-template-columns:1fr 1fr}.qualityGrid{gap:8px}.qualityOption,.qualitySelected{min-height:124px;padding:11px}.qualitySelected{padding:10px}.setupActions>*{width:100%}.recommendation ul{display:block}.recommendation li{margin:4px 0}}
 
 .guardToggle{display:flex;align-items:center;gap:9px;margin:17px 0 0;padding:11px 13px;border:1px solid #dce8e0;border-radius:11px;background:#fff;color:#557064;font-size:11px;line-height:1.8;cursor:pointer}.guardToggle input{width:16px;height:16px;accent-color:#287451;flex:0 0 auto}
+
+/* premium visual framing for Iran-e Farda */
+.page{background:radial-gradient(ellipse at 50% -12%,#d7e8dd 0,transparent 42%),linear-gradient(180deg,#edf3ee,#f6f7f3 52%,#e9eee9);color:#17372e}
+.header,.intro,.disclaimer{max-width:1680px}.intro{margin-bottom:22px}.back{color:#456b59;transition:color .18s}.back:hover{color:#a17a3e}.kicker{color:#96713a;font-weight:800}.intro h1{color:#14392d;letter-spacing:-1.1px;font-weight:900}.intro p{max-width:760px;color:#526c60;line-height:2}.disclaimer{color:#62776d}
