@@ -181,6 +181,33 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
   if(superDetail){ctx.strokeStyle="rgba(255,242,205,.5)";ctx.lineWidth=.55;for(let row=0;row<4;row++){ctx.beginPath();ctx.moveTo(x-10,base-5-row*6);ctx.lineTo(x+10,base-5-row*6);ctx.stroke();}ctx.fillStyle="#f5e5bb";for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(x+i*4,base-2,1,0,Math.PI*2);ctx.fill();}}
   if(quality>=2&&workers>0){for(let i=0;i<Math.min(quality>=7?3:1,workers);i++){const step=time/260+i*2.1,px=x-10+i*9+Math.sin(step)*2,py=base+5+Math.cos(step)*1.5;ctx.fillStyle=i%2?"#365f7d":"#a54f3b";ctx.beginPath();ctx.arc(px,py-5,1.8,0,Math.PI*2);ctx.fill();ctx.strokeStyle=i%2?"#365f7d":"#a54f3b";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,py-3);ctx.lineTo(px,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px-2,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();}}
   if(ultra){ctx.fillStyle="#f4d58c";ctx.fillRect(x-1,base-2,2,2);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(x+i*6,base-3);ctx.lineTo(x+i*6,base-7);ctx.stroke();}}
+  if(quality>=4){
+    /* architectural plinth, material joints and warm facade bounce */
+    ctx.save();
+    ctx.strokeStyle="rgba(255,239,197,.42)";ctx.lineWidth=.8;
+    ctx.beginPath();ctx.moveTo(x-12,base+2);ctx.lineTo(x,base+8);ctx.lineTo(x+12,base+2);ctx.stroke();
+    ctx.strokeStyle="rgba(35,47,39,.2)";ctx.beginPath();ctx.moveTo(x-12,base+4);ctx.lineTo(x,base+10);ctx.lineTo(x+12,base+4);ctx.stroke();
+    if(zoom>=1.45&&kind!=="park"&&kind!=="stadium"){
+      const facadeKinds:Kind[]=["home","shop","factory","school","hospital","police","university","tower","museum","library","hotel"];
+      if(facadeKinds.includes(kind)){
+        ctx.fillStyle="rgba(255,238,194,.72)";
+        for(let row=0;row<3;row++)for(let col=0;col<2;col++){
+          const wx=x-8+col*11,wy=base-8-row*7;
+          if(wy>base-34){ctx.fillRect(wx,wy,3.2,4.2);ctx.fillStyle="rgba(49,67,61,.38)";ctx.fillRect(wx+1.4,wy,0.65,4.2);ctx.fillStyle="rgba(255,238,194,.72)";}
+        }
+      }
+      if(kind==="mosque"||kind==="palace"||kind==="museum"||kind==="university"){
+        ctx.strokeStyle="rgba(247,224,170,.62)";ctx.lineWidth=.85;
+        for(let col=-2;col<=2;col++){const ax=x+col*5;ctx.beginPath();ctx.moveTo(ax,base-3);ctx.lineTo(ax,base-9);ctx.quadraticCurveTo(ax,base-13,ax+2,base-9);ctx.stroke();}
+      }
+    }
+    if(quality>=8&&zoom>=2.1){
+      ctx.globalAlpha=.35;ctx.strokeStyle="#fff0c8";ctx.lineWidth=.55;
+      for(let row=0;row<3;row++){ctx.beginPath();ctx.moveTo(x-10,base-4-row*6);ctx.lineTo(x+10,base-4-row*6);ctx.stroke();}
+      ctx.globalAlpha=1;
+    }
+    ctx.restore();
+  }
   const pulse=(Math.sin(time/420+x*.18+y*.12)+1)/2;
   if(quality>=3&&kind==="factory"){for(let i=0;i<3;i++){const drift=(time/950+i*13)%22;ctx.globalAlpha=.22+(1-drift/22)*.22;ctx.fillStyle="#f5f8f3";ctx.beginPath();ctx.arc(x+8+i*2,base-34-drift,2+drift*.12,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   if(quality>=4&&(kind==="palace"||kind==="castle")){const fx=x+22,fy=base-37;ctx.strokeStyle="#76512f";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(fx,fy+13);ctx.lineTo(fx,fy-3);ctx.stroke();ctx.fillStyle=kind==="palace"?"#b64036":"#385d80";ctx.beginPath();ctx.moveTo(fx,fy-3);ctx.quadraticCurveTo(fx+7,fy-7+Math.sin(time/260)*2,fx+13,fy-2);ctx.lineTo(fx+10,fy+4);ctx.quadraticCurveTo(fx+5,fy+1+Math.sin(time/260)*2,fx,fy+3);ctx.fill();}
