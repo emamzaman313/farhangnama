@@ -48,6 +48,7 @@ function Shell({ children, active }: { children: ReactNode; active: string }) {
   const { role } = useSession();
   const tabs = [
     { href: "/iran-farda", label: "خانه" },
+    { href: "/iran-farda/city", label: "شهر آرمانی من" },
     { href: "/iran-farda/map", label: "نقشهٔ ایران" },
     { href: "/iran-farda/ideas", label: "ایده‌ها" },
     { href: "/iran-farda/profile", label: "ایده‌های من" },
@@ -94,7 +95,7 @@ export function IranFardaHome() {
   useEffect(() => { void load(); }, [load]);
 
   const realms = [
-    { title: "شهر آرمانی من", description: "طراحی محله و شهر با توجه به خدمات، دسترسی و کیفیت زندگی.", status: "فاز سوم", active: false, Icon: Building2 },
+    { title: "شهر آرمانی من", description: "ساخت سه‌بعدی شهر، توسعه محله‌ها و بررسی اثر تصمیم‌های شهری در محیط آزمایشی.", status: "نسخهٔ آزمایشی", active: true, href: "/iran-farda/city", Icon: Building2 },
     { title: "مجلس اندیشه", description: "گفت‌وگوی ساختاریافته، نقد استدلال و بررسی شواهد.", status: "فاز دوم", active: false, Icon: Landmark },
     { title: "اتاق آینده‌پژوهی", description: "ساخت و مقایسهٔ سناریوها، فرض‌ها و پیامدهای احتمالی.", status: "فاز سوم", active: false, Icon: Compass },
     { title: "نمایشگاه ایرانِ فردا", description: "نمایش طرح‌ها و نمونه‌های بررسی‌شده با تاریخچهٔ روشن.", status: "فاز دوم", active: false, Icon: Mountain },
