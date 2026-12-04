@@ -66,7 +66,7 @@ function polygon(ctx: CanvasRenderingContext2D, points: Point[], fill: string, s
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
 }
 
-function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Kind) {
+function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">) {
   const colors: Record<Exclude<Kind, "road">, [string,string,string]> = {
     home: ["#b86f4b","#8f513b","#e6b27d"], shop: ["#528b9b","#356879","#a9d8d9"],
     factory: ["#777f86","#59636c","#b4bdc1"], park: ["#6b9b58","#4d965d","#70ad65"],
@@ -112,7 +112,7 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
     polygon(ctx,pts,base,grid?"#709c79":undefined);
     if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);}
-    else if(kind && kind !== "road") drawBuilding(ctx,cx,cy,kind);
+    else if(kind) drawBuilding(ctx,cx,cy,kind);
     else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
   }
