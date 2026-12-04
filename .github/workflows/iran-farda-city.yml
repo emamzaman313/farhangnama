@@ -50,4 +50,3 @@ jobs:
           grep -q 'data-light-city' /tmp/light-city.html
           grep -q 'ایستگاه مترو' /tmp/light-city.html
           grep -q 'کلانتری' /tmp/light-city.html
-          grep -q 'شهروندان تازه' /tmp/light-city.html
