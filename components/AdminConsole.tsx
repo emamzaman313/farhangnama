@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   AudioLines,
+  Activity,
   BadgeCheck,
   Banknote,
   Check,
