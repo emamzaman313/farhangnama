@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "نسخه اصلی و متن‌باز Fable Cities در کارگاه سه‌بعدی ایرانِ فردا.",
 };
 
-const GAME_URL = "/iran-farda-city/index.html?demo=1&menu=0";
+const GAME_URL = "/iran-farda-city/index.html?demo=1&menu=0&quality=high&perfguard=0";
 
 export default function IranFardaCityPage() {
   return (
