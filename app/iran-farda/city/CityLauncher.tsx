@@ -165,7 +165,7 @@ export default function CityLauncher() {
       </div>
 
       <div className={styles.setupActions}>
-        <button type="button" className={styles.launchButton} onClick={start} disabled={!machine}>
+        <button type="button" className={styles.launchButton} data-testid="launch-city" onClick={start} disabled={!machine}>
           <Play size={18} fill="currentColor"/> اجرای بازی با کیفیت {LABEL[quality]}
         </button>
         <button type="button" className={styles.autoButton} onClick={() => machine && setQuality(machine.recommendation)} disabled={!machine}>
