@@ -79,6 +79,8 @@ function initialCity(): TileMap {
   return map;
 }
 
+function starterWorkforce(tiles: TileMap): Record<string,number> { const staff:Record<string,number>={}; for(const [key,kind] of Object.entries(tiles)){const cap=JOB_CAPACITY[kind]||0;if(cap>0)staff[key]=Math.min(2,cap);} return staff; }
+
 function normalizeHistory(entries: (TileMap | CitySnapshot)[] | undefined, budget: number): CitySnapshot[] {
   return (entries || []).map((entry) => {
     const snapshot = entry as CitySnapshot;
@@ -241,7 +243,7 @@ function Metric({label,value,icon:Icon,suffix=""}:{label:string;value:number;ico
 export default function LightCity() {
   const canvasRef=useRef<HTMLCanvasElement>(null), fileRef=useRef<HTMLInputElement>(null);
   const [tiles,setTiles]=useState<TileMap>(initialCity),[tool,setTool]=useState<Tool>("road");
-  const [workforce,setWorkforce]=useState<Record<string,number>>({}),[selectedBuilding,setSelectedBuilding]=useState<string|null>(null);
+  const [workforce,setWorkforce]=useState<Record<string,number>>(()=>starterWorkforce(initialCity())),[selectedBuilding,setSelectedBuilding]=useState<string|null>(null);
   const [budget,setBudget]=useState(18000),[camera,setCamera]=useState<Point>({x:0,y:-8});
   const [zoom,setZoom]=useState(1),[hover,setHover]=useState<Point|null>(null);
   const [month,setMonth]=useState(1),[tax,setTax]=useState(8),[residents,setResidents]=useState(54),[notice,setNotice]=useState("به شهر آینده خوش آمدی؛ نخستین مأموریتت را شروع کن.");
@@ -264,7 +266,7 @@ export default function LightCity() {
   useEffect(()=>{
     try{
       const raw=localStorage.getItem("cultureNama.lightCity.v4") || localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
-      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setWorkforce(d.workforce||{});}}
+      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setWorkforce(d.workforce||starterWorkforce(d.tiles));}}
       else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles){setTiles(d.tiles);setResidents(Object.values(d.tiles).filter(v=>v==="home").length*18);}if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
     }catch{/* damaged local save: start fresh */}
     finally{setHydrated(true);}
@@ -288,7 +290,7 @@ export default function LightCity() {
   const placeAt=(point:Point)=>{
     if(point.x<0||point.y<0||point.x>=SIZE||point.y>=SIZE)return;
     const key=keyOf(point.x,point.y),current=tiles[key];
-    if(current&&current!=="road"){setSelectedBuilding(key);setActiveTab("manage");setNotice("ساختمان انتخاب شد؛ نیروی انسانی و عملکردش را مدیریت کن.");return;}
+    if(current&&current!=="road"&&tool!=="erase"){setSelectedBuilding(key);setActiveTab("manage");setNotice("ساختمان انتخاب شد؛ نیروی انسانی و عملکردش را مدیریت کن.");return;}
     if(tool==="erase"){if(!current)return;remember();setTiles(prev=>{const next={...prev};delete next[key];return next;});setWorkforce(prev=>{const next={...prev};delete next[key];return next;});if(selectedBuilding===key)setSelectedBuilding(null);const refund=Math.floor(COST[current]*0.35);setBudget(v=>v+refund);setNotice("قطعه پاک شد؛ "+fa(refund)+" تومان از هزینه بازگشت.");return;}
     if(current){setNotice("این قطعه اشغال است؛ ابتدا آن را پاک کن.");return;}
     const cost=COST[tool as Kind];if(budget<cost){setNotice("بودجه کافی نیست؛ درآمد ماهانه را دریافت کن.");return;}
@@ -311,7 +313,7 @@ export default function LightCity() {
     setResidents(newResidents);setBudget(v=>Math.max(0,v+net+bonus));setMonth(v=>v+1);setLastReport("درآمد "+fa(monthlyIncome+bonus)+" · هزینه "+fa(monthlyUpkeep)+" · مهاجرت "+(migration>=0?"+":"")+fa(migration)+" نفر");setNotice(migration>0?"شهروندان تازه به‌دلیل کیفیت مناسب زندگی وارد شهر شدند.":migration<0?"کاهش کیفیت خدمات باعث مهاجرت بخشی از جمعیت شد.":event);
   };
   const claim=(id:string,reward:number)=>{if(completed.includes(id))return;setCompleted(v=>[...v,id]);setBudget(v=>v+reward);setNotice("جایزهٔ مأموریت دریافت شد: "+fa(reward)+" تومان.");};
-  const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setWorkforce({});setSelectedBuilding(null);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
+  const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setWorkforce(starterWorkforce(initialCity()));setSelectedBuilding(null);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
   const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(3.2,Number((v+delta).toFixed(2)))));
   const onWheel=(e:React.WheelEvent<HTMLCanvasElement>)=>{e.preventDefault();const rect=e.currentTarget.getBoundingClientRect(),qx=e.clientX-rect.left-rect.width/2,qy=e.clientY-rect.top-rect.height/2,factor=e.deltaY<0?1.12:.89,next=Math.max(.55,Math.min(3.2,Number((zoom*factor).toFixed(2)))),ratio=next/zoom;setCamera(prev=>({x:qx-(qx-prev.x)*ratio,y:qy-(qy-prev.y)*ratio}));setZoom(next);};
   const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
