@@ -187,7 +187,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     ctx.strokeStyle="rgba(255,239,197,.42)";ctx.lineWidth=.8;
     ctx.beginPath();ctx.moveTo(x-12,base+2);ctx.lineTo(x,base+8);ctx.lineTo(x+12,base+2);ctx.stroke();
     ctx.strokeStyle="rgba(35,47,39,.2)";ctx.beginPath();ctx.moveTo(x-12,base+4);ctx.lineTo(x,base+10);ctx.lineTo(x+12,base+4);ctx.stroke();
-    if(zoom>=1.45&&kind!=="park"&&kind!=="stadium"){
+    if(zoom>=1.45&&kind!=="stadium"){
       const facadeKinds:Kind[]=["home","shop","factory","school","hospital","police","university","tower","museum","library","hotel"];
       if(facadeKinds.includes(kind)){
         ctx.fillStyle="rgba(255,238,194,.72)";
