@@ -46,6 +46,7 @@ import { createMediaUploadTarget, uploadMediaFile, type MediaUploadTarget } from
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
 import { BrandMark } from "@/components/BrandMark";
+import { AdminActivityCenter } from "@/components/AdminActivityCenter";
 
 type AdminTab = "overview" | "publish" | "comments" | "support" | "settings" | "organization";
 type CommentRow = {
@@ -422,6 +423,7 @@ export function AdminConsole() {
           <Link href="/admin/polls" className="back-site-link"><MessageCircle size={15} /> مدیریت نظرسنجی</Link>
           <Link href="/admin/projects" className="back-site-link"><Home size={15} /> مدیریت پروژه‌ها</Link>
           <Link href="/admin/dialogue" className="back-site-link"><MessageCircle size={15} /> میز کار پرسش‌وپاسخ</Link>
+          <Link href="/admin/activity" className="back-site-link"><Activity size={15} /> مرکز نظارت زنده</Link>
           <Link href="/admin/organization" className="back-site-link"><UsersRound size={15} /> سازمان و انتصاب‌ها</Link>
           <Link href="/admin/operations" className="back-site-link"><BadgeCheck size={15} /> محتوا و پشتیبانی</Link>
           <Link href="/admin/finance" className="back-site-link"><Banknote size={15} /> دفتر مالی و کمپین‌ها</Link>
@@ -456,12 +458,12 @@ export function AdminConsole() {
                   <button className="button button-primary" type="button" onClick={() => setTab("publish")}><ImagePlus size={17} /> انتشار روایت تازه</button>
                 </div>
               </div>
-              <div className="admin-stat-grid">
-                <div className="admin-stat-card"><span className="stat-icon emerald"><FileImage size={19} /></span><small>روایت‌های ثبت‌شده</small><strong>{amountFormat.format(stats.posts)}</strong><span className="stat-meta">تصویر و ویدیو</span></div>
-                <div className="admin-stat-card"><span className="stat-icon lilac"><MessageCircle size={19} /></span><small>نظرهای جامعه</small><strong>{amountFormat.format(stats.comments)}</strong><span className="stat-meta">{amountFormat.format(pendingCount)} در انتظار بررسی</span></div>
-                <div className="admin-stat-card"><span className="stat-icon amber"><Banknote size={19} /></span><small>درخواست‌های حمایت</small><strong>{amountFormat.format(stats.supports)}</strong><span className="stat-meta">برای تطبیق و تأیید</span></div>
-                <div className="admin-stat-card"><span className="stat-icon blue"><Music2 size={19} /></span><small>پخش موسیقی همگانی</small><strong>{settings.music_enabled && settings.music_url ? "روشن" : "خاموش"}</strong><span className="stat-meta">{settings.music_title || "هنوز آهنگی انتخاب نشده"}</span></div>
-              </div>
+              <AdminActivityCenter embedded overviewStats={{
+                posts: stats.posts,
+                comments: stats.comments,
+                supports: stats.supports,
+                musicLabel: settings.music_enabled && settings.music_url ? "روشن" : "خاموش",
+              }} />
               <div className="admin-overview-grid">
                 <section className="admin-surface recent-posts">
                   <div className="surface-heading"><div><span className="eyebrow">آخرین انتشارها</span><h2>روایت‌های تازه</h2></div><button className="text-link" type="button" onClick={() => setTab("publish")}>مدیریت روایت‌ها <ArrowLeft size={14} /></button></div>
