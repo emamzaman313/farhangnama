@@ -22,7 +22,7 @@ type CityStats = {
   education: number; green: number; pollution: number; electricity: number; waterSupply: number;
   police: number; metro: number; universities: number; safety: number; mobility: number; capacity: number; employmentRate: number;
 };
-type SaveData = { version: 4; tiles: TileMap; budget: number; month: number; tax: number; history: (TileMap | CitySnapshot)[]; completed?: string[]; residents?: number };
+type SaveData = { version: 2 | 3 | 4; tiles: TileMap; budget: number; month: number; tax: number; history: (TileMap | CitySnapshot)[]; completed?: string[]; residents?: number };
 
 const SIZE = 26, TW = 52, TH = 26;
 const COST: Record<Kind, number> = {
@@ -192,7 +192,7 @@ export default function LightCity() {
     try{
       const raw=localStorage.getItem("cultureNama.lightCity.v4") || localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
       if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);}}
-      else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles){setTiles(d.tiles);setResidents(Object.values(d.tiles).filter((v:Kind)=>v==="home").length*18);}if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
+      else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles){setTiles(d.tiles);setResidents(Object.values(d.tiles).filter(v=>v==="home").length*18);}if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
     }catch{/* damaged local save: start fresh */}
     finally{setHydrated(true);}
   },[]);
