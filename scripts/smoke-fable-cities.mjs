@@ -52,7 +52,7 @@ try {
 
   await page.waitForSelector('[aria-label="تنظیم کیفیت گرافیکی"]', { timeout: 30000 });
   await page.waitForSelector('button[aria-pressed="true"]', { timeout: 30000 });
-  await page.click('button.launchButton');
+  await page.click('[data-testid="launch-city"]');
   await page.waitForSelector('iframe[title="Fable Cities — بازی اصلی شهرسازی سه‌بعدی"]', { timeout: 30000 });
   await page.waitForFunction(() => {
     const frame = document.querySelector('iframe[title="Fable Cities — بازی اصلی شهرسازی سه‌بعدی"]');
