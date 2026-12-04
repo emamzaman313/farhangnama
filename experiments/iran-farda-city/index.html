@@ -20,6 +20,7 @@
       </div>
       <div class="top-status"><span class="live-dot"></span> شبیه‌سازی فعال <span class="separator">|</span><span id="clock">روز ۱ · ۰۸:۰۰</span></div>
       <div class="top-actions">
+        <button class="ghost-btn" id="loadBtn">بارگذاری</button>
         <button class="ghost-btn" id="saveBtn">ذخیره شهر</button>
         <button class="primary-btn" id="resetBtn">شروع سناریوی تازه</button>
       </div>
@@ -57,6 +58,10 @@
           <button class="tool-btn" data-tool="shop"><span>▤</span> تجاری</button>
           <button class="tool-btn" data-tool="factory"><span>▥</span> صنعتی</button>
           <button class="tool-btn" data-tool="park"><span>♧</span> فضای سبز</button>
+          <button class="tool-btn" data-tool="school"><span>▦</span> مدرسه</button>
+          <button class="tool-btn" data-tool="hospital"><span>✚</span> درمانگاه</button>
+          <button class="tool-btn" data-tool="power"><span>ϟ</span> نیروگاه</button>
+          <button class="tool-btn" data-tool="water"><span>≋</span> تصفیه‌خانه</button>
         </div>
         <div class="build-footer"><span id="toolDescription">برای مشاهده جزئیات، یک سازه را انتخاب کن.</span><span>هزینه ساخت: <b id="buildCost">—</b></span></div>
       </div>
@@ -75,6 +80,8 @@
           <div class="side-title"><div><span class="eyebrow">اقتصاد آموزشی</span><h3>منابع و تجارت</h3></div><span class="pill gold">بازار فرضی</span></div>
           <div class="trade-stat"><span>درآمد صادرات انرژی</span><strong id="oilRevenue">۱۸ میلیارد</strong></div>
           <div class="trade-stat"><span>حجم صادرات فرضی</span><strong id="oilVolume">۶۰ واحد</strong></div>
+          <div class="trade-stat"><span>پوشش برق</span><strong id="powerCoverage">۸۰٪</strong></div>
+          <div class="trade-stat"><span>پوشش آب</span><strong id="waterCoverage">۸۵٪</strong></div>
           <div class="budget-row"><div><span>حجم قرارداد صادراتی</span><b id="oilValue">۶۰ واحد</b></div><input id="oilSlider" type="range" min="0" max="100" value="60"></div>
           <div class="budget-row"><div><span>سرمایه‌گذاری در تولید داخلی</span><b id="industryValue">۴۰٪</b></div><input id="industrySlider" type="range" min="0" max="100" value="40"></div>
           <p class="fineprint">تمام اعداد و قراردادها ساختگی و صرفاً برای آموزش اقتصاد کلان هستند.</p>
