@@ -5,11 +5,11 @@ import {
   Building2, Car, Eraser, Home, Leaf, Minus, Plus, RotateCcw, Save,
   Droplets, CalendarDays, Undo2, Download, Upload, School, Hospital,
   Store, Factory, Sun, Target, BriefcaseBusiness,
-  Gauge, Coins, Trees, ShieldCheck
+  Gauge, Coins, Trees, ShieldCheck, Crown, Castle, Landmark, Hotel, BookOpen, Trophy
 } from "lucide-react";
 import styles from "./LightCity.module.css";
 
-type Kind = "road" | "home" | "shop" | "factory" | "park" | "power" | "water" | "school" | "hospital" | "police" | "metro" | "university";
+type Kind = "road" | "home" | "shop" | "factory" | "park" | "power" | "water" | "school" | "hospital" | "police" | "metro" | "university" | "palace" | "castle" | "mosque" | "tower" | "museum" | "stadium" | "library" | "hotel";
 type Tool = Kind | "erase";
 type Point = { x: number; y: number };
 type TileMap = Record<string, Kind>;
@@ -28,6 +28,7 @@ const SIZE = 26, TW = 52, TH = 26;
 const COST: Record<Kind, number> = {
   road: 80, home: 520, shop: 780, factory: 1050, park: 260,
   power: 850, water: 620, school: 920, hospital: 1250, police: 980, metro: 1450, university: 1800,
+  palace: 4200, castle: 3600, mosque: 2800, tower: 3100, museum: 2600, stadium: 3900, library: 2100, hotel: 2400,
 };
 const TOOL_GROUPS: { title: string; items: { id: Tool; title: string; hint: string; icon: typeof Home }[] }[] = [
   { title: "زیرساخت", items: [
@@ -45,6 +46,16 @@ const TOOL_GROUPS: { title: string; items: { id: Tool; title: string; hint: stri
     { id: "university", title: "دانشگاه", hint: "۱۸۰۰", icon: School },
     { id: "metro", title: "ایستگاه مترو", hint: "۱۴۵۰", icon: Car },
     { id: "park", title: "پارک", hint: "۲۶۰", icon: Leaf },
+  ]},
+  { title: "بناهای شاخص", items: [
+    { id: "palace", title: "کاخ سلطنتی", hint: "۴۲۰۰", icon: Crown },
+    { id: "castle", title: "قلعه", hint: "۳۶۰۰", icon: Castle },
+    { id: "mosque", title: "مسجد جامع", hint: "۲۸۰۰", icon: Landmark },
+    { id: "tower", title: "برج بلند", hint: "۳۱۰۰", icon: Building2 },
+    { id: "museum", title: "موزه", hint: "۲۶۰۰", icon: Landmark },
+    { id: "stadium", title: "ورزشگاه", hint: "۳۹۰۰", icon: Trophy },
+    { id: "library", title: "کتابخانه", hint: "۲۱۰۰", icon: BookOpen },
+    { id: "hotel", title: "هتل بزرگ", hint: "۲۴۰۰", icon: Hotel },
   ]},
   { title: "مدیریت", items: [{ id: "erase", title: "پاک‌کن", hint: "رایگان", icon: Eraser }] },
 ];
@@ -79,41 +90,84 @@ function polygon(ctx: CanvasRenderingContext2D, points: Point[], fill: string, s
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
 }
 
-function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">) {
+function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">, zoom: number) {
   const colors: Record<Exclude<Kind, "road">, [string,string,string]> = {
-    home: ["#b86f4b","#8f513b","#e6b27d"], shop: ["#528b9b","#356879","#a9d8d9"],
-    factory: ["#777f86","#59636c","#b4bdc1"], park: ["#6b9b58","#4d965d","#70ad65"],
-    power: ["#788c96","#536b78","#a5b8b8"], water: ["#4e8eaa","#326d8c","#8bc4d5"],
-    school: ["#c59b4f","#9b7138","#f0d99c"], hospital: ["#d9e7e2","#9bbcb3","#ffffff"],
-    police: ["#52769b","#355677","#b5d3e8"], metro: ["#657c8e","#405b70","#b9d1db"], university: ["#9b7952","#715438","#e4c99c"],
+    home:["#b86f4b","#8f513b","#e6b27d"],shop:["#528b9b","#356879","#a9d8d9"],factory:["#777f86","#59636c","#b4bdc1"],
+    park:["#6b9b58","#4d965d","#70ad65"],power:["#788c96","#536b78","#a5b8b8"],water:["#4e8eaa","#326d8c","#8bc4d5"],
+    school:["#c59b4f","#9b7138","#f0d99c"],hospital:["#d9e7e2","#9bbcb3","#ffffff"],police:["#52769b","#355677","#b5d3e8"],
+    metro:["#657c8e","#405b70","#b9d1db"],university:["#9b7952","#715438","#e4c99c"],palace:["#d9b66f","#a98045","#f4dda1"],
+    castle:["#8b8172","#62594f","#c6b99f"],mosque:["#65a99b","#367d76","#d8c68b"],tower:["#6e9fb0","#3f7188","#b9d9df"],
+    museum:["#c8b38a","#9a805e","#ead9b5"],stadium:["#648c65","#426b4b","#d8e6c6"],library:["#9c795d","#70513d","#dfc49a"],hotel:["#8b9db1","#5a708c","#d6e0e9"],
   };
-  if (kind === "park") {
-    ctx.fillStyle = "#6b9b58"; ctx.fillRect(x-1,y-14,2,14);
-    ctx.beginPath(); ctx.arc(x,y-18,9,0,Math.PI*2); ctx.fillStyle="#4d965d"; ctx.fill();
-    ctx.beginPath(); ctx.arc(x-5,y-15,6,0,Math.PI*2); ctx.fillStyle="#70ad65"; ctx.fill();
-    return;
+  ctx.save();
+  ctx.fillStyle="rgba(34,66,47,.18)";ctx.beginPath();ctx.ellipse(x+2,y+2,18,7,0,0,Math.PI*2);ctx.fill();
+  if(kind==="park"){
+    for(let i=0;i<3;i++){const tx=x+(i-1)*10,ty=y-13-(i===1?4:0);ctx.fillStyle="#76583d";ctx.fillRect(tx-1,ty,3,13);ctx.beginPath();ctx.arc(tx,ty-5,7,0,Math.PI*2);ctx.fillStyle=i===1?"#3f8552":"#69a765";ctx.fill();ctx.beginPath();ctx.arc(tx-3,ty-7,3,0,Math.PI*2);ctx.fillStyle="#91c47a";ctx.fill();}
+    ctx.restore();return;
   }
-  const [leftColor,rightColor,roofColor] = colors[kind];
-  const h = kind === "factory" ? 16 : kind === "hospital" || kind === "university" ? 22 : 20;
-  const w = kind === "factory" ? 26 : 22;
-  const left=x-w/2,right=x+w/2,base=y-3,roof=base-h;
-  polygon(ctx,[{x:left,y:base},{x:left,y:roof+7},{x,y:roof},{x,y:base+6}],leftColor);
-  polygon(ctx,[{x,y:roof},{x:right,y:roof+7},{x:right,y:base},{x,y:base+6}],rightColor);
-  polygon(ctx,[{x:left,y:roof+7},{x,y:roof},{x:right,y:roof+7},{x,y:roof+14}],roofColor);
-  if (kind === "home" || kind === "shop" || kind === "school" || kind === "hospital" || kind === "police" || kind === "university") {
-    ctx.fillStyle = kind === "hospital" ? "#d44e58" : "#f8e6c8";
-    ctx.fillRect(x-3,base-12,6,7);
-    if (kind === "hospital") { ctx.fillRect(x-1,base-18,2,12); ctx.fillRect(x-6,base-14,12,2); }
-    if (kind === "police") { ctx.fillStyle="#e8f4ff"; ctx.fillRect(x-2,base-20,4,4); }
-    if (kind === "university") { ctx.fillStyle="#f5e6bf"; ctx.fillRect(x-6,base-21,12,3); }
+  const [leftColor,rightColor,roofColor]=colors[kind];
+  const base=y-3,detail=zoom>=1.18,ultra=zoom>=1.72;
+  const block=(cx:number,cy:number,w:number,h:number,l:string,r:string,top:string)=>{
+    polygon(ctx,[{x:cx-w/2,y:cy},{x:cx-w/2,y:cy-h},{x:cx,y:cy-h-7},{x:cx,y:cy+6}],l);
+    polygon(ctx,[{x:cx,y:cy-h-7},{x:cx+w/2,y:cy-h},{x:cx+w/2,y:cy},{x:cx,y:cy+6}],r);
+    polygon(ctx,[{x:cx-w/2,y:cy-h},{x:cx,y:cy-h-7},{x:cx+w/2,y:cy-h},{x:cx,y:cy-h+7}],top);
+  };
+  if(kind==="palace"){
+    block(x,y-2,38,19,"#c49b58","#9d7542","#f2d89b");block(x,y-8,19,31,"#dfbd78","#b58c50","#fff0c0");
+    block(x-14,y-1,10,14,"#d4ad68","#a67c46","#f4dda1");block(x+14,y-1,10,14,"#d4ad68","#a67c46","#f4dda1");
+    ctx.fillStyle="#8d6035";ctx.fillRect(x-2,base-13,4,10);ctx.fillStyle="#f8e9bd";
+    for(let i=-2;i<=2;i++){ctx.fillRect(x+i*6-1,base-17,2,7);ctx.fillRect(x+i*6-1,base-8,2,5);}
+    ctx.fillStyle="#d7a943";ctx.beginPath();ctx.arc(x,y-43,8,Math.PI,0);ctx.fill();ctx.fillRect(x-8,y-43,16,3);
+    ctx.fillStyle="#f7e4a5";ctx.fillRect(x-1,y-53,2,10);ctx.beginPath();ctx.arc(x,y-54,2,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#d6b36d";ctx.fillRect(x-22,base+2,44,2);
+  } else if(kind==="castle"){
+    block(x,y-2,34,19,"#8a8072","#625a51","#b7aa91");
+    for(const side of [-1,1]){const tx=x+side*15;block(tx,y-12,11,25,"#a79a83","#746858","#d1c1a0");ctx.fillStyle="#c6b99f";for(let j=-1;j<=1;j++)ctx.fillRect(tx+j*4-1,y-43,2,5);ctx.fillStyle="#6a5d50";ctx.fillRect(tx-2,y-22,4,7);}
+    ctx.fillStyle="#443c35";ctx.fillRect(x-4,base-13,8,13);ctx.fillStyle="#d4c19b";ctx.fillRect(x-1,base-17,2,4);
+    if(detail){ctx.strokeStyle="#d4c4a4";ctx.lineWidth=1;for(let i=-12;i<=12;i+=6){ctx.beginPath();ctx.moveTo(x+i,y-17);ctx.lineTo(x+i,y-7);ctx.stroke();}}
+  } else if(kind==="mosque"){
+    block(x,y-2,30,17,"#5da194","#357b74","#d8c68b");
+    ctx.fillStyle="#e8d6a0";ctx.beginPath();ctx.ellipse(x,y-29,11,13,0,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(x-11,y-29,22,3);
+    for(const side of [-1,1]){const tx=x+side*18;ctx.fillStyle="#d5bd80";ctx.fillRect(tx-2,y-34,4,32);ctx.fillStyle="#4b8f82";ctx.beginPath();ctx.moveTo(tx-4,y-34);ctx.lineTo(tx,y-43);ctx.lineTo(tx+4,y-34);ctx.fill();ctx.fillStyle="#f1dfaa";ctx.fillRect(tx-4,y-24,8,2);}
+    ctx.fillStyle="#f2e7c9";ctx.fillRect(x-2,base-12,4,12);
+  } else if(kind==="tower"||kind==="hotel"){
+    const h=kind==="tower"?51:43,w=kind==="tower"?22:25;block(x,y-2,w,h,leftColor,rightColor,roofColor);
+    ctx.fillStyle="#d9eaf0";for(let row=0;row<5;row++)for(let col=0;col<2;col++){ctx.fillRect(x-w/2+3+col*7,base-h+7+row*8,4,5);ctx.fillRect(x+3+col*7,base-h+7+row*8,4,5);}
+    if(kind==="tower"){ctx.fillStyle="#e4d8a8";ctx.fillRect(x-1,base-h-13,2,13);ctx.beginPath();ctx.arc(x,base-h-14,2,0,Math.PI*2);ctx.fill();}
+    if(kind==="hotel"){ctx.fillStyle="#f4d28a";ctx.fillRect(x-4,base-h-2,8,3);}
+  } else if(kind==="stadium"){
+    ctx.fillStyle="#8b9e83";ctx.beginPath();ctx.ellipse(x,y-11,20,12,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#d9e3cb";ctx.beginPath();ctx.ellipse(x,y-14,17,9,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#4b9b63";ctx.beginPath();ctx.ellipse(x,y-15,12,6,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#d9e8ca";ctx.fillRect(x-1,y-18,2,6);ctx.fillRect(x-5,y-15,10,1);
+    ctx.strokeStyle="#b9c9b0";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-11,20,12,0,Math.PI,Math.PI*2);ctx.stroke();
+  } else {
+    const h=kind==="factory"?17:kind==="university"||kind==="hospital"||kind==="museum"||kind==="library"?24:20;
+    const w=kind==="factory"?27:kind==="museum"||kind==="library"?28:22;block(x,base,w,h,leftColor,rightColor,roofColor);
+    if(kind==="museum"||kind==="library"||kind==="university"){
+      ctx.fillStyle="#f2e4c7";ctx.fillRect(x-w/2+2,base-h-1,w-4,3);
+      for(let i=-2;i<=2;i++){ctx.fillStyle="#f4e8cd";ctx.fillRect(x+i*5-1,base-h+3,2,h-4);}
+      ctx.fillStyle="#745a42";ctx.fillRect(x-3,base-11,6,11);
+      if(kind==="museum")polygon(ctx,[{x:x-w/2,y:base-h},{x,y:base-h-10},{x:x+w/2,y:base-h}],"#ead8b2");
+    } else {
+      if(kind==="home"||kind==="shop"||kind==="school"||kind==="hospital"||kind==="police"){
+        ctx.fillStyle=kind==="hospital"?"#d44e58":"#f8e6c8";ctx.fillRect(x-3,base-12,6,7);
+        if(kind==="hospital"){ctx.fillRect(x-1,base-18,2,12);ctx.fillRect(x-6,base-14,12,2);}
+        if(kind==="police"){ctx.fillStyle="#e8f4ff";ctx.fillRect(x-2,base-20,4,4);}
+      }
+      if(kind==="factory"){ctx.fillStyle="#59636c";ctx.fillRect(x+5,base-h-13,5,15);ctx.fillStyle="#c6d0d1";ctx.beginPath();ctx.arc(x+8,base-h-15,4,0,Math.PI*2);ctx.fill();}
+      if(kind==="power"){ctx.fillStyle="#f1c56d";ctx.fillRect(x-3,base-h+2,6,4);}
+      if(kind==="water"){ctx.fillStyle="#d9f3f6";ctx.fillRect(x-2,base-h+1,4,5);}
+      if(kind==="metro"){ctx.fillStyle="#f4d66e";ctx.fillRect(x-5,base-8,10,5);ctx.fillStyle="#425c70";ctx.fillRect(x-3,base-7,2,2);ctx.fillRect(x+1,base-7,2,2);}
+    }
   }
-  if (kind === "factory") {
-    ctx.fillStyle="#59636c"; ctx.fillRect(x+5,roof-8,5,13);
-    ctx.fillStyle="#c6d0d1"; ctx.beginPath(); ctx.arc(x+8,roof-10,4,0,Math.PI*2); ctx.fill();
+  if(detail){
+    ctx.save();ctx.globalAlpha=.88;ctx.fillStyle="#fff0c9";const rows=ultra?4:2;
+    for(let row=0;row<rows;row++){const yy=base-7-row*6;for(let col=0;col<3;col++){const xx=x-9+col*7;if(yy>base-38)ctx.fillRect(xx,yy,2.4,3.2);}}
+    ctx.restore();ctx.strokeStyle="rgba(255,244,210,.62)";ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x-12,base+1);ctx.lineTo(x+12,base+1);ctx.stroke();
   }
-  if (kind === "power") { ctx.fillStyle="#f1c56d"; ctx.fillRect(x-3,roof+2,6,4); }
-  if (kind === "water") { ctx.fillStyle="#d9f3f6"; ctx.fillRect(x-2,roof+1,4,5); }
-  if (kind === "metro") { ctx.fillStyle="#f4d66e"; ctx.fillRect(x-5,base-8,10,5); ctx.fillStyle="#425c70"; ctx.fillRect(x-3,base-7,2,2); ctx.fillRect(x+1,base-7,2,2); }
+  if(ultra){ctx.fillStyle="#f4d58c";ctx.fillRect(x-1,base-2,2,2);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(x+i*6,base-3);ctx.lineTo(x+i*6,base-7);ctx.stroke();}}
+  ctx.restore();
 }
 
 function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean) {
@@ -133,7 +187,7 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
     polygon(ctx,pts,base,grid?"#709c79":undefined);
     if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);}
-    else if(kind) drawBuilding(ctx,cx,cy,kind);
+    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom);
     else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
   }
@@ -237,7 +291,7 @@ export default function LightCity() {
   };
   const claim=(id:string,reward:number)=>{if(completed.includes(id))return;setCompleted(v=>[...v,id]);setBudget(v=>v+reward);setNotice("جایزهٔ مأموریت دریافت شد: "+fa(reward)+" تومان.");};
   const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
-  const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(1.7,Number((v+delta).toFixed(2)))));
+  const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(3.2,Number((v+delta).toFixed(2)))));
   const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
   const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3&&d.version!==4)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
   const unlocked=missions.filter(m=>m.progress>=m.target&&!m.done).length;
@@ -282,7 +336,7 @@ export default function LightCity() {
           {activeTab==="missions"&&<div className={styles.missionPanel}><h3>مأموریت‌های شهر</h3><p className={styles.hint}>با تکمیل هدف‌ها جایزه بگیر و شهر را گسترش بده.</p>{missions.map(m=><article className={styles.mission} key={m.id}><div className={styles.missionHead}><strong>{m.title}</strong><span>{m.done?"✓":fa(m.progress)+"/"+fa(m.target)}</span></div><p>{m.description}</p><div className={styles.progress}><i style={{width:Math.min(100,m.progress/m.target*100)+"%"}}/></div><button disabled={m.done||m.progress<m.target} onClick={()=>claim(m.id,m.reward)}>{m.done?"جایزه دریافت شد":"دریافت "+fa(m.reward)+" تومان"}</button></article>)}</div>}
         </aside>
         <div className={styles.mapWrap}>
-          <div className={styles.mapHud}><span><span className={styles.liveDot}/> شهر فعال · {fa(Object.keys(tiles).length)} قطعه</span><div><button aria-label="کوچک‌نمایی" onClick={()=>zoomBy(-.1)}><Minus size={15}/></button><b>{fa(zoom*100)}٪</b><button aria-label="بزرگ‌نمایی" onClick={()=>zoomBy(.1)}><Plus size={15}/></button><button aria-label="بازنشانی دید" onClick={()=>{setCamera({x:0,y:-8});setZoom(1);}}><RotateCcw size={14}/></button></div></div>
+          <div className={styles.mapHud}><span><span className={styles.liveDot}/> شهر فعال · {fa(Object.keys(tiles).length)} قطعه · {zoom>=1.55?"نمای معماری دقیق":zoom>=1.15?"نمای نزدیک":"نمای شهر"}</span><div><button aria-label="کوچک‌نمایی" onClick={()=>zoomBy(-.1)}><Minus size={15}/></button><b>{fa(zoom*100)}٪{zoom>=1.55?" · جزئیات":""}</b><button aria-label="بزرگ‌نمایی" onClick={()=>zoomBy(.1)}><Plus size={15}/></button><button aria-label="بازنشانی دید" onClick={()=>{setCamera({x:0,y:-8});setZoom(1);}}><RotateCcw size={14}/></button></div></div>
           <canvas ref={canvasRef} className={styles.canvas} data-testid="light-city-canvas" aria-label="نقشهٔ تعاملی شهر؛ برای ساخت‌وساز روی قطعات زمین کلیک کن" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={()=>{drag.current=null;}} onPointerLeave={()=>setHover(null)}/>
           <div className={styles.mapLegend}><span><i className={styles.legendRoad}/>خیابان</span><span><i className={styles.legendHome}/>مسکونی</span><span><i className={styles.legendShop}/>تجاری</span><span><i className={styles.legendPark}/>پارک</span></div>
           <div className={styles.mapActions}><button onClick={undo} disabled={!history.length}><Undo2 size={15}/> بازگشت</button><button onClick={()=>setGrid(v=>!v)}><ShieldCheck size={15}/>{grid?"خطوط زمین روشن":"خطوط زمین خاموش"}</button></div>
