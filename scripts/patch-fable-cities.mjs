@@ -60,19 +60,21 @@ await patchFile("src/main.js", (source) => {
     "src/main.js configuration",
   );
 
-  const oldDemo = `  if (config.demo) {
-    setLoading(0.92, 'Building city');
-    try {
-      const { buildDemoCity } = await import('./demo/DemoCity.js');
-      await buildDemoCity(ctx);
-      ctx.moduleStatus.demo = { ok: true };
-    } catch (err) {
-      console.error('[main] demo city failed', err);
-      ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
-      debug.errors.push(`demo: ${err && err.message}`);
-    }
-  }
-`;
+  const oldDemo = [
+    "  if (config.demo) {",
+    "    setLoading(0.92, 'Building city');",
+    "    try {",
+    "      const { buildDemoCity } = await import('./demo/DemoCity.js');",
+    "      await buildDemoCity(ctx);",
+    "      ctx.moduleStatus.demo = { ok: true };",
+    "    } catch (err) {",
+    "      console.error('[main] demo city failed', err);",
+    "      ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };",
+    "      debug.errors.push(`demo: ${err && err.message}`);",
+    "    }",
+    "  }",
+    "",
+  ].join("\n");
   const newDemo = `  if (config.demo) {
     // Import the city builder now, but do not build the entire showcase city before first entry.
     // The user gets a live, controllable world first; the demo city is populated immediately after
