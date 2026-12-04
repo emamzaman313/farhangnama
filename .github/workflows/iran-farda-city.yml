@@ -1,15 +1,10 @@
-name: Iran Farda City Integration
+name: Iran Farda Lightweight City
 on:
   push:
     branches:
       - prototype/iran-farda-3d-city
     paths:
-      - ".gitmodules"
-      - "vendor/fable-cities"
-      - "scripts/**"
-      - "next.config.ts"
       - "app/iran-farda/city/**"
-      - "components/iran-farda/IranFarda.tsx"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/iran-farda-city.yml"
@@ -17,12 +12,7 @@ on:
     branches:
       - feature/iran-farda-phase-1
     paths:
-      - ".gitmodules"
-      - "vendor/fable-cities"
-      - "scripts/**"
-      - "next.config.ts"
       - "app/iran-farda/city/**"
-      - "components/iran-farda/IranFarda.tsx"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/iran-farda-city.yml"
@@ -32,35 +22,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Install CultureNama dependencies (sync lockfile)
-        run: npm install --no-audit --no-fund
-      - name: Build original Fable Cities and CultureNama
+      - name: Install CultureNama dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build CultureNama without the legacy 3D engine
         run: npm run build
       - name: TypeScript validation
         run: npx tsc --noEmit
-      - name: Install Chromium
-        id: chrome
-        uses: browser-actions/setup-chrome@v1
       - name: Start production server
         run: |
           npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/farhangnama-next.log 2>&1 &
           echo $! > /tmp/farhangnama-next.pid
           for i in {1..40}; do
-            if curl --fail --silent http://127.0.0.1:3000/iran-farda/city > /dev/null; then
-              exit 0
+            if curl --fail --silent http://127.0.0.1:3000/iran-farda/city > /tmp/light-city.html; then
+              if grep -q 'data-light-city' /tmp/light-city.html; then exit 0; fi
             fi
             sleep 2
           done
           cat /tmp/farhangnama-next.log
           exit 1
-      - name: Verify Fable Cities enters the playable world in Chromium
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          SMOKE_ORIGIN: http://127.0.0.1:3000
-        run: node scripts/smoke-fable-cities.mjs
+      - name: Verify lightweight city builder is served
+        run: |
+          grep -q 'شهرساز سبک' /tmp/light-city.html
+          grep -q 'data-light-city' /tmp/light-city.html
