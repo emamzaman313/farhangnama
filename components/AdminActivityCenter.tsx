@@ -63,6 +63,7 @@ const actionNames: Record<string, string> = {
   "poll.created": "نظرسنجی تازه ساخته شد",
   "poll.status_changed": "وضعیت نظرسنجی تغییر کرد",
   "poll.updated": "نظرسنجی ویرایش شد",
+  "poll.response_submitted": "رأی تازه در نظرسنجی ثبت شد",
   "question.received": "شبهه یا پرسش تازه دریافت شد",
   "question.response_added": "پاسخ یا یادداشت برای یک پرونده ثبت شد",
   "question.message_added": "پیام تازه در پروندهٔ پرسش ثبت شد",
@@ -72,6 +73,8 @@ const actionNames: Record<string, string> = {
   "content.created": "محتوای تازه ثبت شد",
   "content.status_changed": "مرحلهٔ بازبینی محتوا تغییر کرد",
   "content.updated": "محتوا ویرایش شد",
+  "content.reviewed": "نتیجهٔ بازبینی محتوا ثبت شد",
+  "member.admin_action_created": "اقدام مدیریتی برای یک عضو ثبت شد",
   "ticket.created": "درخواست پشتیبانی تازه ثبت شد",
   "ticket.status_changed": "وضعیت تیکت تغییر کرد",
   "ticket.updated": "تیکت پشتیبانی به‌روزرسانی شد",
@@ -262,7 +265,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
       ...activityRows.map((row) => {
         const meta = row.metadata || {};
         const after = row.after_data || {};
-        return meta.user_id || meta.member_id || meta.assignee_id || meta.assigned_to || after.user_id || after.assigned_to;
+        return meta.user_id || meta.member_id || meta.assignee_id || meta.assigned_to || meta.target_user_id || after.user_id || after.assigned_to;
       })
     ].filter((id): id is string => typeof id === "string" && !!id)));
     if (actorIds.length) {
@@ -474,7 +477,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
     {view === "stream" ? <>
       <div className="activity-stream-filters">
         <span><Filter size={14} /> فیلتر:</span>
-        {([["all","همه"],["pending","نیازمند اقدام"],["poll.","نظرسنجی"],["question.","شبهه و پرسش"],["comment.","نظرها"],["reaction.","پسندها"],["chat.","گفت‌وگو"],["support.","پشتیبانی"],["member.","عضویت"],["role.","انتصاب"]] as [string,string][]).map(([key,label]) =>
+        {([["all","همه"],["pending","نیازمند اقدام"],["poll.","نظرسنجی و رأی"],["question.","شبهه و پرسش"],["comment.","نظرها"],["reaction.","پسندها"],["content.","بازبینی محتوا"],["member.admin_action","اقدام مدیریتی"],["chat.","گفت‌وگو"],["support.","پشتیبانی"],["member.","عضویت"],["role.","انتصاب"]] as [string,string][]).map(([key,label]) =>
           <button type="button" key={key} className={filter === key ? "active" : ""} onClick={() => setFilter(key)}>{label}</button>
         )}
         <button type="button" className={"activity-follow-toggle " + (autoFollow ? "enabled" : "")} onClick={() => setAutoFollow((value) => !value)}>
