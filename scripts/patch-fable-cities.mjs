@@ -235,20 +235,20 @@ await patchFile("src/modules/buildings/index.js", (source) => {
   let next = insertAfter(
     source,
     "let bulk = false;\n",
-    "let batching = false;\\n",
+    "let batching = false;\n",
     "buildings batched fast-forward state",
   );
   next = insertAfter(
     next,
-    "    fastForward,\\n",
-    "    fastForwardBatched,\\n",
+    "    fastForward,\n",
+    "    fastForwardBatched,\n",
     "buildings API",
   );
   const updateAnchor = "export function update(dt) {\n  if (!ctxRef || !renderer) return;\n";
   next = insertAfter(
     next,
     updateAnchor,
-    "  if (batching) return;\\n",
+    "  if (batching) return;\n",
     "buildings update batching guard",
   );
   const detailAnchor = "// ------------------------------------------------------------------------------------------------\n// detail streaming (LOD)\n";
