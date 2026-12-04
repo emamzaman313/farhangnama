@@ -82,15 +82,12 @@ export default function CityLauncher() {
   const [machine, setMachine] = useState<Machine | null>(null);
   const [quality, setQuality] = useState<Quality>("medium");
   const [started, setStarted] = useState(false);
-  const [autoGuard, setAutoGuard] = useState(false);
+  const [autoGuard, setAutoGuard] = useState(true);
 
   useEffect(() => {
     const result = detectMachine();
     setMachine(result);
-    try {
-      const saved = localStorage.getItem("cultureNama.cityQuality") as Quality | null;
-      setQuality(saved && ORDER.includes(saved) ? saved : result.recommendation);
-    } catch { setQuality(result.recommendation); }
+    setQuality(result.recommendation);
   }, []);
 
   const gameUrl = useMemo(
@@ -167,7 +164,7 @@ export default function CityLauncher() {
 
       <label className={styles.guardToggle}>
         <input type="checkbox" checked={autoGuard} onChange={(event) => setAutoGuard(event.target.checked)} />
-        اجازه بده در صورت افت فریم، بازی خودش کیفیت گرافیک را پایین بیاورد
+        محافظ عملکرد روشن باشد و در صورت افت پایدار فریم، کیفیت زنده را خودکار تنظیم کند
       </label>
 
       <div className={styles.setupActions}>
@@ -178,7 +175,7 @@ export default function CityLauncher() {
           <ArrowRight size={16}/> انتخاب پیشنهاد سیستم
         </button>
       </div>
-      <p className={styles.setupNote}>برای شروع روان، پیشنهاد سیستم را انتخاب کن. «فوق‌سنگین» می‌تواند حتی روی بعضی رایانه‌های قوی هم لگ ایجاد کند. انتخابت برای ورود بعدی ذخیره می‌شود.</p>
+      <p className={styles.setupNote}>پیشنهاد سخت‌افزاری در هر ورود دوباره محاسبه می‌شود. محافظ عملکرد به‌طور پیش‌فرض روشن است؛ می‌توانی آن را خاموش کنی، اما احتمال لگ بیشتر می‌شود.</p>
     </section>
   );
 }
