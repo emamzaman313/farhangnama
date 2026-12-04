@@ -58,7 +58,11 @@ const lineMat = new THREE.MeshStandardMaterial({ color: '#d9d2b2', roughness: 0.
 const buildingMats = {
   home: ['#d6c6a9', '#b9c9c4', '#d2b8a0', '#9eaaa5'],
   shop: ['#6c9c9a', '#8baeb0', '#b0a18a'],
-  factory: ['#8c9690', '#9b9b8c', '#788b87']
+  factory: ['#8c9690', '#9b9b8c', '#788b87'],
+  school: ['#d8c99e', '#c4b58f'],
+  hospital: ['#d5e0dc', '#b9ceca'],
+  power: ['#87999b', '#a2aaa0'],
+  water: ['#91b7b2', '#b0c9bd']
 };
 let nextId = 1;
 let activeTool = 'select';
@@ -76,6 +80,7 @@ function makeRoad(x1, z1, x2, z2) {
   mesh.position.set((x1+x2)/2, 0.08, (z1+z2)/2);
   mesh.rotation.y = Math.atan2(dx, dz);
   mesh.receiveShadow = true;
+  mesh.userData = { kind: 'road', x1, z1, x2, z2 };
   roads.add(mesh);
   const dashCount = Math.max(2, Math.floor(length / 4));
   for (let i=0;i<dashCount;i++) {
@@ -90,9 +95,9 @@ function makeRoad(x1, z1, x2, z2) {
 
 function addBuilding(x, z, type='home') {
   const palette = buildingMats[type] || buildingMats.home;
-  const height = type === 'factory' ? 3.4 + Math.random()*1.8 : type === 'shop' ? 4 + Math.random()*3 : 3.2 + Math.random()*5.4;
-  const width = type === 'factory' ? 5.2 : 3.3 + Math.random()*1.3;
-  const depth = type === 'factory' ? 4.5 : 3.2 + Math.random()*1.1;
+  const height = type === 'factory' || type === 'power' ? 4.2 + Math.random()*2 : type === 'school' || type === 'hospital' ? 3.5 + Math.random()*1.2 : type === 'water' ? 3.2 : type === 'shop' ? 4 + Math.random()*3 : 3.2 + Math.random()*5.4;
+  const width = ['factory','power','school','hospital','water'].includes(type) ? 5.2 : 3.3 + Math.random()*1.3;
+  const depth = ['factory','power','school','hospital','water'].includes(type) ? 4.5 : 3.2 + Math.random()*1.1;
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth), new THREE.MeshStandardMaterial({ color: palette[Math.floor(Math.random()*palette.length)], roughness:.8 }));
   body.position.y = height/2;
@@ -111,6 +116,10 @@ function addBuilding(x, z, type='home') {
   } else {
     const chimney = new THREE.Mesh(new THREE.CylinderGeometry(.28,.35,2.1,8),new THREE.MeshStandardMaterial({color:'#777c76'}));
     chimney.position.set(width*.25,height+1,0); chimney.castShadow=true; group.add(chimney);
+  }
+  if (type === 'water') {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.2,12),new THREE.MeshStandardMaterial({color:'#c0d8d0',metalness:.18,roughness:.5}));
+    tank.position.set(0,height+1,0); tank.castShadow=true; group.add(tank);
   }
   group.position.set(x,0,z);
   group.userData = { id:nextId++, type, height, title: type==='home'?'ساختمان مسکونی':type==='shop'?'مرکز تجاری':'کارگاه تولیدی' };
@@ -144,7 +153,7 @@ function seedCity(){
 }
 seedCity();
 
-const state={day:1,population:12400,happiness:72,employment:88,treasury:240,pollution:26,oil:60,industry:40,social:25,infra:30,green:15,period:1,scenario:'شهر پایدار'};
+const state={day:1,population:12400,happiness:72,employment:88,treasury:240,pollution:26,power:80,water:85,oil:60,industry:40,social:25,infra:30,green:15,period:1,scenario:'شهر پایدار'};
 function updateUI(){
   $('population').textContent=fa(state.population);
   $('happiness').textContent=fa(state.happiness)+'٪'; $('happinessBar').style.width=state.happiness+'%';
@@ -154,6 +163,8 @@ function updateUI(){
   $('pollutionLabel').textContent=state.pollution>55?'نیازمند مداخله': 'در محدوده قابل‌قبول';
   $('pollutionLabel').className=state.pollution>55?'':'positive';
   $('oilVolume').textContent=fa(state.oil)+' واحد';
+  $('powerCoverage').textContent=fa(state.power)+'٪';
+  $('waterCoverage').textContent=fa(state.water)+'٪';
   $('oilRevenue').textContent=fa(state.oil*0.3)+' میلیارد';
   $('oilValue').textContent=fa(state.oil)+' واحد';
   $('industryValue').textContent=fa(state.industry)+'٪';
@@ -175,8 +186,8 @@ function addActivity(title,detail,tone='green'){
 function setTool(tool){
   activeTool=tool; roadAnchor=null;
   document.querySelectorAll('.tool-btn').forEach(b=>b.classList.toggle('selected',b.dataset.tool===tool));
-  const names={select:'برای مشاهده جزئیات، یک سازه را انتخاب کن.',road:'نقطه شروع و سپس نقطه پایان جاده را روی زمین انتخاب کن.',home:'برای ساخت ساختمان مسکونی روی زمین کلیک کن.',shop:'برای ساخت مرکز تجاری روی زمین کلیک کن.',factory:'برای ساخت کارگاه تولیدی روی زمین کلیک کن.',park:'برای ساخت فضای سبز روی زمین کلیک کن.'};
-  const costs={select:'—',road:'۲ میلیارد',home:'۵ میلیارد',shop:'۷ میلیارد',factory:'۱۲ میلیارد',park:'۳ میلیارد'};
+  const names={select:'برای مشاهده جزئیات، یک سازه را انتخاب کن.',road:'نقطه شروع و سپس نقطه پایان جاده را روی زمین انتخاب کن.',home:'برای ساخت ساختمان مسکونی روی زمین کلیک کن.',shop:'برای ساخت مرکز تجاری روی زمین کلیک کن.',factory:'برای ساخت کارگاه تولیدی روی زمین کلیک کن.',park:'برای ساخت فضای سبز روی زمین کلیک کن.',school:'برای ساخت مدرسه روی زمین کلیک کن.',hospital:'برای ساخت درمانگاه روی زمین کلیک کن.',power:'برای ساخت نیروگاه روی زمین کلیک کن.',water:'برای ساخت تصفیه‌خانه روی زمین کلیک کن.'};
+  const costs={select:'—',road:'۲ میلیارد',home:'۵ میلیارد',shop:'۷ میلیارد',factory:'۱۲ میلیارد',park:'۳ میلیارد',school:'۹ میلیارد',hospital:'۱۱ میلیارد',power:'۱۸ میلیارد',water:'۱۴ میلیارد'};
   $('toolDescription').textContent=names[tool]; $('buildCost').textContent=costs[tool]; $('stageHint').textContent=names[tool];
 }
 document.querySelectorAll('.tool-btn').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
@@ -197,13 +208,17 @@ canvas.addEventListener('pointerdown',(event)=>{
     else {makeRoad(roadAnchor.x,roadAnchor.z,p.x,p.z);roadAnchor=null;state.treasury-=2;addActivity('یک مسیر تازه ساخته شد','شبکه دسترسی شهر گسترش یافت.','blue');updateUI();}
     return;
   }
-  if(activeTool==='home'||activeTool==='shop'||activeTool==='factory'||activeTool==='park'){
-    const cost={home:5,shop:7,factory:12,park:3}[activeTool];
+  if(['home','shop','factory','park','school','hospital','power','water'].includes(activeTool)){
+    const cost={home:5,shop:7,factory:12,park:3,school:9,hospital:11,power:18,water:14}[activeTool];
     if(state.treasury<cost){$('stageHint').textContent='بودجه کافی نیست؛ سیاست‌های مالی را بازبینی کن.';return;}
     if(activeTool==='park') addPark(p.x,p.z); else addBuilding(p.x,p.z,activeTool);
     state.treasury-=cost; state.population+=activeTool==='home'?120:0;
-    state.pollution=Math.max(0,Math.min(100,state.pollution+(activeTool==='factory'?4:activeTool==='park'?-2:0)));
-    addActivity('ساخت‌وساز جدید',({home:'ساختمان مسکونی',shop:'مرکز تجاری',factory:'کارگاه تولیدی',park:'پارک محلی'})[activeTool]+' به شهر اضافه شد.');
+    state.pollution=Math.max(0,Math.min(100,state.pollution+(['factory','power'].includes(activeTool)?4:activeTool==='park'?-2:0)));
+    if(activeTool==='power') state.power=Math.min(100,state.power+8);
+    if(activeTool==='water') state.water=Math.min(100,state.water+8);
+    if(activeTool==='school') state.happiness=Math.min(98,state.happiness+1);
+    if(activeTool==='hospital') state.happiness=Math.min(98,state.happiness+2);
+    addActivity('ساخت‌وساز جدید',({home:'ساختمان مسکونی',shop:'مرکز تجاری',factory:'کارگاه تولیدی',park:'پارک محلی',school:'مدرسه',hospital:'درمانگاه',power:'نیروگاه',water:'تصفیه‌خانه'})[activeTool]+' به شهر اضافه شد.');
     updateUI(); return;
   }
   const pickables=[...buildings.children,...parks.children];
@@ -255,8 +270,22 @@ $('viewTop').addEventListener('click',()=>{camera.position.set(0,75,.01);control
 $('view3d').addEventListener('click',()=>{camera.position.set(42,38,48);controls.target.set(0,0,0);controls.update();$('view3d').classList.add('active');$('viewTop').classList.remove('active');});
 $('rotateBtn').addEventListener('click',()=>{autoRotate=!autoRotate;$('rotateBtn').classList.toggle('active',autoRotate);controls.autoRotate=autoRotate;controls.autoRotateSpeed=.55;});
 $('saveBtn').addEventListener('click',()=>{
-  const save={state,buildings:buildings.children.map(o=>({x:o.position.x,z:o.position.z,type:o.userData.type})),parks:parks.children.map(o=>({x:o.position.x,z:o.position.z})),roads:roads.children.filter((_,i)=>i%1===0).length};
-  try{localStorage.setItem('iran-farda-city-save',JSON.stringify(save));addActivity('شهر ذخیره شد','اطلاعات این نمونه در همین مرورگر ذخیره شد.');$('saveBtn').textContent='ذخیره شد ✓';setTimeout(()=>$('saveBtn').textContent='ذخیره شهر',1800);}catch{addActivity('ذخیره ناموفق بود','مرورگر اجازه ذخیره‌سازی نداد.','blue');}
+  const save={state:{...state},buildings:buildings.children.map(o=>({x:o.position.x,z:o.position.z,type:o.userData.type})),parks:parks.children.map(o=>({x:o.position.x,z:o.position.z})),roads:roads.children.filter(o=>o.userData.kind==='road').map(o=>({...o.userData}))};
+  try{localStorage.setItem('iran-farda-city-save',JSON.stringify(save));addActivity('شهر ذخیره شد','جاده‌ها، ساختمان‌ها و شاخص‌های شهر در همین مرورگر ثبت شدند.');$('saveBtn').textContent='ذخیره شد ✓';window.setTimeout(()=>$('saveBtn').textContent='ذخیره شهر',1800);}catch{addActivity('ذخیره ناموفق بود','مرورگر اجازه ذخیره‌سازی نداد.','blue');}
+});
+$('loadBtn').addEventListener('click',()=>{
+  try{
+    const raw=localStorage.getItem('iran-farda-city-save');
+    if(!raw){addActivity('ذخیره‌ای پیدا نشد','ابتدا شهر را ذخیره کن.','blue');return;}
+    const saved=JSON.parse(raw);
+    roads.clear();buildings.clear();parks.clear();
+    (saved.roads||[]).forEach(r=>makeRoad(r.x1,r.z1,r.x2,r.z2));
+    (saved.buildings||[]).forEach(b=>addBuilding(b.x,b.z,b.type));
+    (saved.parks||[]).forEach(p=>addPark(p.x,p.z));
+    Object.assign(state,saved.state||{});
+    ['social','infra','green','oil','industry'].forEach(k=>{const ids={social:'socialBudget',infra:'infraBudget',green:'greenBudget',oil:'oilSlider',industry:'industrySlider'};$(ids[k]).value=state[k];});
+    updateUI();addActivity('شهر بارگذاری شد','نسخه ذخیره‌شده با موفقیت بازیابی شد.');
+  }catch{addActivity('بارگذاری انجام نشد','داده ذخیره‌شده قابل خواندن نیست.','blue');}
 });
 $('resetBtn').addEventListener('click',()=>{if(!confirm('سناریوی تازه آغاز شود؟ تغییرات ذخیره‌نشده از بین می‌روند.'))return;location.reload();});
 
