@@ -10,7 +10,7 @@ type PollRow = { id: string; title: string; purpose: string; status: string; cre
 type QuestionType = "single" | "multiple" | "scale" | "short_text" | "long_text" | "ranking";
 type QuestionDraft = { key: string; prompt: string; type: QuestionType; required: boolean; options: string; min: number; max: number };
 const typeNames: Record<QuestionType, string> = { single: "گزینه‌ای · یک انتخاب", multiple: "چندگزینه‌ای", scale: "طیف امتیاز", short_text: "پاسخ کوتاه", long_text: "پاسخ بلند", ranking: "رتبه‌بندی گزینه‌ها" };
-const statusNames: Record<string, string> = { draft: "پیش‌نویس", pending_review: "در انتظار بازبینی", approved: "تأییدشده", active: "فعال", closed: "بسته", archived: "بایگانی" };
+const statusNames: Record<string, string> = { draft: "پیش‌نویس", pending_review: "در انتظار بازبینی", approved: "تأییدشده", active: "فعال", closed: "بسته", archived: "بایگانی", rejected: "ردشده" };
 const newQuestion = (): QuestionDraft => ({ key: crypto.randomUUID(), prompt: "", type: "single", required: true, options: "", min: 1, max: 5 });
 
 export default function AdminPollsPage() {
@@ -54,7 +54,7 @@ export default function AdminPollsPage() {
     const values = status === "active" ? { status, approved_by: user.id, approved_at: new Date().toISOString() } : { status };
     const { error: updateError } = await supabase.from("polls").update(values).eq("id", poll.id);
     if (updateError) setError("این تغییر به تأییدکننده‌ای جدا از سازندهٔ نظرسنجی نیاز دارد یا دسترسی کافی وجود ندارد.");
-    else { setNotice(status === "active" ? "نظرسنجی تأیید و منتشر شد." : "نظرسنجی بسته شد."); await load(); }
+    else { setNotice(status === "active" ? "نظرسنجی تأیید و منتشر شد." : status === "rejected" ? "نظرسنجی رد شد." : "نظرسنجی بسته شد."); await load(); }
     setBusy(false);
   };
 
