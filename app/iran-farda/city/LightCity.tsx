@@ -71,6 +71,7 @@ function initialCity(): TileMap {
   map[keyOf(11, 15)] = "park"; map[keyOf(15, 15)] = "home";
   map[keyOf(12, 9)] = "power"; map[keyOf(15, 9)] = "water";
   map[keyOf(9, 13)] = "shop"; map[keyOf(17, 13)] = "school";
+  map[keyOf(12, 11)] = "palace"; map[keyOf(14, 10)] = "mosque"; map[keyOf(12, 15)] = "tower"; map[keyOf(14, 16)] = "castle";
   return map;
 }
 
@@ -292,7 +293,7 @@ export default function LightCity() {
   const claim=(id:string,reward:number)=>{if(completed.includes(id))return;setCompleted(v=>[...v,id]);setBudget(v=>v+reward);setNotice("جایزهٔ مأموریت دریافت شد: "+fa(reward)+" تومان.");};
   const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
   const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(3.2,Number((v+delta).toFixed(2)))));
-  const onWheel=(e:React.WheelEvent<HTMLCanvasElement>)=>{e.preventDefault();const rect=e.currentTarget.getBoundingClientRect(),qx=e.clientX-rect.left-rect.width/2,qy=e.clientY-rect.top-rect.height/2,factor=e.deltaY<0?1.12:.89;setZoom(current=>{const next=Math.max(.55,Math.min(3.2,Number((current*factor).toFixed(2)))),ratio=next/current;setCamera(prev=>({x:qx-(qx-prev.x)*ratio,y:qy-(qy-prev.y)*ratio}));return next;});};
+  const onWheel=(e:React.WheelEvent<HTMLCanvasElement>)=>{e.preventDefault();const rect=e.currentTarget.getBoundingClientRect(),qx=e.clientX-rect.left-rect.width/2,qy=e.clientY-rect.top-rect.height/2,factor=e.deltaY<0?1.12:.89,next=Math.max(.55,Math.min(3.2,Number((zoom*factor).toFixed(2)))),ratio=next/zoom;setCamera(prev=>({x:qx-(qx-prev.x)*ratio,y:qy-(qy-prev.y)*ratio}));setZoom(next);};
   const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
   const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3&&d.version!==4)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
   const unlocked=missions.filter(m=>m.progress>=m.target&&!m.done).length;
@@ -325,7 +326,7 @@ export default function LightCity() {
           </nav>
           {activeTab==="build"&&<div className={styles.buildPanel}>
             {TOOL_GROUPS.map(group=><div className={styles.toolGroup} key={group.title}><h3>{group.title}</h3><div className={styles.toolGrid}>{group.items.map(item=>{const Icon=item.icon;return <button key={item.id} className={tool===item.id?styles.toolActive:styles.tool} onClick={()=>setTool(item.id)}><Icon size={17}/><span>{item.title}</span><small>{item.hint}</small></button>;})}</div></div>)}
-            <p className={styles.toolTip}>برای حرکت نقشه بکش؛ برای ساخت، روی زمین کلیک کن. ساختمان‌ها باید کنار خیابان باشند.</p>
+            <p className={styles.toolTip}>برای حرکت نقشه بکش؛ چرخ موس یا دکمهٔ + برای زوم و دیدن جزئیات معماری است. برای ساخت، روی زمین کلیک کن.</p>
           </div>}
           {activeTab==="manage"&&<div className={styles.managePanel}>
             <h3>سیاست‌های شهری</h3><label className={styles.taxLabel}>نرخ مالیات <strong>{fa(tax)}٪</strong></label><input aria-label="نرخ مالیات" type="range" min="2" max="18" value={tax} onChange={e=>setTax(Number(e.target.value))} className={styles.range}/>
