@@ -1,0 +1,24 @@
+name: Iran Farda City Prototype
+on:
+  push:
+    branches:
+      - prototype/iran-farda-3d-city
+    paths:
+      - "experiments/iran-farda-city/**"
+      - ".github/workflows/iran-farda-city.yml"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/iran-farda-city
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: experiments/iran-farda-city/package-lock.json
+      - run: npm install
+      - run: npm run build
