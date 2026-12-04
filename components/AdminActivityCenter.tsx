@@ -125,7 +125,7 @@ function eventDescription(event: ActivityRow, people: Record<string, string> = {
   if (event.action.startsWith("support.")) return status ? "وضعیت درخواست حمایت: " + status : "درخواست حمایت ثبت شد.";
   if (event.action === "chat.message_added") return "پیام تازه در نشست گفت‌وگوی زنده ثبت شد.";
   if (event.action === "chat.session_created") return "موضوع: " + metaText(meta.topic, "گفت‌وگوی تازه");
-  if (event.action === "chat.session_assigned") return "گفت‌وگو به " + (people[metaText(meta.assigned_to)] || "مسئول مجاز") + " واگذار شد.";
+  if (event.action === "chat.session_assigned") const assignedId = metaText(meta.assigned_to || event.after_data?.assigned_to);\n    return "گفت‌وگو به " + (people[assignedId] || (assignedId ? "عضو " + assignedId.slice(0,6) : "مسئول مجاز")) + " واگذار شد.";
   if (event.action.startsWith("chat.")) return "وضعیت نشست گفت‌وگو: " + status;
   if (event.action.startsWith("project.")) return title || "یک فعالیت پروژه به‌روزرسانی شد.";
   return event.reason || event.resource_type || "رویداد سامانه";
@@ -259,7 +259,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
       ...activityRows.map((row) => {
         const meta = row.metadata || {};
         const after = row.after_data || {};
-        return meta.user_id || meta.member_id || meta.assignee_id || after.user_id;
+        return meta.user_id || meta.member_id || meta.assignee_id || meta.assigned_to || after.user_id || after.assigned_to;
       })
     ].filter((id): id is string => typeof id === "string" && !!id)));
     if (actorIds.length) {
