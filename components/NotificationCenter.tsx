@@ -10,7 +10,7 @@ import { supabase } from "@/lib/supabase";
 type Notice = { id:string; notification_type:string; title:string; body:string; href:string|null; read_at:string|null; created_at:string };
 type Preference = { notification_type:string; in_app_enabled:boolean; email_enabled:boolean; sms_enabled:boolean };
 const labelOf = (value:string) => ({
-  question_answer:"پاسخ پرسش", admin_announcement:"پیام مدیریت", admin_warning:"اخطار مدیریت",
+  question_answer:"پاسخ پرسش", question_assignment:"ارجاع پروندهٔ شبهه", admin_announcement:"پیام مدیریت", admin_warning:"اخطار مدیریت",
   project_update:"به‌روزرسانی پروژه", role_assignment:"انتصاب سازمانی", support_reply:"پاسخ پشتیبانی",
 }[value] || value.replace(/[_-]/g," "));
 
