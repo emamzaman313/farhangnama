@@ -1,28 +1,32 @@
-name: Iran Farda City Prototype
+name: Iran Farda City Integration
 on:
   push:
     branches:
       - prototype/iran-farda-3d-city
     paths:
       - "experiments/iran-farda-city/**"
+      - "app/iran-farda/city/**"
+      - "components/iran-farda/IranFarda.tsx"
+      - "package.json"
       - ".github/workflows/iran-farda-city.yml"
   pull_request:
     branches:
       - feature/iran-farda-phase-1
     paths:
       - "experiments/iran-farda-city/**"
+      - "app/iran-farda/city/**"
+      - "components/iran-farda/IranFarda.tsx"
+      - "package.json"
       - ".github/workflows/iran-farda-city.yml"
   workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: experiments/iran-farda-city
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
-      - run: npm run build
+      - run: npx vite build --config experiments/iran-farda-city/vite.config.js
+      - run: npx tsc --noEmit
