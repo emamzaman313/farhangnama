@@ -30,7 +30,7 @@ export function CompactNavigation() {
       { href: "/studio", label: "کارگاه تولید محتوا" },
       { href: "/support-center", label: "پشتیبانی و حریم خصوصی" },
     ] },
-    { title: "مشارکت و همراهی", links: [
+    { title: "مشارکت و همراهی", links: [\n      { href: "/iran-farda", label: "ایرانِ فردا" },
       { href: "/dialogue", label: "پرسش و پاسخ" },
       { href: "/chat", label: "گفت‌وگوی زنده" },
       { href: "/polls", label: "نظرسنجی‌ها" },
