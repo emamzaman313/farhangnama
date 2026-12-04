@@ -199,6 +199,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
   const isAdmin = role === "admin";
   const canAudit = isAdmin || databaseAuditAccess || permissions.some((item) => item.startsWith("audit_log.view [global]"));
   const canQuestionWork = isAdmin || ["question.assign", "question.view_assigned", "question.answer_draft"].some((code) => permissions.some((item) => item.startsWith(code + " [")));
+  const canApprovePolls = isAdmin || permissions.some((item) => item.startsWith("poll.approve ["));
   const canAssign = isAdmin || permissions.some((item) => item.startsWith("question.assign ["));
   const canPublishAnswer = isAdmin || permissions.some((item) => item.startsWith("question.publish [global]"));
 
@@ -349,7 +350,16 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
       ? { status, approved_by: user.id, approved_at: new Date().toISOString() }
       : { status };
     const { error: updateError } = await supabase.from("polls").update(values).eq("id", poll.id);
-    if (updateError) setError(status === "active" ? "تأیید انجام نشد؛ مجوز poll.approve و مستقل‌بودن تأییدکننده را بررسی کن." : "رد نظرسنجی انجام نشد؛ این کار به مجوز poll.approve نیاز دارد.");
+    if (updateError) {
+      const message = updateError.message || "";
+      const ownPoll = /authors cannot|creator|own poll/i.test(message);
+      const missingPermission = /permission|policy|row-level security|42501/i.test(message);
+      setError(ownPoll
+        ? "این نظرسنجی را خودت ساخته‌ای؛ برای رعایت بازبینی مستقل، شخص دیگری با مجوز «مدیر نظرسنجی» باید آن را تأیید یا رد کند."
+        : missingPermission
+          ? "حساب فعلی مجوز «poll.approve» ندارد. مدیر کل باید از بخش سازمان و انتصاب‌ها، سمت «مدیر نظرسنجی» را با دامنهٔ بخش جامعه به این حساب واگذار کند."
+          : "عملیات انجام نشد: " + message);
+    }
     else {
       setNotice(status === "active" ? "نظرسنجی تأیید و منتشر شد." : "نظرسنجی رد شد؛ سازنده می‌تواند نتیجهٔ بازبینی را پیگیری کند.");
       await loadData(true);
@@ -452,7 +462,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
       <div className="activity-head-actions">
         <span className="activity-live-status"><i /> LIVE</span>
         <button type="button" className="activity-icon-button" onClick={() => void loadData(true)} disabled={refreshing} title="تازه‌سازی"><RefreshCw size={16} className={refreshing ? "spin" : ""} /></button>
-        {!embedded && <Link href="/" className="activity-back-link">بازگشت به سایت <ArrowUpLeft size={15} /></Link>}
+        {!embedded && <><Link href="/admin" className="activity-back-link">بازگشت به اتاق مدیریت <ArrowUpLeft size={15} /></Link><Link href="/" className="activity-back-link">بازگشت به سایت <ArrowUpLeft size={15} /></Link></>}
       </div>
     </div>
 
@@ -527,7 +537,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
         <header><div><span className="activity-queue-icon violet"><Vote size={16} /></span><div><h3>نظرسنجی‌های منتظر تأیید</h3><small>پیش از عمومی‌شدن بازبینی کن</small></div></div><b>{numberFa.format(polls.length)}</b></header>
         {polls.length ? polls.map((poll) => <article key={poll.id} className="activity-queue-card">
           <strong>{poll.title}</strong><p>{poll.purpose || "توضیحی ثبت نشده است."}</p><small>{new Date(poll.created_at).toLocaleString("fa-IR")}</small>
-          <div><button type="button" disabled={busyId === poll.id} onClick={() => void updatePoll(poll,"active")}><Check size={14} /> تأیید و انتشار</button><button type="button" className="reject" disabled={busyId === poll.id} onClick={() => void updatePoll(poll,"rejected")}><XCircle size={14} /> رد نظرسنجی</button></div>
+          <div>{canApprovePolls ? <><button type="button" disabled={busyId === poll.id} onClick={() => void updatePoll(poll,"active")}><Check size={14} /> تأیید و انتشار</button><button type="button" className="reject" disabled={busyId === poll.id} onClick={() => void updatePoll(poll,"rejected")}><XCircle size={14} /> رد نظرسنجی</button></> : <p className="activity-permission-note">برای تأیید یا رد، انتصاب فعال «مدیر نظرسنجی» با دامنهٔ بخش جامعه لازم است. <Link href="/admin/organization">مدیریت انتصاب‌ها</Link></p>}</div>
         </article>) : <div className="activity-queue-empty">نظرسنجی منتظر تأییدی وجود ندارد.</div>}
       </section>
       <section className="activity-queue-section">
