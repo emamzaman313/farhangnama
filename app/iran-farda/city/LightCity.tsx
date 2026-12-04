@@ -20,7 +20,7 @@ type CityStats = {
   water: number; schools: number; hospitals: number; roads: number;
   population: number; jobs: number; happiness: number; health: number;
   education: number; green: number; pollution: number; electricity: number; waterSupply: number;
-  police: number; metro: number; universities: number; safety: number; mobility: number; capacity: number; employmentRate: number; workers: number;
+  police: number; metro: number; universities: number; safety: number; mobility: number; capacity: number; employmentRate: number; workers: number; culture: number; tourism: number; recreation: number; industrialOutput: number;
 };
 type SaveData = { version: 2 | 3 | 4; tiles: TileMap; budget: number; month: number; tax: number; history: (TileMap | CitySnapshot)[]; completed?: string[]; residents?: number; workforce?: Record<string, number> };
 
@@ -28,6 +28,7 @@ const SIZE = 26, TW = 52, TH = 26;
 const JOB_CAPACITY: Partial<Record<Kind, number>> = { home:0, shop:18, factory:28, school:12, hospital:18, police:14, metro:16, university:32, palace:20, castle:10, mosque:8, tower:24, museum:14, stadium:22, library:10, hotel:20, park:4, power:8, water:6 };
 const JOB_WAGE = 28;
 const HIRE_COST = 90;
+const BUILDING_FUNCTIONS: Record<Kind,string> = {road:"اتصال محله‌ها و دسترسی شهری",home:"افزایش ظرفیت جمعیت شهر",shop:"تجارت، درآمد و اشتغال",factory:"تولید کالا و اشتغال صنعتی",park:"افزایش فضای سبز و سلامت",power:"تأمین برق شهر با نیروی متخصص",water:"تأمین آب سالم با نیروی متخصص",school:"آموزش پایه و ارتقای سواد",hospital:"درمان و افزایش سلامت عمومی",police:"افزایش امنیت محله",metro:"افزایش سرعت جابه‌جایی شهروندان",university:"آموزش عالی و نیروی متخصص",palace:"افزایش اعتبار و گردشگری شهر",castle:"جاذبهٔ تاریخی و گردشگری",mosque:"تقویت فرهنگ و هویت محله",tower:"ایجاد ظرفیت شغلی اداری",museum:"فرهنگ، بازدیدکننده و گردشگری",stadium:"تفریح، رویداد و نشاط شهری",library:"کتاب، مطالعه و آموزش",hotel:"اقامت گردشگران و درآمد خدمات"};
 const BUILDING_LABELS: Record<Kind,string> = {road:"خیابان",home:"خانه",shop:"مرکز تجاری",factory:"کارخانه",park:"پارک",power:"نیروگاه",water:"تصفیه‌خانه",school:"مدرسه",hospital:"بیمارستان",police:"کلانتری",metro:"ایستگاه مترو",university:"دانشگاه",palace:"کاخ سلطنتی",castle:"قلعه",mosque:"مسجد جامع",tower:"برج بلند",museum:"موزه",stadium:"ورزشگاه",library:"کتابخانه",hotel:"هتل بزرگ"};
 const COST: Record<Kind, number> = {
   road: 80, home: 520, shop: 780, factory: 1050, park: 260,
@@ -234,12 +235,16 @@ function calculateStats(tiles: TileMap, tax: number, residents: number, workforc
   const education=Math.min(100,38+schools*20*(schools?Math.min(1,staffed("school")/(schools*12)):0)+universities*38*(universities?Math.min(1,staffed("university")/(universities*32)):0));
   const safety=Math.min(100,38+police*34*(police?Math.min(1,staffed("police")/(police*14)):0));
   const mobility=Math.min(100,Math.min(roads*2,35)+metro*38*(metro?Math.min(1,staffed("metro")/(metro*16)):0));
+  const culture=Math.min(100,count("mosque")*10+count("palace")*8+count("castle")*6+count("museum")*18+count("library")*14+universities*12);
+  const tourism=Math.min(100,count("palace")*16+count("castle")*12+count("museum")*18+count("stadium")*12+count("hotel")*18);
+  const recreation=Math.min(100,parks*10+count("stadium")*22);
+  const industrialOutput=Math.min(100,factories*20*(factories?Math.min(1,staffed("factory")/(factories*28)):0));
   const employmentRate=population?Math.min(100,workers/population*100):100;
   const green=Math.min(100,parks*17);
   const pollution=Math.min(100,factories*18+Math.max(0,factories-parks)*4);
   const balance=Math.min(electricity,waterSupply);
-  const happiness=Math.max(8,Math.min(100,42+parks*4+schools*2+universities*3+hospitals*2+Math.min(jobs,population)*0.08+safety*0.12+mobility*0.08-pollution*0.35-Math.abs(tax-8)*2-(population?Math.max(0,55-balance)*0.22:0)-(population?Math.max(0,45-employmentRate)*0.12:0)));
-  return {homes,shops,factories,parks,power,water,schools,hospitals,roads,police,metro,universities,population,capacity,jobs,workers,employmentRate,happiness,health,education,green,pollution,electricity,waterSupply,safety,mobility};
+  const happiness=Math.max(8,Math.min(100,42+parks*4+schools*2+universities*3+hospitals*2+Math.min(jobs,population)*0.08+safety*0.12+mobility*0.08+culture*0.06+tourism*0.04+recreation*0.05-pollution*0.35-Math.abs(tax-8)*2-(population?Math.max(0,55-balance)*0.22:0)-(population?Math.max(0,45-employmentRate)*0.12:0)));
+  return {homes,shops,factories,parks,power,water,schools,hospitals,roads,police,metro,universities,population,capacity,jobs,workers,employmentRate,happiness,health,education,green,pollution,electricity,waterSupply,safety,mobility,culture,tourism,recreation,industrialOutput};
 }
 
 function Metric({label,value,icon:Icon,suffix=""}:{label:string;value:number;icon:typeof Home;suffix?:string}) {
@@ -265,7 +270,7 @@ export default function LightCity() {
   const hireWorker=()=>{if(!selectedBuilding||!selectedKind||selectedWorkers>=selectedCapacity)return;if(budget<HIRE_COST){setNotice("بودجه برای استخدام کافی نیست.");return;}remember();setBudget(v=>v-HIRE_COST);setWorkforce(prev=>({...prev,[selectedBuilding]:(prev[selectedBuilding]||0)+1}));setNotice("یک نیروی جدید استخدام شد؛ حقوق ماهانه در هزینه‌ها محاسبه می‌شود.");};
   const fireWorker=()=>{if(!selectedBuilding||selectedWorkers<=0)return;remember();setWorkforce(prev=>({...prev,[selectedBuilding]:Math.max(0,(prev[selectedBuilding]||0)-1)}));setNotice("یک نیرو از این ساختمان خارج شد؛ هزینهٔ حقوق کاهش یافت.");};
   const missions=useMemo(()=>MISSIONS.map(m=>({...m,progress:m.metric==="jobs"?Math.min(m.target,Math.floor(stats.jobs/22)):m.metric==="schools"?Math.min(m.target,stats.schools+stats.hospitals):Math.min(m.target,stats[m.metric] as number),done:completed.includes(m.id)})),[stats,completed]);
-  const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5+stats.universities*85+stats.workers*18;
+  const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5+stats.universities*85+stats.workers*18+stats.tourism*22+stats.industrialOutput*4;
   const monthlyUpkeep=stats.roads*7+stats.power*85+stats.water*60+stats.schools*95+stats.hospitals*140+stats.parks*14+stats.factories*90+stats.police*110+stats.metro*125+stats.universities*180+stats.workers*JOB_WAGE;
   const net=monthlyIncome-monthlyUpkeep;
 
@@ -340,6 +345,8 @@ export default function LightCity() {
       <div className={styles.citySummary}>
         <Metric label="اشتغال" value={stats.employmentRate} icon={BriefcaseBusiness} suffix="٪"/>
         <Metric label="نیروی کار" value={stats.workers} icon={Building2} suffix=" نفر"/>
+        <Metric label="گردشگری" value={stats.tourism} icon={Landmark} suffix="٪"/>
+        <Metric label="فرهنگ" value={stats.culture} icon={BookOpen} suffix="٪"/>
         <Metric label="نیروی کار" value={stats.workers} icon={Building2} suffix=" نفر"/>
         <Metric label="امنیت" value={stats.safety} icon={ShieldCheck} suffix="٪"/>
         <Metric label="حمل‌ونقل" value={stats.mobility} icon={Car} suffix="٪"/>
@@ -363,6 +370,7 @@ export default function LightCity() {
             {selectedKind&&selectedBuilding&&<section className={styles.buildingManage}>
               <div className={styles.buildingManageHead}><strong>{BUILDING_LABELS[selectedKind]}</strong><button onClick={()=>setSelectedBuilding(null)}>بستن</button></div>
               <p>نیروی انسانی: {fa(selectedWorkers)} از {fa(selectedCapacity)} نفر</p>
+              <p>{BUILDING_FUNCTIONS[selectedKind]}</p>
               <div className={styles.staffBar}><i style={{width:(selectedCapacity?selectedWorkers/selectedCapacity*100:0)+"%"}}/></div>
               <div className={styles.staffActions}><button onClick={hireWorker} disabled={selectedWorkers>=selectedCapacity||budget<HIRE_COST}>＋ استخدام نیرو · {fa(HIRE_COST)}</button><button onClick={fireWorker} disabled={selectedWorkers<=0}>− کاهش نیرو</button></div>
               <small>هر نیرو ماهانه {fa(JOB_WAGE)} تومان حقوق می‌گیرد. تکمیل کادر، بهره‌وری و خدمات ساختمان را افزایش می‌دهد.</small>
