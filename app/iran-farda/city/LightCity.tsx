@@ -189,7 +189,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
   ctx.restore();
 }
 
-function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean, time: number, workforce: Record<string,number>) {
+function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean, time: number, workforce: Record<string,number>, selectedBuilding: string | null) {
   const rect=canvas.getBoundingClientRect(), width=Math.max(1,rect.width), height=Math.max(1,rect.height);
   const dpr=Math.min(window.devicePixelRatio||1,1.15), pw=Math.round(width*dpr), ph=Math.round(height*dpr);
   if (canvas.width!==pw || canvas.height!==ph) { canvas.width=pw; canvas.height=ph; }
@@ -208,6 +208,7 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.lineDashOffset=-(time/90)%9;ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.fillStyle="#f5e5a5";ctx.beginPath();ctx.arc(cx+Math.sin(time/500+x)*9,cy,1.3,0,Math.PI*2);ctx.fill();}
     else if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time,workforce[keyOf(x,y)]||0);
     else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
+    if(selectedBuilding===keyOf(x,y))polygon(ctx,pts,"rgba(255,210,90,.18)","#f0b83f");
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
   }
   ctx.restore();
@@ -232,12 +233,12 @@ function calculateStats(tiles: TileMap, tax: number, residents: number, workforc
   const staffed=(kind:Kind)=>Object.entries(workforce).reduce((sum,[key,value])=>sum+(tiles[key]===kind?Math.min(Math.max(0,value),JOB_CAPACITY[kind]||0):0),0);
   const electricity=Math.min(100,power*38*(power?Math.min(1,staffed("power")/(power*8)):0)),waterSupply=Math.min(100,water*42*(water?Math.min(1,staffed("water")/(water*6)):0));
   const health=Math.min(100,42+hospitals*24*(hospitals?Math.min(1,staffed("hospital")/(hospitals*18)):0)+parks*3);
-  const education=Math.min(100,38+schools*20*(schools?Math.min(1,staffed("school")/(schools*12)):0)+universities*38*(universities?Math.min(1,staffed("university")/(universities*32)):0));
+  const education=Math.min(100,38+schools*20*(schools?Math.min(1,staffed("school")/(schools*12)):0)+universities*38*(universities?Math.min(1,staffed("university")/(universities*32)):0)+count("library")*12*(count("library")?Math.min(1,staffed("library")/(count("library")*10)):0));
   const safety=Math.min(100,38+police*34*(police?Math.min(1,staffed("police")/(police*14)):0));
   const mobility=Math.min(100,Math.min(roads*2,35)+metro*38*(metro?Math.min(1,staffed("metro")/(metro*16)):0));
-  const culture=Math.min(100,count("mosque")*10+count("palace")*8+count("castle")*6+count("museum")*18+count("library")*14+universities*12);
-  const tourism=Math.min(100,count("palace")*16+count("castle")*12+count("museum")*18+count("stadium")*12+count("hotel")*18);
-  const recreation=Math.min(100,parks*10+count("stadium")*22);
+  const culture=Math.min(100,count("mosque")*10*(count("mosque")?Math.min(1,staffed("mosque")/(count("mosque")*8)):0)+count("palace")*8*(count("palace")?Math.min(1,staffed("palace")/(count("palace")*20)):0)+count("castle")*6*(count("castle")?Math.min(1,staffed("castle")/(count("castle")*10)):0)+count("museum")*18*(count("museum")?Math.min(1,staffed("museum")/(count("museum")*14)):0)+count("library")*14*(count("library")?Math.min(1,staffed("library")/(count("library")*10)):0)+universities*12*(universities?Math.min(1,staffed("university")/(universities*32)):0));
+  const tourism=Math.min(100,count("palace")*16*(count("palace")?Math.min(1,staffed("palace")/(count("palace")*20)):0)+count("castle")*12*(count("castle")?Math.min(1,staffed("castle")/(count("castle")*10)):0)+count("museum")*18*(count("museum")?Math.min(1,staffed("museum")/(count("museum")*14)):0)+count("stadium")*12*(count("stadium")?Math.min(1,staffed("stadium")/(count("stadium")*22)):0)+count("hotel")*18*(count("hotel")?Math.min(1,staffed("hotel")/(count("hotel")*20)):0));
+  const recreation=Math.min(100,parks*10*(parks?Math.min(1,staffed("park")/(parks*4)):0)+count("stadium")*22*(count("stadium")?Math.min(1,staffed("stadium")/(count("stadium")*22)):0));
   const industrialOutput=Math.min(100,factories*20*(factories?Math.min(1,staffed("factory")/(factories*28)):0));
   const employmentRate=population?Math.min(100,workers/population*100):100;
   const green=Math.min(100,parks*17);
@@ -287,7 +288,7 @@ export default function LightCity() {
     try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
   },[hydrated,tiles,budget,month,tax,residents,history,completed,workforce]);
-  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now(),workforce);},[tiles,camera,zoom,hover,grid,viewportVersion,workforce]);
+  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now(),workforce,selectedBuilding);},[tiles,camera,zoom,hover,grid,viewportVersion,workforce,selectedBuilding]);
   useEffect(()=>{renderRef.current=render;render();},[render]);
   useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==="visible")renderRef.current();},180);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const handleResize=()=>setViewportVersion(v=>v+1);window.addEventListener("resize",handleResize,{passive:true});return()=>window.removeEventListener("resize",handleResize);},[]);
@@ -369,7 +370,7 @@ export default function LightCity() {
             <h3>مدیریت شهر و نیروی انسانی</h3>
             {selectedKind&&selectedBuilding&&<section className={styles.buildingManage}>
               <div className={styles.buildingManageHead}><strong>{BUILDING_LABELS[selectedKind]}</strong><button onClick={()=>setSelectedBuilding(null)}>بستن</button></div>
-              <p>نیروی انسانی: {fa(selectedWorkers)} از {fa(selectedCapacity)} نفر</p>
+              <p>نیروی انسانی: {fa(selectedWorkers)} از {fa(selectedCapacity)} نفر · بهره‌وری {fa(selectedCapacity?selectedWorkers/selectedCapacity*100:0)}٪</p>
               <p>{BUILDING_FUNCTIONS[selectedKind]}</p>
               <div className={styles.staffBar}><i style={{width:(selectedCapacity?selectedWorkers/selectedCapacity*100:0)+"%"}}/></div>
               <div className={styles.staffActions}><button onClick={hireWorker} disabled={selectedWorkers>=selectedCapacity||budget<HIRE_COST}>＋ استخدام نیرو · {fa(HIRE_COST)}</button><button onClick={fireWorker} disabled={selectedWorkers<=0}>− کاهش نیرو</button></div>
