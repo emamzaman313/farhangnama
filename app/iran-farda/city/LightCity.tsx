@@ -4,7 +4,7 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "
 import {
   Building2, Car, Eraser, Home, Leaf, Minus, Plus, RotateCcw, Save, Zap,
   Droplets, CalendarDays, Undo2, Download, Upload, School, Hospital,
-  Store, Factory, Sun, Target, TrendingUp, Users, Heart, BriefcaseBusiness,
+  Store, Factory, Sun, Target, Heart, BriefcaseBusiness,
   Gauge, Coins, Trees, ShieldCheck
 } from "lucide-react";
 import styles from "./LightCity.module.css";
@@ -157,7 +157,7 @@ export default function LightCity() {
   const [saved,setSaved]=useState(false);
   const stats=useMemo(()=>calculateStats(tiles,tax),[tiles,tax]);
   const missions=useMemo(()=>MISSIONS.map(m=>({...m,progress:m.metric==="jobs"?Math.min(m.target,Math.floor(stats.jobs/22)):m.metric==="schools"?Math.min(m.target,stats.schools+stats.hospitals):Math.min(m.target,stats[m.metric] as number),done:completed.includes(m.id)})),[stats,completed]);
-  const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.tax*0+stats.population*tax*1.5;
+  const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5;
   const monthlyUpkeep=stats.roads*7+stats.power*85+stats.water*60+stats.schools*95+stats.hospitals*140+stats.parks*14+stats.factories*90;
   const net=monthlyIncome-monthlyUpkeep;
 
