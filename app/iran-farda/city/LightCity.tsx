@@ -123,8 +123,12 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
   const ctx=canvas.getContext("2d",{alpha:false}); if(!ctx)return;
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle="#b9d6c5"; ctx.fillRect(0,0,width,height);
   ctx.save(); ctx.translate(width/2+camera.x,height/2+camera.y); ctx.scale(zoom,zoom);
+  const minX=(-width/2-camera.x)/zoom-TW,maxX=(width/2-camera.x)/zoom+TW;
+  const minY=(-height/2-camera.y)/zoom-TH-28,maxY=(height/2-camera.y)/zoom+TH+28;
   for(let sum=0;sum<=(SIZE-1)*2;sum++) for(let x=Math.max(0,sum-SIZE+1);x<=Math.min(SIZE-1,sum);x++){
-    const y=sum-x,cx=(x-y)*TW/2,cy=(x+y)*TH/2,kind=tiles[keyOf(x,y)];
+    const y=sum-x,cx=(x-y)*TW/2,cy=(x+y)*TH/2;
+    if(cx<minX||cx>maxX||cy<minY||cy>maxY)continue;
+    const kind=tiles[keyOf(x,y)];
     const base=kind==="road"?"#596c70":(x+y)%2?"#91b78c":"#9bc194";
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
     polygon(ctx,pts,base,grid?"#709c79":undefined);
