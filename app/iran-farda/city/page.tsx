@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "نسخه اصلی و متن‌باز Fable Cities در کارگاه سه‌بعدی ایرانِ فردا.",
 };
 
-const GAME_URL = "/iran-farda-city/index.html?demo=1&menu=0&quality=high&perfguard=0";
+const GAME_URL = "/iran-farda-city/index.html?demo=0&menu=0&cam=city&quality=high&perfguard=0";
 
 export default function IranFardaCityPage() {
   return (
@@ -20,7 +20,7 @@ export default function IranFardaCityPage() {
         <Link href="/iran-farda" className={styles.back}><ArrowRight size={16}/> بازگشت به ایرانِ فردا</Link>
         <div className={styles.kicker}><Sparkles size={15}/> کارگاه ساخت آینده</div>
         <h1>آرمان‌شهر ایران آینده</h1>
-        <p>هسته اصلی شهرسازی Fable Cities؛ جاده بساز، شهر را توسعه بده و شبیه‌سازی زنده را در همین صفحه تجربه کن.</p>
+        <p>جهان سه‌بعدی Fable Cities با کیفیت High؛ از یک زمین آماده شروع کن و شهر خودت را مرحله‌به‌مرحله بساز.</p>
       </section>
       <section className={styles.gameFrame} aria-label="بازی اصلی Fable Cities">
         <div className={styles.frameTop}>
