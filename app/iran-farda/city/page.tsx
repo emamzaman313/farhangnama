@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Maximize2, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
+import CityLauncher from "./CityLauncher";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "آرمان‌شهر ایران آینده | فرهنگ‌نما",
   description: "نسخه اصلی و متن‌باز Fable Cities در کارگاه سه‌بعدی ایرانِ فردا.",
 };
-
-const GAME_URL = "/iran-farda-city/index.html?demo=0&menu=0&cam=city&quality=high&perfguard=0";
 
 export default function IranFardaCityPage() {
   return (
@@ -22,24 +21,7 @@ export default function IranFardaCityPage() {
         <h1>آرمان‌شهر ایران آینده</h1>
         <p>جهان سه‌بعدی Fable Cities با کیفیت High؛ از یک زمین آماده شروع کن و شهر خودت را مرحله‌به‌مرحله بساز.</p>
       </section>
-      <section className={styles.gameFrame} aria-label="بازی اصلی Fable Cities">
-        <div className={styles.frameTop}>
-          <div>
-            <strong>Fable Cities · سورس اصلی</strong>
-            <span>اجرای محلی کد اصلی در فرهنگ‌نما؛ بافت‌های حجیم از میزبان رسمی پروژه بارگذاری می‌شوند.</span>
-          </div>
-          <a href={GAME_URL} target="_blank" rel="noreferrer">
-            <Maximize2 size={15}/> اجرای تمام‌صفحه
-          </a>
-        </div>
-        <iframe
-          className={styles.game}
-          src={GAME_URL}
-          title="Fable Cities — بازی اصلی شهرسازی سه‌بعدی"
-          loading="eager"
-          allow="fullscreen; autoplay"
-        />
-      </section>
+      <CityLauncher />
       <p className={styles.disclaimer}>
         کد بازی از مخزن عمومی Fable Cities با مجوز MIT دریافت و در این پروژه به‌صورت زیرماژول نسخه‌بندی‌شده نگهداری می‌شود.
         برای کاهش حجم استقرار، دارایی‌های حجیم از میزبان رسمی سازنده بارگذاری می‌شوند.
