@@ -1,0 +1,3 @@
+[submodule "vendor/fable-cities"]
+	path = vendor/fable-cities
+	url = https://github.com/rawprogress/fable-cities.git
