@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 const root = process.cwd();
 const game = path.join(root, "vendor", "fable-cities");
 const config = path.join(root, "scripts", "fable-cities.vite.config.mjs");
+const patcher = path.join(root, "scripts", "patch-fable-cities.mjs");
 const output = path.join(root, "public", "iran-farda-city");
 const dist = path.join(game, "dist");
 
@@ -20,6 +21,11 @@ function run(command, args, cwd) {
 if (!existsSync(path.join(game, "src", "main.js"))) {
   throw new Error("Fable Cities submodule is missing. Ensure Vercel checks out public Git submodules.");
 }
+
+// Keep upstream source pinned and pristine in Git; apply only deterministic integration patches
+// inside the build workspace so quality is selected before the engine and city are initialized.
+run(process.execPath, [patcher], root);
+
 if (!existsSync(path.join(game, "node_modules", "vite"))) {
   run("npm", ["ci"], game);
 }
