@@ -57,12 +57,26 @@ try {
     { timeout: 180000, polling: 250 },
   );
 
-  // Never await the game's waitStable() promise inside a single CDP evaluate call: if a render
-  // loop stalls, that call monopolises the protocol until Puppeteer's much longer hard timeout.
-  // Poll the public frame counter instead, so a stalled renderer produces a bounded, useful error.
+  // Entry readiness is intentionally earlier than the full demo-city build. Wait for every
+  // deferred subsystem and the completed showcase city before judging runtime health.
+  const requiredModules = [
+    "menu", "roads", "zoning", "buildings", "props", "traffic",
+    "effects", "simulation", "tools", "ui", "audio",
+  ];
+  await frame.waitForFunction(
+    (required) => {
+      const status = window.__game && window.__game.moduleStatus;
+      return !!status && required.every((name) => status[name]) &&
+        status.demo && status.demo.ok === true;
+    },
+    { timeout: 300000, polling: 500 },
+    requiredModules,
+  );
+
+  // Sample a sustained run after all systems and the showcase city are live.
   const firstFrame = await frame.evaluate(() => window.__game.stats().frame);
   await frame.waitForFunction(
-    (startFrame) => window.__game.stats().frame >= startFrame + 10,
+    (startFrame) => window.__game.stats().frame >= startFrame + 120,
     { timeout: 30000, polling: 250 },
     firstFrame,
   );
@@ -72,6 +86,7 @@ try {
     moduleStatus: window.__game.moduleStatus,
     errors: window.__game.stats().errors,
     stats: window.__game.stats(),
+    moduleNames: Object.keys(window.__game.moduleStatus || {}),
     hasScene: !!window.__game.scene,
     canvas: (() => {
       const c = document.querySelector("#game");
