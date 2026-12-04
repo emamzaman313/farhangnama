@@ -50,6 +50,9 @@ try {
   });
   if (!response || !response.ok()) throw new Error(`CultureNama route returned ${response?.status() ?? "no response"}`);
 
+  await page.waitForSelector('[aria-label="تنظیم کیفیت گرافیکی"]', { timeout: 30000 });
+  await page.waitForSelector('button[aria-pressed="true"]', { timeout: 30000 });
+  await page.click('button.launchButton');
   await page.waitForSelector('iframe[title="Fable Cities — بازی اصلی شهرسازی سه‌بعدی"]', { timeout: 30000 });
   await page.waitForFunction(() => {
     const frame = document.querySelector('iframe[title="Fable Cities — بازی اصلی شهرسازی سه‌بعدی"]');
