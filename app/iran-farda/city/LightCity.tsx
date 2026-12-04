@@ -98,7 +98,7 @@ function polygon(ctx: CanvasRenderingContext2D, points: Point[], fill: string, s
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
 }
 
-function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">, zoom: number, time: number, workers: number) {
+function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">, zoom: number, time: number, workers: number, quality: number) {
   const colors: Record<Exclude<Kind, "road">, [string,string,string]> = {
     home:["#b86f4b","#8f513b","#e6b27d"],shop:["#528b9b","#356879","#a9d8d9"],factory:["#777f86","#59636c","#b4bdc1"],
     park:["#6b9b58","#4d965d","#70ad65"],power:["#788c96","#536b78","#a5b8b8"],water:["#4e8eaa","#326d8c","#8bc4d5"],
@@ -114,7 +114,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     ctx.restore();return;
   }
   const [leftColor,rightColor,roofColor]=colors[kind];
-  const base=y-3,detail=zoom>=1.18,ultra=zoom>=1.72,superDetail=zoom>=2.45;
+  const base=y-3,detail=quality>=2&&zoom>=1.18,ultra=quality>=5&&zoom>=1.72,superDetail=quality>=8&&zoom>=2.45;
   const block=(cx:number,cy:number,w:number,h:number,l:string,r:string,top:string)=>{
     polygon(ctx,[{x:cx-w/2,y:cy},{x:cx-w/2,y:cy-h},{x:cx,y:cy-h-7},{x:cx,y:cy+6}],l,"rgba(42,49,39,.32)");
     polygon(ctx,[{x:cx,y:cy-h-7},{x:cx+w/2,y:cy-h},{x:cx+w/2,y:cy},{x:cx,y:cy+6}],r,"rgba(42,49,39,.38)");
@@ -179,19 +179,19 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     ctx.restore();ctx.strokeStyle="rgba(255,244,210,.62)";ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x-12,base+1);ctx.lineTo(x+12,base+1);ctx.stroke();
   }
   if(superDetail){ctx.strokeStyle="rgba(255,242,205,.5)";ctx.lineWidth=.55;for(let row=0;row<4;row++){ctx.beginPath();ctx.moveTo(x-10,base-5-row*6);ctx.lineTo(x+10,base-5-row*6);ctx.stroke();}ctx.fillStyle="#f5e5bb";for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(x+i*4,base-2,1,0,Math.PI*2);ctx.fill();}}
-  if(workers>0){for(let i=0;i<Math.min(3,workers);i++){const step=time/260+i*2.1,px=x-10+i*9+Math.sin(step)*2,py=base+5+Math.cos(step)*1.5;ctx.fillStyle=i%2?"#365f7d":"#a54f3b";ctx.beginPath();ctx.arc(px,py-5,1.8,0,Math.PI*2);ctx.fill();ctx.strokeStyle=i%2?"#365f7d":"#a54f3b";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,py-3);ctx.lineTo(px,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px-2,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();}}
+  if(quality>=2&&workers>0){for(let i=0;i<Math.min(quality>=7?3:1,workers);i++){const step=time/260+i*2.1,px=x-10+i*9+Math.sin(step)*2,py=base+5+Math.cos(step)*1.5;ctx.fillStyle=i%2?"#365f7d":"#a54f3b";ctx.beginPath();ctx.arc(px,py-5,1.8,0,Math.PI*2);ctx.fill();ctx.strokeStyle=i%2?"#365f7d":"#a54f3b";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,py-3);ctx.lineTo(px,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px-2,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();}}
   if(ultra){ctx.fillStyle="#f4d58c";ctx.fillRect(x-1,base-2,2,2);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(x+i*6,base-3);ctx.lineTo(x+i*6,base-7);ctx.stroke();}}
   const pulse=(Math.sin(time/420+x*.18+y*.12)+1)/2;
-  if(kind==="factory"){for(let i=0;i<3;i++){const drift=(time/950+i*13)%22;ctx.globalAlpha=.22+(1-drift/22)*.22;ctx.fillStyle="#f5f8f3";ctx.beginPath();ctx.arc(x+8+i*2,base-34-drift,2+drift*.12,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
-  if(kind==="palace"||kind==="castle"){const fx=x+22,fy=base-37;ctx.strokeStyle="#76512f";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(fx,fy+13);ctx.lineTo(fx,fy-3);ctx.stroke();ctx.fillStyle=kind==="palace"?"#b64036":"#385d80";ctx.beginPath();ctx.moveTo(fx,fy-3);ctx.quadraticCurveTo(fx+7,fy-7+Math.sin(time/260)*2,fx+13,fy-2);ctx.lineTo(fx+10,fy+4);ctx.quadraticCurveTo(fx+5,fy+1+Math.sin(time/260)*2,fx,fy+3);ctx.fill();}
-  if(kind==="mosque"){ctx.globalAlpha=.12+pulse*.12;ctx.fillStyle="#fff3c2";ctx.beginPath();ctx.ellipse(x,y-29,13,15,0,Math.PI,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
-  if(kind==="tower"||kind==="hotel"){ctx.fillStyle=pulse>.65?"#fff0a5":"#d9eaf0";ctx.globalAlpha=.5+pulse*.5;ctx.fillRect(x-7,base-29,3,4);ctx.fillRect(x+4,base-21,3,4);ctx.globalAlpha=1;}
+  if(quality>=3&&kind==="factory"){for(let i=0;i<3;i++){const drift=(time/950+i*13)%22;ctx.globalAlpha=.22+(1-drift/22)*.22;ctx.fillStyle="#f5f8f3";ctx.beginPath();ctx.arc(x+8+i*2,base-34-drift,2+drift*.12,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
+  if(quality>=4&&(kind==="palace"||kind==="castle")){const fx=x+22,fy=base-37;ctx.strokeStyle="#76512f";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(fx,fy+13);ctx.lineTo(fx,fy-3);ctx.stroke();ctx.fillStyle=kind==="palace"?"#b64036":"#385d80";ctx.beginPath();ctx.moveTo(fx,fy-3);ctx.quadraticCurveTo(fx+7,fy-7+Math.sin(time/260)*2,fx+13,fy-2);ctx.lineTo(fx+10,fy+4);ctx.quadraticCurveTo(fx+5,fy+1+Math.sin(time/260)*2,fx,fy+3);ctx.fill();}
+  if(quality>=6&&kind==="mosque"){ctx.globalAlpha=.12+pulse*.12;ctx.fillStyle="#fff3c2";ctx.beginPath();ctx.ellipse(x,y-29,13,15,0,Math.PI,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
+  if(quality>=5&&(kind==="tower"||kind==="hotel")){ctx.fillStyle=pulse>.65?"#fff0a5":"#d9eaf0";ctx.globalAlpha=.5+pulse*.5;ctx.fillRect(x-7,base-29,3,4);ctx.fillRect(x+4,base-21,3,4);ctx.globalAlpha=1;}
   ctx.restore();
 }
 
-function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean, time: number, workforce: Record<string,number>, selectedBuilding: string | null) {
+function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean, time: number, workforce: Record<string,number>, selectedBuilding: string | null, quality: number) {
   const rect=canvas.getBoundingClientRect(), width=Math.max(1,rect.width), height=Math.max(1,rect.height);
-  const dpr=Math.min(window.devicePixelRatio||1,1.15), pw=Math.round(width*dpr), ph=Math.round(height*dpr);
+  const dpr=Math.min(window.devicePixelRatio||1,0.82+quality*0.058), pw=Math.round(width*dpr), ph=Math.round(height*dpr);
   if (canvas.width!==pw || canvas.height!==ph) { canvas.width=pw; canvas.height=ph; }
   const ctx=canvas.getContext("2d",{alpha:false}); if(!ctx)return;
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle="#b9d6c5"; ctx.fillRect(0,0,width,height);
@@ -205,8 +205,8 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     const base=kind==="road"?"#596c70":(x+y)%2?"#91b78c":"#9bc194";
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
     polygon(ctx,pts,base,grid?"#709c79":undefined);
-    if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.lineDashOffset=-(time/90)%9;ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.fillStyle="#f5e5a5";ctx.beginPath();ctx.arc(cx+Math.sin(time/500+x)*9,cy,1.3,0,Math.PI*2);ctx.fill();}
-    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time,workforce[keyOf(x,y)]||0);
+    if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.lineDashOffset=quality>=3?-(time/90)%9:0;ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;if(quality>=3){ctx.fillStyle="#f5e5a5";ctx.beginPath();ctx.arc(cx+Math.sin(time/500+x)*9,cy,1.3,0,Math.PI*2);ctx.fill();}}
+    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time,workforce[keyOf(x,y)]||0,quality);
     else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
     if(selectedBuilding===keyOf(x,y))polygon(ctx,pts,"rgba(255,210,90,.18)","#f0b83f");
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
@@ -258,6 +258,7 @@ export default function LightCity() {
   const [workforce,setWorkforce]=useState<Record<string,number>>(()=>starterWorkforce(initialCity())),[selectedBuilding,setSelectedBuilding]=useState<string|null>(null);
   const [budget,setBudget]=useState(18000),[camera,setCamera]=useState<Point>({x:0,y:-8});
   const [zoom,setZoom]=useState(1),[hover,setHover]=useState<Point|null>(null);
+  const [quality,setQuality]=useState(4),[qualityReady,setQualityReady]=useState(false),[qualitySetupOpen,setQualitySetupOpen]=useState(false);
   const [month,setMonth]=useState(1),[tax,setTax]=useState(8),[residents,setResidents]=useState(54),[notice,setNotice]=useState("به شهر آینده خوش آمدی؛ نخستین مأموریتت را شروع کن.");
   const [history,setHistory]=useState<CitySnapshot[]>([]),[grid,setGrid]=useState(true),[activeTab,setActiveTab]=useState<"build"|"manage"|"missions">("build");
   const [completed,setCompleted]=useState<string[]>([]),[lastReport,setLastReport]=useState("شهر آمادهٔ توسعه است.");
@@ -276,6 +277,10 @@ export default function LightCity() {
   const net=monthlyIncome-monthlyUpkeep;
 
   useEffect(()=>{
+    try{const savedQuality=localStorage.getItem("cultureNama.graphicsQuality.v1");if(savedQuality!==null){setQuality(Math.max(0,Math.min(10,Number(savedQuality)||0)));}else{setQualitySetupOpen(true);}}catch{setQualitySetupOpen(true);}finally{setQualityReady(true);}
+  },[]);
+  useEffect(()=>{if(qualityReady&&!qualitySetupOpen){try{localStorage.setItem("cultureNama.graphicsQuality.v1",String(quality));}catch{}}},[quality,qualityReady,qualitySetupOpen]);
+  useEffect(()=>{
     try{
       const raw=localStorage.getItem("cultureNama.lightCity.v4") || localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
       if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setWorkforce(d.workforce||starterWorkforce(d.tiles));}}
@@ -288,9 +293,9 @@ export default function LightCity() {
     try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
   },[hydrated,tiles,budget,month,tax,residents,history,completed,workforce]);
-  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now(),workforce,selectedBuilding);},[tiles,camera,zoom,hover,grid,viewportVersion,workforce,selectedBuilding]);
+  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now(),workforce,selectedBuilding,quality);},[tiles,camera,zoom,hover,grid,viewportVersion,workforce,selectedBuilding,quality]);
   useEffect(()=>{renderRef.current=render;render();},[render]);
-  useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==="visible")renderRef.current();},180);return()=>window.clearInterval(timer);},[]);
+  useEffect(()=>{if(quality===0)return;const interval=quality>=7?180:quality>=4?360:700;const timer=window.setInterval(()=>{if(document.visibilityState==="visible")renderRef.current();},interval);return()=>window.clearInterval(timer);},[quality]);
   useEffect(()=>{const handleResize=()=>setViewportVersion(v=>v+1);window.addEventListener("resize",handleResize,{passive:true});return()=>window.removeEventListener("resize",handleResize);},[]);
 
   const locate=(event:React.PointerEvent<HTMLCanvasElement>)=>{
@@ -385,7 +390,7 @@ export default function LightCity() {
           {activeTab==="missions"&&<div className={styles.missionPanel}><h3>مأموریت‌های شهر</h3><p className={styles.hint}>با تکمیل هدف‌ها جایزه بگیر و شهر را گسترش بده.</p>{missions.map(m=><article className={styles.mission} key={m.id}><div className={styles.missionHead}><strong>{m.title}</strong><span>{m.done?"✓":fa(m.progress)+"/"+fa(m.target)}</span></div><p>{m.description}</p><div className={styles.progress}><i style={{width:Math.min(100,m.progress/m.target*100)+"%"}}/></div><button disabled={m.done||m.progress<m.target} onClick={()=>claim(m.id,m.reward)}>{m.done?"جایزه دریافت شد":"دریافت "+fa(m.reward)+" تومان"}</button></article>)}</div>}
         </aside>
         <div className={styles.mapWrap}>
-          <div className={styles.mapHud}><span><span className={styles.liveDot}/> شهر فعال · {fa(Object.keys(tiles).length)} قطعه · {zoom>=1.55?"نمای معماری دقیق":zoom>=1.15?"نمای نزدیک":"نمای شهر"}</span><div><button aria-label="کوچک‌نمایی" onClick={()=>zoomBy(-.1)}><Minus size={15}/></button><b>{fa(zoom*100)}٪{zoom>=1.55?" · جزئیات":""}</b><button aria-label="بزرگ‌نمایی" onClick={()=>zoomBy(.1)}><Plus size={15}/></button><button aria-label="بازنشانی دید" onClick={()=>{setCamera({x:0,y:-8});setZoom(1);}}><RotateCcw size={14}/></button></div></div>
+          <div className={styles.mapHud}><span><span className={styles.liveDot}/> شهر فعال · {fa(Object.keys(tiles).length)} قطعه · {zoom>=1.55?"نمای معماری دقیق":zoom>=1.15?"نمای نزدیک":"نمای شهر"}</span><div className={styles.graphicsControl}><label htmlFor="city-quality">جزئیات {fa(quality)} از ۱۰</label><input id="city-quality" aria-label="سطح جزئیات گرافیک از صفر تا ده" type="range" min="0" max="10" value={quality} onChange={e=>setQuality(Number(e.target.value))}/></div><div><button aria-label="کوچک‌نمایی" onClick={()=>zoomBy(-.1)}><Minus size={15}/></button><b>{fa(zoom*100)}٪{zoom>=1.55?" · جزئیات":""}</b><button aria-label="بزرگ‌نمایی" onClick={()=>zoomBy(.1)}><Plus size={15}/></button><button aria-label="بازنشانی دید" onClick={()=>{setCamera({x:0,y:-8});setZoom(1);}}><RotateCcw size={14}/></button></div></div>
           <canvas ref={canvasRef} className={styles.canvas} data-testid="light-city-canvas" aria-label="نقشهٔ تعاملی شهر؛ برای ساخت‌وساز روی قطعات زمین کلیک کن" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={()=>{drag.current=null;}} onPointerLeave={()=>setHover(null)} onWheel={onWheel}/>
           <div className={styles.mapLegend}><span><i className={styles.legendRoad}/>خیابان</span><span><i className={styles.legendHome}/>مسکونی</span><span><i className={styles.legendShop}/>تجاری</span><span><i className={styles.legendPark}/>پارک</span></div>
           <div className={styles.mapActions}><button onClick={undo} disabled={!history.length}><Undo2 size={15}/> بازگشت</button><button onClick={()=>setGrid(v=>!v)}><ShieldCheck size={15}/>{grid?"خطوط زمین روشن":"خطوط زمین خاموش"}</button></div>
@@ -396,6 +401,7 @@ export default function LightCity() {
         <div className={styles.actions}><span className={styles.saveState}><Save size={13}/>{saved?"ذخیره شد":"ذخیره‌سازی در دسترس نیست"}</span><button onClick={exportCity}><Download size={15}/> پشتیبان‌گیری</button><button onClick={()=>fileRef.current?.click()}><Upload size={15}/> بازیابی</button><input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importCity}/><button className={styles.resetButton} onClick={reset}>شروع دوباره</button></div>
       </footer>
       <div className={styles.footer}><span><ShieldCheck size={13}/> ذخیرهٔ خودکار روی همین دستگاه</span><span>رندر دوبعدی کم‌مصرف · بدون مدل سه‌بعدی و پردازش دائمی</span></div>
+      {qualityReady&&qualitySetupOpen&&<div className={styles.qualityOverlay}><section className={styles.qualityDialog} role="dialog" aria-modal="true" aria-labelledby="quality-title"><span className={styles.qualityEyebrow}>تنظیم اولیهٔ بازی</span><h2 id="quality-title">کیفیت گرافیک رایانه‌ات را انتخاب کن</h2><p>هرچه عدد بالاتر باشد، جزئیات معماری، وضوح و انیمیشن‌ها بیشتر می‌شود؛ برای جلوگیری از لگ، از سطح پیشنهادی شروع کن.</p><div className={styles.qualityValue}>{fa(quality)} <small>از ۱۰</small></div><input aria-label="انتخاب کیفیت اولیه گرافیک" type="range" min="0" max="10" value={quality} onChange={e=>setQuality(Number(e.target.value))}/><div className={styles.qualityScale}><span>۰ · کم‌مصرف‌ترین</span><span>۱۰ · حداکثر جزئیات</span></div><div className={styles.qualityTips}><span><b>۰ تا ۳</b> رایانهٔ ضعیف یا اولویت با روانی</span><span><b>۴ تا ۶</b> رایانهٔ معمولی · پیشنهاد شروع</span><span><b>۷ تا ۱۰</b> رایانهٔ قوی</span></div><button onClick={()=>setQualitySetupOpen(false)}>تأیید و ورود به شهر</button></section></div>}
     </section>
   );
 }
