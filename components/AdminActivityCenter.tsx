@@ -88,7 +88,7 @@ const actionNames: Record<string, string> = {
 function metaText(value: unknown, fallback = "") {
   return typeof value === "string" || typeof value === "number" ? String(value) : fallback;
 }
-function eventDescription(event: ActivityRow) {
+function eventDescription(event: ActivityRow, people: Record<string, string> = {}, roleNames: Record<string, string> = {}) {
   const meta = event.metadata || {};
   const name = metaText(meta.display_name);
   const title = metaText(meta.title || meta.subject);
@@ -97,8 +97,10 @@ function eventDescription(event: ActivityRow) {
   if (event.action === "member.joined") return (name || "یک عضو تازه") + " ثبت‌نام کرد.";
   if (event.action.startsWith("role.assignment")) {
     const after = event.after_data || {};
-    const roleName = metaText(meta.role_name || meta.role_code || after.role_code, "سمت");
-    const person = metaText(meta.member_name || meta.user_id || after.user_id, "عضو");
+    const roleCode = metaText(meta.role_code || after.role_code);
+    const roleName = metaText(meta.role_name || roleNames[roleCode] || roleCode, "سمت");
+    const personId = metaText(meta.member_id || meta.user_id || after.user_id);
+    const person = metaText(meta.member_name || people[personId] || (personId ? "عضو " + personId.slice(0,6) : "عضو"));
     return person + " به سمت «" + roleName + "» منصوب شد.";
   }
   if (event.action.startsWith("comment.")) return excerpt ? "«" + excerpt + "»" : "یک نظر ثبت یا بازبینی شد.";
@@ -106,6 +108,10 @@ function eventDescription(event: ActivityRow) {
   if (event.action.startsWith("poll.")) return title ? "«" + title + "» · " + (status || "در جریان") : "یک نظرسنجی تغییر وضعیت داد.";
   if (event.action === "question.response_added") return "برای پروندهٔ این پرسش پاسخ یا یادداشت ثبت شد.";
   if (event.action === "question.message_added") return "پیام تازه‌ای به پروندهٔ پرسش افزوده شد.";
+  if (event.action === "question.assigned") {
+    const assignee = metaText(meta.assignee_id);
+    return "پرونده به " + (people[assignee] || (assignee ? "عضو " + assignee.slice(0,6) : "پاسخ‌گوی مجاز")) + " ارجاع شد.";
+  }
   if (event.action.startsWith("question.")) return title ? "«" + title + "» · " + (questionStatuses[status] || status || "در انتظار رسیدگی") : "یک پروندهٔ پرسش تغییر کرد.";
   if (event.action.startsWith("story.")) return title ? "«" + title + "»" : "یک روایت فرهنگی تغییر کرد.";
   if (event.action.startsWith("content.")) return title ? "«" + title + "» · " + status : "یک محتوای ارسالی تغییر کرد.";
@@ -138,6 +144,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
   const [databaseAuditAccess, setDatabaseAuditAccess] = useState(false);
   const [logs, setLogs] = useState<ActivityRow[]>([]);
   const [people, setPeople] = useState<Record<string, string>>({});
+  const [roleNames, setRoleNames] = useState<Record<string, string>>({});
   const [polls, setPolls] = useState<PollRow[]>([]);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
@@ -235,7 +242,15 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
       else setQuestions([]);
     } else setQuestions([]);
 
-    const actorIds = Array.from(new Set(((logResult.data || []) as ActivityRow[]).map((row) => row.actor_id).filter((id): id is string => !!id)));
+    const activityRows = (logResult.data || []) as ActivityRow[];
+    const actorIds = Array.from(new Set([
+      ...activityRows.map((row) => row.actor_id),
+      ...activityRows.map((row) => {
+        const meta = row.metadata || {};
+        const after = row.after_data || {};
+        return meta.user_id || meta.member_id || meta.assignee_id || after.user_id;
+      })
+    ].filter((id): id is string => typeof id === "string" && !!id)));
     if (actorIds.length) {
       const { data: profiles } = await supabase.from("profiles").select("id,display_name").in("id", actorIds);
       const next: Record<string, string> = {};
@@ -284,10 +299,10 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
     const needle = query.trim().toLocaleLowerCase("fa-IR");
     return logs.filter((event) => {
       const matchesType = filter === "all" || (filter === "pending" ? event.metadata?.requires_action === true : event.action.startsWith(filter));
-      const haystack = [event.action, event.resource_type, event.reason || "", eventDescription(event), people[event.actor_id || ""] || ""].join(" ").toLocaleLowerCase("fa-IR");
+      const haystack = [event.action, event.resource_type, event.reason || "", eventDescription(event, people, roleNames), people[event.actor_id || ""] || ""].join(" ").toLocaleLowerCase("fa-IR");
       return matchesType && (!needle || haystack.includes(needle));
     });
-  }, [filter, logs, people, query]);
+  }, [filter, logs, people, query, roleNames]);
 
   const pendingTotal = polls.length + comments.length + questions.filter((item) => !["answered","resolved","closed","spam"].includes(item.status)).length;
 
@@ -469,7 +484,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
               <div className="activity-event-body">
                 <div className="activity-event-topline"><span className="activity-event-code">{event.action}</span><time>{new Date(event.created_at).toLocaleString("fa-IR")}</time></div>
                 <strong>{actionNames[event.action] || event.action}</strong>
-                <p>{eventDescription(event)}</p>
+                <p>{eventDescription(event, people, roleNames)}</p>
                 <div className="activity-event-meta"><span><CircleDot size={11} /> {actorLabel(event)}</span><span>{event.resource_type}{event.resource_id ? " / " + event.resource_id.slice(0,8) : ""}</span>{requiresAction && <em>نیازمند اقدام</em>}</div>
                 <div className="activity-event-actions"><button type="button" onClick={() => setSelectedEvent(event)}>جزئیات رویداد <ChevronDown size={13} /></button>
                   {event.resource_type === "community_question" && canQuestionWork && <button type="button" onClick={() => { const match = questions.find((item) => item.id === event.resource_id); if (match) void openQuestion(match); else window.location.href = "/admin/dialogue"; }}>پیگیری پرونده <ArrowUpLeft size={13} /></button>}
