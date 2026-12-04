@@ -4,7 +4,7 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "
 import {
   Building2, Car, Eraser, Home, Leaf, Minus, Plus, RotateCcw, Save,
   Droplets, CalendarDays, Undo2, Download, Upload, School, Hospital,
-  Store, Factory, Sun, Target, Heart, BriefcaseBusiness,
+  Store, Factory, Sun, Target, BriefcaseBusiness,
   Gauge, Coins, Trees, ShieldCheck
 } from "lucide-react";
 import styles from "./LightCity.module.css";
@@ -167,7 +167,7 @@ export default function LightCity() {
   const [history,setHistory]=useState<TileMap[]>([]),[grid,setGrid]=useState(true),[activeTab,setActiveTab]=useState<"build"|"manage"|"missions">("build");
   const [completed,setCompleted]=useState<string[]>([]),[lastReport,setLastReport]=useState("شهر آمادهٔ توسعه است.");
   const drag=useRef<{x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
-  const [saved,setSaved]=useState(false);
+  const [saved,setSaved]=useState(false),[hydrated,setHydrated]=useState(false);
   const stats=useMemo(()=>calculateStats(tiles,tax,residents),[tiles,tax,residents]);
   const missions=useMemo(()=>MISSIONS.map(m=>({...m,progress:m.metric==="jobs"?Math.min(m.target,Math.floor(stats.jobs/22)):m.metric==="schools"?Math.min(m.target,stats.schools+stats.hospitals):Math.min(m.target,stats[m.metric] as number),done:completed.includes(m.id)})),[stats,completed]);
   const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5+stats.universities*85;
@@ -176,15 +176,17 @@ export default function LightCity() {
 
   useEffect(()=>{
     try{
-      const raw=localStorage.getItem("cultureNama.lightCity.v2");
+      const raw=localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
       if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(d.history||[]);setCompleted(d.completed||[]);}}
       else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles){setTiles(d.tiles);setResidents(Object.values(d.tiles).filter((v:Kind)=>v==="home").length*18);}if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
     }catch{/* damaged local save: start fresh */}
+    finally{setHydrated(true);}
   },[]);
   useEffect(()=>{
+    if(!hydrated)return;
     try{localStorage.setItem("cultureNama.lightCity.v3",JSON.stringify({version:3,tiles,budget,month,tax,residents,history:history.slice(-20),completed} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
-  },[tiles,budget,month,tax,residents,history,completed]);
+  },[hydrated,tiles,budget,month,tax,residents,history,completed]);
   const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid);},[tiles,camera,zoom,hover,grid]);
   useEffect(()=>{render();},[render]);
   useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const observer=new ResizeObserver(()=>render());observer.observe(canvas);return()=>observer.disconnect();},[render]);
