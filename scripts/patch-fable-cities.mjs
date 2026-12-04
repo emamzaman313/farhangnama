@@ -116,6 +116,105 @@ await patchFile("src/main.js", (source) => {
   return next;
 });
 
+await patchFile("src/main.js", (source) => {
+  const start = source.indexOf("  // --- load modules in order ---");
+  const end = source.indexOf("  // An empty world has no city to look at.", start);
+  if (start < 0 || end < 0) {
+    if (source.includes("const criticalNames = new Set(['terrain', 'environment']);")) return source;
+    throw new Error("Could not locate the original module boot section for staged startup.");
+  }
+
+  const staged = `  // --- staged boot: show a live terrain scene before optional systems initialise ---
+  const list = [...MODULES].sort((a, b) => a.order - b.order).filter((m) => !config.focus || config.focus.includes(m.name));
+  const criticalNames = new Set(['terrain', 'environment']);
+  const critical = list.filter((entry) => criticalNames.has(entry.name));
+  const deferred = list.filter((entry) => !criticalNames.has(entry.name));
+
+  async function loadEntries(entries) {
+    for (const entry of entries) {
+      setLoading(0.35, \`Preparing \${entry.name}\`);
+      const t0 = performance.now();
+      try {
+        const mod = await entry.load();
+        ctx.modules[entry.name] = mod;
+        if (typeof mod.init === 'function') await mod.init(ctx);
+        if (typeof mod.update === 'function') {
+          const fn = (dt, elapsed) => mod.update(dt, elapsed);
+          fn.moduleName = entry.name;
+          engine.onUpdate(fn);
+        }
+        ctx.moduleStatus[entry.name] = { ok: true, ms: Math.round(performance.now() - t0) };
+        events.emit(\`module:ready:\${entry.name}\`, mod);
+      } catch (err) {
+        console.error(\`[main] module "\${entry.name}" failed to initialise\`, err);
+        ctx.moduleStatus[entry.name] = { ok: false, error: String(err && err.stack || err) };
+        debug.errors.push(\`module \${entry.name}: \${err && err.message}\`);
+      }
+    }
+  }
+
+  await loadEntries(critical);
+
+  // The world is now rendered and controllable. Load editor, simulation, traffic, effects,
+  // audio and interface systems after first entry, without blocking the loading overlay.
+`;
+  let next = source.slice(0, start) + staged + source.slice(end);
+
+  // Showcase execution is moved behind the first playable frame as well.
+  const showcaseStart = next.indexOf("  // --- module showcases");
+  const emptyWorld = next.indexOf("  // An empty world has no city to look at.", showcaseStart);
+  if (showcaseStart >= 0 && emptyWorld >= 0) {
+    next = next.slice(0, showcaseStart) + next.slice(emptyWorld);
+  }
+
+  // Remove the previous demo-city timer; it is now built after the deferred modules are ready.
+  const timerStart = next.indexOf("  if (demoCityBuilder) {");
+  if (timerStart >= 0) {
+    const timerEnd = next.indexOf("\\n  }\\n", timerStart);
+    if (timerEnd < 0) throw new Error("Could not locate previous deferred demo timer.");
+    next = next.slice(0, timerStart) + next.slice(timerEnd + 5);
+  }
+
+  const readyAnchor = "  events.emit('game:ready');\\n";
+  const deferredStart = `  setTimeout(() => {
+    (async () => {
+      await loadEntries(deferred);
+      events.emit('modules:ready');
+
+      if (config.showcase) {
+        const showcases = import.meta.glob('./modules/*/showcase.js');
+        for (const name of config.showcase) {
+          const key = \`./modules/\${name}/showcase.js\`;
+          try {
+            if (!showcases[key]) throw new Error(\`no showcase.js for module "\${name}"\`);
+            const mod = await showcases[key]();
+            await mod.showcase(ctx);
+            ctx.moduleStatus[\`showcase:\${name}\`] = { ok: true };
+          } catch (err) {
+            ctx.moduleStatus[\`showcase:\${name}\`] = { ok: false, error: String(err && err.stack || err) };
+            debug.errors.push(\`showcase \${name}: \${err && err.message}\`);
+          }
+        }
+      }
+
+      if (demoCityBuilder) {
+        setLoading(0.92, 'Finishing city');
+        await demoCityBuilder(ctx);
+        ctx.moduleStatus.demo = { ok: true };
+        debug.setCamera(config.cam, true) || debug.setCamera('city', true);
+        events.emit('demo:ready');
+      }
+    })().catch((err) => {
+      console.error('[main] deferred startup failed', err);
+      debug.errors.push('deferred startup: ' + (err && err.message));
+    });
+  }, 0);
+`;
+  if (next.includes(deferredStart.trim())) return next;
+  if (!next.includes(readyAnchor)) throw new Error("Could not find game:ready event for staged startup.");
+  return next.replace(readyAnchor, readyAnchor + deferredStart);
+});
+
 await patchFile("src/modules/registry.js", (source) => insertAfter(
   source,
   "export const MODULES = [\n",
