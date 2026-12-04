@@ -93,25 +93,7 @@ await patchFile("src/main.js", (source) => {
   next = replaceOnce(next, oldDemo, newDemo, "demo city startup block");
 
   const readyAnchor = "  events.emit('game:ready');\n";
-  const readyAddition = `  if (demoCityBuilder) {
-    // Yield to the browser so the first frame and controls are visible before expensive city
-    // generation/simulation begins. The build remains part of the same live world.
-    setTimeout(() => {
-      Promise.resolve()
-        .then(() => demoCityBuilder(ctx))
-        .then(() => {
-          ctx.moduleStatus.demo = { ok: true };
-          debug.setCamera(config.cam, true) || debug.setCamera('city', true);
-          events.emit('demo:ready');
-        })
-        .catch((err) => {
-          console.error('[main] demo city failed', err);
-          ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
-          debug.errors.push('demo: ' + (err && err.message));
-        });
-    }, 0);
-  }
-`;
+  const readyAddition = "";
   next = insertAfter(next, readyAnchor, readyAddition, "game ready event");
   return next;
 });
@@ -155,6 +137,16 @@ await patchFile("src/main.js", (source) => {
 
   await loadEntries(critical);
 
+  if (config.demo) {
+    try {
+      ({ buildDemoCity: demoCityBuilder } = await import('./demo/DemoCity.js'));
+    } catch (err) {
+      console.error('[main] demo city module failed to load', err);
+      ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
+      debug.errors.push('demo import: ' + (err && err.message));
+    }
+  }
+
   // The world is now rendered and controllable. Load editor, simulation, traffic, effects,
   // audio and interface systems after first entry, without blocking the loading overlay.
 `;
@@ -165,14 +157,6 @@ await patchFile("src/main.js", (source) => {
   const emptyWorld = next.indexOf("  // An empty world has no city to look at.", showcaseStart);
   if (showcaseStart >= 0 && emptyWorld >= 0) {
     next = next.slice(0, showcaseStart) + next.slice(emptyWorld);
-  }
-
-  // Remove the previous demo-city timer; it is now built after the deferred modules are ready.
-  const timerStart = next.indexOf("  if (demoCityBuilder) {");
-  if (timerStart >= 0) {
-    const timerEnd = next.indexOf("\n  }\n", timerStart);
-    if (timerEnd < 0) throw new Error("Could not locate previous deferred demo timer.");
-    next = next.slice(0, timerStart) + next.slice(timerEnd + 5);
   }
 
   const readyAnchor = "  events.emit('game:ready');\\n";
