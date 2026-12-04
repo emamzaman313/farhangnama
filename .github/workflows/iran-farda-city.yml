@@ -38,8 +38,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install CultureNama dependencies
-        run: npm ci
+      - name: Install CultureNama dependencies (sync lockfile)
+        run: npm install --no-audit --no-fund
       - name: Build original Fable Cities and CultureNama
         run: npm run build
       - name: TypeScript validation
