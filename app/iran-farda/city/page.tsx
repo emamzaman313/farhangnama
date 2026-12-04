@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "نسخه اصلی و متن‌باز Fable Cities در کارگاه سه‌بعدی ایرانِ فردا.",
 };
 
+const GAME_URL = "/iran-farda-city/index.html?demo=1&menu=0";
+
 export default function IranFardaCityPage() {
   return (
     <main className={styles.page}>
@@ -26,13 +28,13 @@ export default function IranFardaCityPage() {
             <strong>Fable Cities · سورس اصلی</strong>
             <span>اجرای محلی کد اصلی در فرهنگ‌نما؛ بافت‌های حجیم از میزبان رسمی پروژه بارگذاری می‌شوند.</span>
           </div>
-          <a href="/iran-farda-city/" target="_blank" rel="noreferrer">
+          <a href={GAME_URL} target="_blank" rel="noreferrer">
             <Maximize2 size={15}/> اجرای تمام‌صفحه
           </a>
         </div>
         <iframe
           className={styles.game}
-          src="/iran-farda-city/"
+          src={GAME_URL}
           title="Fable Cities — بازی اصلی شهرسازی سه‌بعدی"
           loading="eager"
           allow="fullscreen; autoplay"
