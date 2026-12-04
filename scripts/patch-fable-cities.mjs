@@ -170,9 +170,9 @@ await patchFile("src/main.js", (source) => {
   // Remove the previous demo-city timer; it is now built after the deferred modules are ready.
   const timerStart = next.indexOf("  if (demoCityBuilder) {");
   if (timerStart >= 0) {
-    const timerEnd = next.indexOf("\\n  }\\n", timerStart);
-    if (timerEnd < 0) throw new Error("Could not locate previous deferred demo timer.");
-    next = next.slice(0, timerStart) + next.slice(timerEnd + 5);
+    const timerEnd = next.indexOf("  return next;", timerStart);
+    if (timerEnd < 0) throw new Error("Could not locate the end of the previous main.js patch.");
+    next = next.slice(0, timerStart) + next.slice(timerEnd);
   }
 
   const readyAnchor = "  events.emit('game:ready');\\n";
