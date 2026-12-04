@@ -21,9 +21,21 @@
 - `20261204012317_iran_farda_rls_policy_overlap` — یکپارچه‌سازی سیاست‌های SELECT نقش authenticated با حفظ سیاست anon؛ هشدارهای هم‌پوشانی جدید ماژول حذف شد.
 - آزمون تراکنشی عضویت، ویرایش/ثبت نسخه، انتشار توسط مدیر و خواندن عمومی با `ROLLBACK` انجام شد؛ هیچ دادهٔ آزمایشی باقی نماند.
 
-## وضعیت Preview
-- آخرین commit قبل از اصلاح سیاست SELECT: `16235bc35f93c47dc137c0db703a232aadf98bed` (در ادامه با commit هم‌ترازسازی فایل مهاجرت ثبت می‌شود).
-- Preview پایدار: از شاخهٔ `feature/iran-farda-phase-1`؛ آخرین URL پس از ثبت commit جدید در پیوند PR به‌روزرسانی می‌شود.
+## وضعیت مخزن و بازبینی
+- شاخه: `feature/iran-farda-phase-1`
+- Pull Request: [#5 — افزودن هستهٔ فاز اول ایرانِ فردا](https://github.com/emamzaman313/farhangnama/pull/5)، وضعیت Draft و هنوز ادغام‌نشده.
+- آخرین commit ثبت‌شده هنگام ایجاد PR: `2a7167e7e77ceb85f77346abec58719399b6de9e`.
+- Preview پایدار شاخه: https://farhangnama-git-feature-iran-farda-phase-1-mamadsokhari86-7102.vercel.app
+- این تغییرات هنوز روی `main` یا دامنهٔ Production اعمال نشده‌اند.
+
+## نتایج آزمون واقعی
+- Build نسخهٔ Preview با وضعیت READY.
+- پاسخ HTTP 200 در مسیرهای `/iran-farda`، `/iran-farda/map`، `/iran-farda/ideas`، `/iran-farda/ideas/new`، `/iran-farda/ideas/[id]`، `/iran-farda/profile`، `/iran-farda/admin` و فایل `/data/iran-provinces.json`.
+- دادهٔ مرز ۳۱ استان با موفقیت از مسیر عمومی بارگذاری شد.
+- RLS فعال در چهار جدول جدید؛ نقش anon بدون خطا دادهٔ عمومی را می‌خواند و برای محتوای خصوصی/کاربر احرازنشده داده‌ای دریافت نمی‌کند.
+- آزمون تراکنشی با حساب عضو و مدیر: ساخت ایده، ویرایش و snapshot نسخه، انتشار با مدیر، و خواندن عمومی؛ کل آزمون در پایان با `ROLLBACK` بسته شد و شمارندهٔ هر چهار جدول صفر ماند.
+- هشدارهای multiple permissive جدید ماژول با مهاجرت سوم حذف شدند؛ شمار آن‌ها در Supabase از ۲۳ به ۱۹ برگشت. ۱۹ هشدار باقیمانده مربوط به بخش‌های پیشین فرهنگ‌نماست.
+- هشدارهای امنیتی مربوط به RPCهای SECURITY DEFINER عمومی و Leaked Password Protection از قبل در پروژه وجود داشته‌اند؛ در این فاز تغییر نکرده‌اند.
 
 ## مسیرهای فاز اول
 - `/iran-farda`
