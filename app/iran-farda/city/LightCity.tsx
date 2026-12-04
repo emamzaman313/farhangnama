@@ -194,7 +194,9 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
   const dpr=Math.min(window.devicePixelRatio||1,0.82+quality*0.058), pw=Math.round(width*dpr), ph=Math.round(height*dpr);
   if (canvas.width!==pw || canvas.height!==ph) { canvas.width=pw; canvas.height=ph; }
   const ctx=canvas.getContext("2d",{alpha:false}); if(!ctx)return;
-  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle="#b9d6c5"; ctx.fillRect(0,0,width,height);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const sky=ctx.createLinearGradient(0,0,0,height);sky.addColorStop(0,"#a9c8bd");sky.addColorStop(.52,"#c4d7bd");sky.addColorStop(1,"#d7d8b8");ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
+  const haze=ctx.createRadialGradient(width*.52,height*.38,10,width*.52,height*.38,Math.max(width,height)*.72);haze.addColorStop(0,"rgba(255,244,208,.16)");haze.addColorStop(1,"rgba(18,53,43,.12)");ctx.fillStyle=haze;ctx.fillRect(0,0,width,height);
   ctx.save(); ctx.translate(width/2+camera.x,height/2+camera.y); ctx.scale(zoom,zoom);
   const minX=(-width/2-camera.x)/zoom-TW,maxX=(width/2-camera.x)/zoom+TW;
   const minY=(-height/2-camera.y)/zoom-TH-70,maxY=(height/2-camera.y)/zoom+TH+70;
@@ -202,12 +204,20 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     const y=sum-x,cx=(x-y)*TW/2,cy=(x+y)*TH/2;
     if(cx<minX||cx>maxX||cy<minY||cy>maxY)continue;
     const kind=tiles[keyOf(x,y)];
-    const base=kind==="road"?"#596c70":(x+y)%2?"#91b78c":"#9bc194";
+    const base=kind==="road"?"#4d6263":(x+y)%2?"#86ad83":"#91b78a";
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
-    polygon(ctx,pts,base,grid?"#709c79":undefined);
-    if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.lineDashOffset=quality>=3?-(time/90)%9:0;ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;if(quality>=3){ctx.fillStyle="#f5e5a5";ctx.beginPath();ctx.arc(cx+Math.sin(time/500+x)*9,cy,1.3,0,Math.PI*2);ctx.fill();}}
-    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time,workforce[keyOf(x,y)]||0,quality);
-    else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
+    polygon(ctx,pts,base,grid?"rgba(45,91,67,.34)":undefined);
+    if(kind==="road"){
+      ctx.strokeStyle="rgba(226,220,184,.68)";ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(cx-24,cy);ctx.lineTo(cx,cy+12);ctx.lineTo(cx+24,cy);ctx.stroke();
+      ctx.strokeStyle="rgba(20,43,43,.25)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-24,cy+2);ctx.lineTo(cx,cy+14);ctx.lineTo(cx+24,cy+2);ctx.stroke();
+      ctx.strokeStyle="#e9dfb8";ctx.lineWidth=1.15;ctx.setLineDash([4,5]);ctx.lineDashOffset=quality>=3?-(time/90)%9:0;ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;
+      if(quality>=3){ctx.fillStyle="#ffe7a2";ctx.beginPath();ctx.arc(cx+Math.sin(time/500+x)*9,cy,1.35,0,Math.PI*2);ctx.fill();}
+      if(quality>=6&&((x*3+y*5)%4===0)){const travel=(time/950+x*17+y*11)%34-17,dir=((x+y)%2)?1:-1;ctx.save();ctx.translate(cx+travel,cy+dir*2);ctx.rotate(dir*.08);ctx.fillStyle="rgba(8,27,27,.28)";ctx.beginPath();ctx.ellipse(1,3,5,2,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=(x+y)%3===0?"#d5a35b":(x+y)%3===1?"#dce4dc":"#6c8c91";ctx.beginPath();ctx.roundRect(-4,-2,8,4,1.2);ctx.fill();ctx.fillStyle="#fff0b9";ctx.fillRect(-3,-1,2,1);ctx.fillRect(2,-1,1,1);ctx.restore();}
+    } else {
+      if(quality>=3){ctx.save();ctx.globalAlpha=.12;ctx.strokeStyle="#f5f0d7";ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(cx-13,cy);ctx.lineTo(cx,cy+6.5);ctx.lineTo(cx+13,cy);ctx.stroke();ctx.restore();}
+      if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time,workforce[keyOf(x,y)]||0,quality);
+      else {const seed=(x*17+y*31)%13;if(seed===0||seed===4){ctx.fillStyle=seed===0?"#477d55":"#67985c";ctx.beginPath();ctx.arc(cx+(seed-5)*1.1,cy-3,2.1,0,Math.PI*2);ctx.fill();ctx.fillStyle="#b4c982";ctx.beginPath();ctx.arc(cx+(seed-5)*1.1-1,cy-4,.8,0,Math.PI*2);ctx.fill();}if(quality>=7&&(x*11+y*7)%29===0){ctx.strokeStyle="rgba(238,222,174,.55)";ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(cx-4,cy);ctx.lineTo(cx,cy-2);ctx.lineTo(cx+4,cy);ctx.stroke();}}
+    }
     if(selectedBuilding===keyOf(x,y))polygon(ctx,pts,"rgba(255,210,90,.18)","#f0b83f");
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
   }
