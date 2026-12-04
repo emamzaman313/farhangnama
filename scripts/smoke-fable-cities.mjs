@@ -88,7 +88,7 @@ try {
   // Verify every deferred gameplay subsystem after the first playable frame; this route
   // intentionally skips the expensive automatic showcase-city simulation.
   const requiredModules = [
-    "menu", "roads", "zoning", "buildings", "props", "traffic",
+    "terrain", "perfguard", "roads", "zoning", "buildings", "props", "traffic",
     "effects", "simulation", "tools", "ui", "audio",
   ];
   await frame.waitForFunction(
@@ -100,7 +100,7 @@ try {
     requiredModules,
   );
 
-  // Sample a sustained run after all systems and the showcase city are live.
+  // Sample a sustained run after all gameplay systems are initialised. The menu is intentionally disabled on this direct-entry route, and the demo city is intentionally skipped.
   const firstFrame = await frame.evaluate(() => window.__game.stats().frame);
   await frame.waitForFunction(
     (startFrame) => window.__game.stats().frame >= startFrame + 120,
