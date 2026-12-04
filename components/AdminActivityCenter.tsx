@@ -229,7 +229,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
     if (canQuestionWork) {
       const { data, error: questionLoadError } = await supabase.from("community_questions")
         .select("id,title,body,category_id,visibility,share_consent,status,created_at,is_published,published_question,published_answer_short,published_answer,sources")
-        .not("status", "in", "(answered,resolved,closed,spam)")
+        .not("status", "in", '("answered","resolved","closed","spam")')
         .order("created_at", { ascending: false }).limit(50);
       if (!questionLoadError) setQuestions((data || []) as QuestionRow[]);
       else setQuestions([]);
