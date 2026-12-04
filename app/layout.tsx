@@ -5,6 +5,7 @@ import { MusicDock } from "@/components/MusicDock";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 import "./member-hub.css";
+import "./admin/activity-center.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://farhangnama.vercel.app"),
