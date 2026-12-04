@@ -209,4 +209,26 @@ await patchFile("src/modules/registry.js", (source) => insertAfter(
   "src/modules/registry.js",
 ));
 
+await patchFile("src/core/Engine.js", (source) => {
+  let next = insertAfter(
+    source,
+    "    this._registeredList = new Set();\n",
+    "    this._envSpecDirty = true;\n",
+    "Engine environment-material cache state",
+  );
+  next = insertAfter(
+    next,
+    "    this._registeredList.add(material);\n",
+    "    this._envSpecDirty = true;\n",
+    "Engine material registration dirty flag",
+  );
+  const refreshEnd = "      if (u.value !== v) u.value = v;\n    }\n  }\n  setFog(color, density) {";
+  const refreshReplacement = "      if (u.value !== v) u.value = v;\n    }\n    this._envSpecDirty = false;\n  }\n  setFog(color, density) {";
+  next = replaceOnce(next, refreshEnd, refreshReplacement, "Engine environment-material refresh end");
+  const oldTick = "    if (this._materialsDirty || this.frame % 180 === 0) this._scanMaterials();\n    this._refreshEnvSpec();";
+  const newTick = "    // Explicit registrations mark the material cache dirty. Keep a slower safety sweep for\n    // dynamically-added scene objects, and refresh environment uniforms only when needed.\n    if (this._materialsDirty || this.frame % 600 === 0) this._scanMaterials();\n    if (this._envSpecDirty || this.frame % 120 === 0) this._refreshEnvSpec();";
+  next = replaceOnce(next, oldTick, newTick, "Engine per-frame material maintenance");
+  return next;
+});
+
 console.log("Applied idempotent Fable Cities hardware-quality, early perfguard, and deferred demo-city startup patches.");
