@@ -178,7 +178,7 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle="#b9d6c5"; ctx.fillRect(0,0,width,height);
   ctx.save(); ctx.translate(width/2+camera.x,height/2+camera.y); ctx.scale(zoom,zoom);
   const minX=(-width/2-camera.x)/zoom-TW,maxX=(width/2-camera.x)/zoom+TW;
-  const minY=(-height/2-camera.y)/zoom-TH-28,maxY=(height/2-camera.y)/zoom+TH+28;
+  const minY=(-height/2-camera.y)/zoom-TH-70,maxY=(height/2-camera.y)/zoom+TH+70;
   for(let sum=0;sum<=(SIZE-1)*2;sum++) for(let x=Math.max(0,sum-SIZE+1);x<=Math.min(SIZE-1,sum);x++){
     const y=sum-x,cx=(x-y)*TW/2,cy=(x+y)*TH/2;
     if(cx<minX||cx>maxX||cy<minY||cy>maxY)continue;
@@ -292,6 +292,7 @@ export default function LightCity() {
   const claim=(id:string,reward:number)=>{if(completed.includes(id))return;setCompleted(v=>[...v,id]);setBudget(v=>v+reward);setNotice("جایزهٔ مأموریت دریافت شد: "+fa(reward)+" تومان.");};
   const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
   const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(3.2,Number((v+delta).toFixed(2)))));
+  const onWheel=(e:React.WheelEvent<HTMLCanvasElement>)=>{e.preventDefault();const rect=e.currentTarget.getBoundingClientRect(),qx=e.clientX-rect.left-rect.width/2,qy=e.clientY-rect.top-rect.height/2,factor=e.deltaY<0?1.12:.89;setZoom(current=>{const next=Math.max(.55,Math.min(3.2,Number((current*factor).toFixed(2)))),ratio=next/current;setCamera(prev=>({x:qx-(qx-prev.x)*ratio,y:qy-(qy-prev.y)*ratio}));return next;});};
   const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
   const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3&&d.version!==4)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
   const unlocked=missions.filter(m=>m.progress>=m.target&&!m.done).length;
@@ -337,7 +338,7 @@ export default function LightCity() {
         </aside>
         <div className={styles.mapWrap}>
           <div className={styles.mapHud}><span><span className={styles.liveDot}/> شهر فعال · {fa(Object.keys(tiles).length)} قطعه · {zoom>=1.55?"نمای معماری دقیق":zoom>=1.15?"نمای نزدیک":"نمای شهر"}</span><div><button aria-label="کوچک‌نمایی" onClick={()=>zoomBy(-.1)}><Minus size={15}/></button><b>{fa(zoom*100)}٪{zoom>=1.55?" · جزئیات":""}</b><button aria-label="بزرگ‌نمایی" onClick={()=>zoomBy(.1)}><Plus size={15}/></button><button aria-label="بازنشانی دید" onClick={()=>{setCamera({x:0,y:-8});setZoom(1);}}><RotateCcw size={14}/></button></div></div>
-          <canvas ref={canvasRef} className={styles.canvas} data-testid="light-city-canvas" aria-label="نقشهٔ تعاملی شهر؛ برای ساخت‌وساز روی قطعات زمین کلیک کن" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={()=>{drag.current=null;}} onPointerLeave={()=>setHover(null)}/>
+          <canvas ref={canvasRef} className={styles.canvas} data-testid="light-city-canvas" aria-label="نقشهٔ تعاملی شهر؛ برای ساخت‌وساز روی قطعات زمین کلیک کن" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={()=>{drag.current=null;}} onPointerLeave={()=>setHover(null)} onWheel={onWheel}/>
           <div className={styles.mapLegend}><span><i className={styles.legendRoad}/>خیابان</span><span><i className={styles.legendHome}/>مسکونی</span><span><i className={styles.legendShop}/>تجاری</span><span><i className={styles.legendPark}/>پارک</span></div>
           <div className={styles.mapActions}><button onClick={undo} disabled={!history.length}><Undo2 size={15}/> بازگشت</button><button onClick={()=>setGrid(v=>!v)}><ShieldCheck size={15}/>{grid?"خطوط زمین روشن":"خطوط زمین خاموش"}</button></div>
         </div>
