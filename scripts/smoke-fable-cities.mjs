@@ -82,8 +82,8 @@ try {
     throw error;
   }
 
-  // Entry readiness is intentionally earlier than the full demo-city build. Wait for every
-  // deferred subsystem and the completed showcase city before judging runtime health.
+  // Verify every deferred gameplay subsystem after the first playable frame; this route
+  // intentionally skips the expensive automatic showcase-city simulation.
   const requiredModules = [
     "menu", "roads", "zoning", "buildings", "props", "traffic",
     "effects", "simulation", "tools", "ui", "audio",
@@ -91,8 +91,7 @@ try {
   await frame.waitForFunction(
     (required) => {
       const status = window.__game && window.__game.moduleStatus;
-      return !!status && required.every((name) => status[name]) &&
-        status.demo && status.demo.ok === true;
+      return !!status && required.every((name) => status[name]);
     },
     { timeout: 300000, polling: 500 },
     requiredModules,
