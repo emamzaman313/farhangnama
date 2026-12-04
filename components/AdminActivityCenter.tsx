@@ -162,6 +162,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
   const [permissions, setPermissions] = useState<string[]>([]);
   const [permissionReady, setPermissionReady] = useState(false);
   const [databaseAuditAccess, setDatabaseAuditAccess] = useState(false);
+  const [isSiteOwner, setIsSiteOwner] = useState(false);
   const [logs, setLogs] = useState<ActivityRow[]>([]);
   const [people, setPeople] = useState<Record<string, string>>({});
   const [roleNames, setRoleNames] = useState<Record<string, string>>({});
@@ -199,7 +200,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
   const isAdmin = role === "admin";
   const canAudit = isAdmin || databaseAuditAccess || permissions.some((item) => item.startsWith("audit_log.view [global]"));
   const canQuestionWork = isAdmin || ["question.assign", "question.view_assigned", "question.answer_draft"].some((code) => permissions.some((item) => item.startsWith(code + " [")));
-  const canApprovePolls = isAdmin || permissions.some((item) => item.startsWith("poll.approve ["));
+  const canApprovePolls = isSiteOwner || permissions.some((item) => item.startsWith("poll.approve ["));
   const canAssign = isAdmin || permissions.some((item) => item.startsWith("question.assign ["));
   const canPublishAnswer = isAdmin || permissions.some((item) => item.startsWith("question.publish [global]"));
 
@@ -215,8 +216,9 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
     }
     void Promise.all([
       supabase.rpc("get_my_role_appointments"),
-      supabase.rpc("can_view_activity_center")
-    ]).then(([appointments, accessResult]) => {
+      supabase.rpc("can_view_activity_center"),
+      supabase.rpc("is_site_superadmin")
+    ]).then(([appointments, accessResult, ownerResult]) => {
       if (!alive) return;
       if (appointments.error) setPermissions([]);
       else {
@@ -224,6 +226,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
         setPermissions(rows.flatMap((row) => (row.permission_list || "").split(", ").filter(Boolean)));
       }
       setDatabaseAuditAccess(accessResult.data === true);
+      setIsSiteOwner(!ownerResult.error && ownerResult.data === true);
       setPermissionReady(true);
     });
     return () => { alive = false; };
