@@ -6,6 +6,12 @@ on:
     paths:
       - "experiments/iran-farda-city/**"
       - ".github/workflows/iran-farda-city.yml"
+  pull_request:
+    branches:
+      - feature/iran-farda-phase-1
+    paths:
+      - "experiments/iran-farda-city/**"
+      - ".github/workflows/iran-farda-city.yml"
   workflow_dispatch:
 jobs:
   build:
