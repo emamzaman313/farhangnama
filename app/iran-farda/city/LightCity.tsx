@@ -113,11 +113,11 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     ctx.restore();return;
   }
   const [leftColor,rightColor,roofColor]=colors[kind];
-  const base=y-3,detail=zoom>=1.18,ultra=zoom>=1.72;
+  const base=y-3,detail=zoom>=1.18,ultra=zoom>=1.72,superDetail=zoom>=2.45;
   const block=(cx:number,cy:number,w:number,h:number,l:string,r:string,top:string)=>{
-    polygon(ctx,[{x:cx-w/2,y:cy},{x:cx-w/2,y:cy-h},{x:cx,y:cy-h-7},{x:cx,y:cy+6}],l);
-    polygon(ctx,[{x:cx,y:cy-h-7},{x:cx+w/2,y:cy-h},{x:cx+w/2,y:cy},{x:cx,y:cy+6}],r);
-    polygon(ctx,[{x:cx-w/2,y:cy-h},{x:cx,y:cy-h-7},{x:cx+w/2,y:cy-h},{x:cx,y:cy-h+7}],top);
+    polygon(ctx,[{x:cx-w/2,y:cy},{x:cx-w/2,y:cy-h},{x:cx,y:cy-h-7},{x:cx,y:cy+6}],l,"rgba(42,49,39,.32)");
+    polygon(ctx,[{x:cx,y:cy-h-7},{x:cx+w/2,y:cy-h},{x:cx+w/2,y:cy},{x:cx,y:cy+6}],r,"rgba(42,49,39,.38)");
+    polygon(ctx,[{x:cx-w/2,y:cy-h},{x:cx,y:cy-h-7},{x:cx+w/2,y:cy-h},{x:cx,y:cy-h+7}],top,"rgba(255,246,216,.55)");
   };
   if(kind==="palace"){
     block(x,y-2,38,19,"#c49b58","#9d7542","#f2d89b");block(x,y-8,19,31,"#dfbd78","#b58c50","#fff0c0");
@@ -169,10 +169,15 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     }
   }
   if(detail){
+    if(kind==="palace"){ctx.strokeStyle="#f8e6b2";ctx.lineWidth=1;for(let i=-2;i<=2;i++){const px=x+i*7;ctx.beginPath();ctx.moveTo(px,base-5);ctx.lineTo(px,base-15);ctx.stroke();ctx.beginPath();ctx.arc(px,base-15,2.2,Math.PI,0);ctx.stroke();}ctx.strokeStyle="#bd914e";ctx.beginPath();ctx.moveTo(x-17,base-23);ctx.lineTo(x+17,base-23);ctx.stroke();}
+    if(kind==="mosque"){ctx.strokeStyle="#f1dfaa";ctx.lineWidth=.8;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(x+i*3,y-21);ctx.lineTo(x+i*3*.35,y-38);ctx.stroke();}ctx.fillStyle="#f6e5b7";ctx.fillRect(x-2,y-31,4,2);}
+    if(kind==="castle"){ctx.strokeStyle="#d8cbb1";ctx.lineWidth=.7;for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(x+i*5,base-5);ctx.lineTo(x+i*5,base-14);ctx.stroke();}}
+    if(kind==="tower"||kind==="hotel"){ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x-7,base-34);ctx.lineTo(x-7,base-7);ctx.stroke();ctx.beginPath();ctx.moveTo(x+6,base-34);ctx.lineTo(x+6,base-7);ctx.stroke();}
     ctx.save();ctx.globalAlpha=.88;ctx.fillStyle="#fff0c9";const rows=ultra?4:2;
     for(let row=0;row<rows;row++){const yy=base-7-row*6;for(let col=0;col<3;col++){const xx=x-9+col*7;if(yy>base-38)ctx.fillRect(xx,yy,2.4,3.2);}}
     ctx.restore();ctx.strokeStyle="rgba(255,244,210,.62)";ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x-12,base+1);ctx.lineTo(x+12,base+1);ctx.stroke();
   }
+  if(superDetail){ctx.strokeStyle="rgba(255,242,205,.5)";ctx.lineWidth=.55;for(let row=0;row<4;row++){ctx.beginPath();ctx.moveTo(x-10,base-5-row*6);ctx.lineTo(x+10,base-5-row*6);ctx.stroke();}ctx.fillStyle="#f5e5bb";for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(x+i*4,base-2,1,0,Math.PI*2);ctx.fill();}}
   if(workers>0){for(let i=0;i<Math.min(3,workers);i++){const step=time/260+i*2.1,px=x-10+i*9+Math.sin(step)*2,py=base+5+Math.cos(step)*1.5;ctx.fillStyle=i%2?"#365f7d":"#a54f3b";ctx.beginPath();ctx.arc(px,py-5,1.8,0,Math.PI*2);ctx.fill();ctx.strokeStyle=i%2?"#365f7d":"#a54f3b";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,py-3);ctx.lineTo(px,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px-2,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();}}
   if(ultra){ctx.fillStyle="#f4d58c";ctx.fillRect(x-1,base-2,2,2);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(x+i*6,base-3);ctx.lineTo(x+i*6,base-7);ctx.stroke();}}
   const pulse=(Math.sin(time/420+x*.18+y*.12)+1)/2;
@@ -277,7 +282,7 @@ export default function LightCity() {
     try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
   },[hydrated,tiles,budget,month,tax,residents,history,completed,workforce]);
-  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now(),workforce);},[tiles,camera,zoom,hover,grid,viewportVersion]);
+  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now(),workforce);},[tiles,camera,zoom,hover,grid,viewportVersion,workforce]);
   useEffect(()=>{renderRef.current=render;render();},[render]);
   useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==="visible")renderRef.current();},180);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const handleResize=()=>setViewportVersion(v=>v+1);window.addEventListener("resize",handleResize,{passive:true});return()=>window.removeEventListener("resize",handleResize);},[]);
