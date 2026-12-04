@@ -108,7 +108,7 @@ await patchFile("src/main.js", (source) => {
 
   const staged = `  // --- staged boot: show a live terrain scene before optional systems initialise ---
   const list = [...MODULES].sort((a, b) => a.order - b.order).filter((m) => !config.focus || config.focus.includes(m.name));
-  const criticalNames = new Set(['terrain', 'environment']);
+  const criticalNames = new Set(['terrain']);
   const critical = list.filter((entry) => criticalNames.has(entry.name));
   const deferred = list.filter((entry) => !criticalNames.has(entry.name));
 
@@ -328,5 +328,12 @@ await patchFile("src/core/Engine.js", (source) => {
   next = replaceOnce(next, oldTick, newTick, "Engine per-frame material maintenance");
   return next;
 });
+
+await patchFile("src/main.js", (source) => replaceOnce(
+  source,
+  "if (!config.demo && !config.showcase) {",
+  "if (!config.demo && !config.showcase && !(config.params && config.params.has('cam'))) {",
+  "skip expensive buildable-start scan for pinned camera",
+));
 
 console.log("Applied idempotent Fable Cities hardware-quality, early perfguard, and deferred demo-city startup patches.");
