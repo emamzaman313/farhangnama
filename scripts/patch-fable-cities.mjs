@@ -92,7 +92,7 @@ await patchFile("src/main.js", (source) => {
 `;
   next = replaceOnce(next, oldDemo, newDemo, "demo city startup block");
 
-  const readyAnchor = "  events.emit('game:ready');\n";
+  const readyAnchor = "  events.emit('game:ready');";
   const readyAddition = "";
   next = insertAfter(next, readyAnchor, readyAddition, "game ready event");
   return next;
@@ -196,7 +196,7 @@ await patchFile("src/main.js", (source) => {
 `;
   if (next.includes(deferredStart.trim())) return next;
   if (!next.includes(readyAnchor)) throw new Error("Could not find game:ready event for staged startup.");
-  return next.replace(readyAnchor, readyAnchor + deferredStart);
+  return next.replace(readyAnchor, readyAnchor + "\n" + deferredStart);
 });
 
 await patchFile("src/modules/registry.js", (source) => insertAfter(
