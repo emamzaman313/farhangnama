@@ -114,6 +114,9 @@ await patchFile("src/main.js", (source) => {
 
   async function loadEntries(entries) {
     for (const entry of entries) {
+      // Yield a frame between module initialisers so input and rendering stay responsive.
+      // This changes scheduling only; visual quality, geometry, shadows and effects stay intact.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
       setLoading(0.35, \`Preparing \${entry.name}\`);
       const t0 = performance.now();
       try {
