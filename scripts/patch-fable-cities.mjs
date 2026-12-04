@@ -14,7 +14,7 @@ async function patchFile(relativePath, transform) {
 function insertAfter(source, anchor, addition, label) {
   if (source.includes(addition.trim())) return source;
   if (!source.includes(anchor)) {
-    throw new Error(`Fable Cities integration patch could not find expected anchor in ${label}; review the pinned upstream revision before continuing.`);
+    throw new Error("Fable Cities integration patch could not find expected anchor in " + label + "; review the pinned upstream revision before continuing.");
   }
   return source.replace(anchor, anchor + addition);
 }
@@ -23,7 +23,7 @@ function replaceOnce(source, before, after, label) {
   if (source.includes(after.trim())) return source;
   const first = source.indexOf(before);
   if (first < 0 || source.indexOf(before, first + before.length) >= 0) {
-    throw new Error(`Fable Cities integration patch could not uniquely locate ${label}; review the pinned upstream revision before continuing.`);
+    throw new Error("Fable Cities integration patch could not uniquely locate " + label + "; review the pinned upstream revision before continuing.");
   }
   return source.slice(0, first) + after + source.slice(first + before.length);
 }
@@ -84,7 +84,7 @@ await patchFile("src/main.js", (source) => {
     } catch (err) {
       console.error('[main] demo city module failed to load', err);
       ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
-      debug.errors.push(`demo import: ${err && err.message}`);
+      debug.errors.push('demo import: ' + (err && err.message));
     }
   }
 `;
@@ -105,7 +105,7 @@ await patchFile("src/main.js", (source) => {
         .catch((err) => {
           console.error('[main] demo city failed', err);
           ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
-          debug.errors.push(`demo: ${err && err.message}`);
+          debug.errors.push('demo: ' + (err && err.message));
         });
     }, 0);
   }
