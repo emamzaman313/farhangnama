@@ -6,7 +6,7 @@ import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "آرمان‌شهر ایران آینده | فرهنگ‌نما",
-  description: "شهرساز سبک ایرانِ فردا؛ ساخت شهر، مدیریت اقتصاد، خدمات عمومی و توسعهٔ پایدار.",
+  description: "شهرساز سبک ایرانِ فردا؛ ساخت شهر، رشد جمعیت، اقتصاد، امنیت، حمل‌ونقل و توسعهٔ پایدار.",
 };
 
 export default function IranFardaCityPage() {
