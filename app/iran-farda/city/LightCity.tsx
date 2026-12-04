@@ -20,7 +20,7 @@ type CityStats = {
   population: number; jobs: number; happiness: number; health: number;
   education: number; green: number; pollution: number; electricity: number; waterSupply: number;
 };
-type SaveData = { version: 2; tiles: TileMap; budget: number; month: number; tax: number; history: TileMap[] };
+type SaveData = { version: 2; tiles: TileMap; budget: number; month: number; tax: number; history: TileMap[]; completed?: string[] };
 
 const SIZE = 26, TW = 52, TH = 26;
 const COST: Record<Kind, number> = {
@@ -164,14 +164,14 @@ export default function LightCity() {
   useEffect(()=>{
     try{
       const raw=localStorage.getItem("cultureNama.lightCity.v2");
-      if(raw){const d=JSON.parse(raw) as SaveData;if(d.version===2&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setHistory(d.history||[]);}}
+      if(raw){const d=JSON.parse(raw) as SaveData;if(d.version===2&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setHistory(d.history||[]);setCompleted(d.completed||[]);}}
       else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles)setTiles(d.tiles);if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
     }catch{/* damaged local save: start fresh */}
   },[]);
   useEffect(()=>{
-    try{localStorage.setItem("cultureNama.lightCity.v2",JSON.stringify({version:2,tiles,budget,month,tax,history:history.slice(-20)} satisfies SaveData));setSaved(true);}
+    try{localStorage.setItem("cultureNama.lightCity.v2",JSON.stringify({version:2,tiles,budget,month,tax,history:history.slice(-20),completed} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
-  },[tiles,budget,month,tax,history]);
+  },[tiles,budget,month,tax,history,completed]);
   const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid);},[tiles,camera,zoom,hover,grid]);
   useEffect(()=>{render();},[render]);
   useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const observer=new ResizeObserver(()=>render());observer.observe(canvas);return()=>observer.disconnect();},[render]);
@@ -206,8 +206,8 @@ export default function LightCity() {
   const claim=(id:string,reward:number)=>{if(completed.includes(id))return;setCompleted(v=>[...v,id]);setBudget(v=>v+reward);setNotice("جایزهٔ مأموریت دریافت شد: "+fa(reward)+" تومان.");};
   const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setHistory([]);setCompleted([]);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
   const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(1.7,Number((v+delta).toFixed(2)))));
-  const exportCity=()=>{const data:SaveData={version:2,tiles,budget,month,tax,history:history.slice(-20)};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
-  const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if(d.version!==2||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setHistory(d.history||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
+  const exportCity=()=>{const data:SaveData={version:2,tiles,budget,month,tax,history:history.slice(-20),completed};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
+  const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if(d.version!==2||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setHistory(d.history||[]);setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
   const unlocked=missions.filter(m=>m.progress>=m.target&&!m.done).length;
 
   return (
