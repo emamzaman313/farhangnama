@@ -102,7 +102,7 @@ await patchFile("src/main.js", (source) => {
   const start = source.indexOf("  // --- load modules in order ---");
   const end = source.indexOf("  // An empty world has no city to look at.", start);
   if (start < 0 || end < 0) {
-    if (source.includes("const criticalNames = new Set(['terrain', 'environment']);")) return source;
+    if (source.includes("const criticalNames = new Set(['terrain']);")) return source;
     throw new Error("Could not locate the original module boot section for staged startup.");
   }
 
