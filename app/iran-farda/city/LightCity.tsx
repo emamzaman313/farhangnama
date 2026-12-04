@@ -63,6 +63,15 @@ function initialCity(): TileMap {
   return map;
 }
 
+function normalizeHistory(entries: (TileMap | CitySnapshot)[] | undefined, budget: number): CitySnapshot[] {
+  return (entries || []).map((entry) => {
+    const snapshot = entry as CitySnapshot;
+    return snapshot.tiles && typeof snapshot.budget === "number"
+      ? snapshot
+      : { tiles: entry as TileMap, budget };
+  });
+}
+
 function polygon(ctx: CanvasRenderingContext2D, points: Point[], fill: string, stroke?: string) {
   ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
@@ -178,7 +187,7 @@ export default function LightCity() {
   useEffect(()=>{
     try{
       const raw=localStorage.getItem("cultureNama.lightCity.v4") || localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
-      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory((d.history||[]).map((entry:TileMap|CitySnapshot)=>"tiles" in entry?entry:{tiles:entry,budget:d.budget}));setCompleted(d.completed||[]);}}
+      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);}}
       else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles){setTiles(d.tiles);setResidents(Object.values(d.tiles).filter((v:Kind)=>v==="home").length*18);}if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
     }catch{/* damaged local save: start fresh */}
     finally{setHydrated(true);}
