@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Maximize2, Sparkles } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -12,9 +11,7 @@ export const metadata: Metadata = {
 export default function IranFardaCityPage() {
   return (
     <main className={styles.page}>
-      <div className={styles.header}>
-        <SiteHeader compact onDonate={() => {}} onQr={() => {}} />
-      </div>
+      <div className={styles.header}><Link href="/" className={styles.brand}>فرهنگ‌نما <span>·</span> ایرانِ فردا</Link></div>
       <section className={styles.intro}>
         <Link href="/iran-farda" className={styles.back}><ArrowRight size={16}/> بازگشت به ایرانِ فردا</Link>
         <div className={styles.kicker}><Sparkles size={15}/> کارگاه ساخت آینده</div>
