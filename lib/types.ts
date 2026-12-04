@@ -42,6 +42,19 @@ export type SiteSettings = {
   music_enabled: boolean;
 };
 
+export type PrintSupportSnapshotItem = {
+  id: string;
+  code: string;
+  title: string;
+  item_type: "paper" | "banner";
+  size_label: string;
+  print_mode: "mono" | "color" | "full_color";
+  unit_label: string;
+  unit_price_toman: number;
+  quantity: number;
+  line_total_toman: number;
+};
+
 export type SupportRequest = {
   id: string;
   amount_toman: number;
@@ -49,6 +62,8 @@ export type SupportRequest = {
   message: string;
   transfer_reference: string;
   payment_status: "awaiting_transfer" | "under_review" | "confirmed" | "rejected";
+  items_snapshot?: PrintSupportSnapshotItem[] | null;
+  campaign_id?: string | null;
   created_at: string;
   profiles?: Pick<MemberProfile, "display_name"> | null;
 };

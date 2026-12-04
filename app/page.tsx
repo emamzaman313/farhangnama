@@ -148,7 +148,7 @@ export default function HomePage() {
   }, [loadFeed]);
 
   const requestSignIn = () => { window.location.href = "/login?mode=signup"; };
-  const openDonation = () => setDonationOpen(true);
+  const openDonation = () => { window.location.href = "/donate"; };
   const categories = useMemo(
     () => ["همهٔ روایت‌ها", ...Array.from(new Set(posts.map((post) => post.category).filter(Boolean)))],
     [posts],
