@@ -177,7 +177,7 @@ export default function LightCity() {
   const [history,setHistory]=useState<CitySnapshot[]>([]),[grid,setGrid]=useState(true),[activeTab,setActiveTab]=useState<"build"|"manage"|"missions">("build");
   const [completed,setCompleted]=useState<string[]>([]),[lastReport,setLastReport]=useState("شهر آمادهٔ توسعه است.");
   const drag=useRef<{x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
-  const [saved,setSaved]=useState(false),[hydrated,setHydrated]=useState(false);
+  const [saved,setSaved]=useState(false),[hydrated,setHydrated]=useState(false),[viewportVersion,setViewportVersion]=useState(0);
   const stats=useMemo(()=>calculateStats(tiles,tax,residents),[tiles,tax,residents]);
   const missions=useMemo(()=>MISSIONS.map(m=>({...m,progress:m.metric==="jobs"?Math.min(m.target,Math.floor(stats.jobs/22)):m.metric==="schools"?Math.min(m.target,stats.schools+stats.hospitals):Math.min(m.target,stats[m.metric] as number),done:completed.includes(m.id)})),[stats,completed]);
   const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5+stats.universities*85;
@@ -197,9 +197,9 @@ export default function LightCity() {
     try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
   },[hydrated,tiles,budget,month,tax,residents,history,completed]);
-  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid);},[tiles,camera,zoom,hover,grid]);
+  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid);},[tiles,camera,zoom,hover,grid,viewportVersion]);
   useEffect(()=>{render();},[render]);
-  useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const observer=new ResizeObserver(()=>render());observer.observe(canvas);return()=>observer.disconnect();},[render]);
+  useEffect(()=>{const handleResize=()=>setViewportVersion(v=>v+1);window.addEventListener("resize",handleResize,{passive:true});return()=>window.removeEventListener("resize",handleResize);},[]);
 
   const locate=(event:React.PointerEvent<HTMLCanvasElement>)=>{
     const rect=event.currentTarget.getBoundingClientRect();
@@ -220,7 +220,7 @@ export default function LightCity() {
     remember();setTiles(prev=>({...prev,[key]:tool as Kind}));setBudget(v=>v-cost);setNotice("ساختمان ساخته شد؛ شاخص‌های شهر به‌روز شدند.");
   };
   const onPointerDown=(e:React.PointerEvent<HTMLCanvasElement>)=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,cx:camera.x,cy:camera.y,moved:false};};
-  const onPointerMove=(e:React.PointerEvent<HTMLCanvasElement>)=>{const p=locate(e);setHover(p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE?p:null);if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.current.moved=true;if(drag.current.moved)setCamera({x:drag.current.cx+dx,y:drag.current.cy+dy});};
+  const onPointerMove=(e:React.PointerEvent<HTMLCanvasElement>)=>{const p=locate(e),nextHover=p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE?p:null;setHover(prev=>prev?.x===nextHover?.x&&prev?.y===nextHover?.y?prev:nextHover);if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.current.moved=true;if(drag.current.moved)setCamera({x:drag.current.cx+dx,y:drag.current.cy+dy});};
   const onPointerUp=(e:React.PointerEvent<HTMLCanvasElement>)=>{const d=drag.current;drag.current=null;if(d&&!d.moved)placeAt(locate(e));};
   const undo=()=>{if(!history.length){setNotice("تغییری برای بازگردانی وجود ندارد.");return;}const previous=history[history.length-1];setTiles(previous.tiles);setBudget(previous.budget);setHistory(v=>v.slice(0,-1));setNotice("آخرین تغییر شهر بازگردانی شد.");};
   const nextMonth=()=>{
