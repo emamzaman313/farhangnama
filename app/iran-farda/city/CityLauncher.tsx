@@ -82,6 +82,7 @@ export default function CityLauncher() {
   const [machine, setMachine] = useState<Machine | null>(null);
   const [quality, setQuality] = useState<Quality>("medium");
   const [started, setStarted] = useState(false);
+  const [autoGuard, setAutoGuard] = useState(false);
 
   useEffect(() => {
     const result = detectMachine();
@@ -94,7 +95,7 @@ export default function CityLauncher() {
 
   const gameUrl = useMemo(
     () => "/iran-farda-city/index.html?demo=0&menu=0&cam=city&quality=" + quality + "&perfguard=1",
-    [quality],
+    [quality, autoGuard],
   );
 
   function start() {
@@ -108,7 +109,7 @@ export default function CityLauncher() {
         <div className={styles.frameTop}>
           <div>
             <strong>Fable Cities · کیفیت {LABEL[quality]}</strong>
-            <span>محافظ عملکرد فعال است؛ در صورت فشار پایدار، تنظیمات زندهٔ گرافیک را برای روان‌تر شدن اجرا تعدیل می‌کند.</span>
+            <span>محافظ خودکار " + (autoGuard ? "روشن است و ممکن است کیفیت را کاهش دهد" : "خاموش است؛ کیفیت انتخابی تو ثابت می‌ماند") + "</span>
           </div>
           <button type="button" className={styles.changeQuality} onClick={() => setStarted(false)}>
             <RotateCcw size={15}/> تغییر کیفیت
@@ -163,6 +164,11 @@ export default function CityLauncher() {
           </button>
         ))}
       </div>
+
+      <label className={styles.guardToggle}>
+        <input type="checkbox" checked={autoGuard} onChange={(event) => setAutoGuard(event.target.checked)} />
+        اجازه بده در صورت افت فریم، بازی خودش کیفیت گرافیک را پایین بیاورد
+      </label>
 
       <div className={styles.setupActions}>
         <button type="button" className={styles.launchButton} data-testid="launch-city" onClick={start} disabled={!machine}>
