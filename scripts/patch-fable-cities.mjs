@@ -205,7 +205,7 @@ await patchFile("src/main.js", (source) => {
 
 await patchFile("src/modules/simulation/index.js", (source) => {
   const anchor = "  fastForward(gameSeconds) { api.tick(Math.round(gameSeconds / 60)); },\n";
-  const addition = \`  /** Same deterministic minute-by-minute simulation, but yield between batches so rendering and input stay responsive. */
+  const addition = `  /** Same deterministic minute-by-minute simulation, but yield between batches so rendering and input stay responsive. */
   async fastForwardBatched(gameSeconds, chunkMinutes = 720) {
     const total = Math.max(0, Math.round(gameSeconds / 60));
     const batchSize = Math.max(1, Math.floor(chunkMinutes));
@@ -227,7 +227,7 @@ await patchFile("src/modules/simulation/index.js", (source) => {
     if (report && report !== reportBefore) economy.notifyBudget(report);
     emitSimTick(true);
   },
-\`;
+`;
   return insertAfter(source, anchor, addition, "simulation batched fast-forward API");
 });
 
@@ -252,7 +252,7 @@ await patchFile("src/modules/buildings/index.js", (source) => {
     "buildings update batching guard",
   );
   const detailAnchor = "// ------------------------------------------------------------------------------------------------\n// detail streaming (LOD)\n";
-  const fn = \`async function fastForwardBatched(gameSeconds, stepsPerFrame = 12) {
+  const fn = `async function fastForwardBatched(gameSeconds, stepsPerFrame = 12) {
   if (!Number.isFinite(gameSeconds) || gameSeconds <= 0) return;
   const total = Math.min(gameSeconds, 400 * DAY);
   const batchSize = Math.max(1, Math.floor(stepsPerFrame));
@@ -283,7 +283,7 @@ await patchFile("src/modules/buildings/index.js", (source) => {
   } catch (err) { /* non-fatal shader warm-up */ }
 }
 
-\`;
+`;
   next = insertAfter(next, detailAnchor, fn, "buildings batched fast-forward implementation");
   return next;
 });
