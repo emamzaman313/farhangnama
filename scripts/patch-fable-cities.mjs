@@ -202,6 +202,104 @@ await patchFile("src/main.js", (source) => {
   return next.replace(readyAnchor, readyAnchor + "\n" + deferredStart);
 });
 
+
+await patchFile("src/modules/simulation/index.js", (source) => {
+  const anchor = "  fastForward(gameSeconds) { api.tick(Math.round(gameSeconds / 60)); },\n";
+  const addition = \`  /** Same deterministic minute-by-minute simulation, but yield between batches so rendering and input stay responsive. */
+  async fastForwardBatched(gameSeconds, chunkMinutes = 720) {
+    const total = Math.max(0, Math.round(gameSeconds / 60));
+    const batchSize = Math.max(1, Math.floor(chunkMinutes));
+    if (!total) return;
+    clock.resetPending();
+    const reportBefore = economy.lastBudget();
+    economy.quiet = true;
+    try {
+      for (let offset = 0; offset < total; offset += batchSize) {
+        const end = Math.min(total, offset + batchSize);
+        for (let i = offset; i < end; i++) { clock.advance(60); simMinute(true); }
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    } finally {
+      economy.quiet = false;
+      clock.resetPending();
+    }
+    const report = economy.lastBudget();
+    if (report && report !== reportBefore) economy.notifyBudget(report);
+    emitSimTick(true);
+  },
+\`;
+  return insertAfter(source, anchor, addition, "simulation batched fast-forward API");
+});
+
+await patchFile("src/modules/buildings/index.js", (source) => {
+  let next = insertAfter(
+    source,
+    "let bulk = false;\\n",
+    "let batching = false;\\n",
+    "buildings batched fast-forward state",
+  );
+  next = insertAfter(
+    next,
+    "    fastForward,\\n",
+    "    fastForwardBatched,\\n",
+    "buildings API",
+  );
+  const updateAnchor = "export function update(dt) {\\n  if (!ctxRef || !renderer) return;\\n";
+  next = insertAfter(
+    next,
+    updateAnchor,
+    "  if (batching) return;\\n",
+    "buildings update batching guard",
+  );
+  const detailAnchor = "// ------------------------------------------------------------------------------------------------\\n// detail streaming (LOD)\\n";
+  const fn = \`async function fastForwardBatched(gameSeconds, stepsPerFrame = 12) {
+  if (!Number.isFinite(gameSeconds) || gameSeconds <= 0) return;
+  const total = Math.min(gameSeconds, 400 * DAY);
+  const batchSize = Math.max(1, Math.floor(stepsPerFrame));
+  batching = true;
+  bulk = true;
+  try {
+    growthAcc += total;
+    let guard = 24 * 365;
+    let batch = 0;
+    while (growthAcc >= BULK_STEP && guard-- > 0) {
+      growthStep(BULK_STEP);
+      growthAcc -= BULK_STEP;
+      batch++;
+      if (batch >= batchSize) {
+        batch = 0;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    }
+    if (guard <= 0) growthAcc = 0;
+  } finally {
+    bulk = false;
+    batching = false;
+  }
+  refreshDetail(true);
+  try {
+    if (ctxRef.renderer.compileAsync) await ctxRef.renderer.compileAsync(ctxRef.scene, ctxRef.camera);
+    else ctxRef.renderer.compile(ctxRef.scene, ctxRef.camera);
+  } catch (err) { /* non-fatal shader warm-up */ }
+}
+
+\`;
+  next = insertAfter(next, detailAnchor, fn, "buildings batched fast-forward implementation");
+  return next;
+});
+
+await patchFile("src/demo/DemoCity.js", (source) => {
+  let next = source;
+  if (!next.includes("await sim.fastForwardBatched(")) {
+    next = next.replaceAll("sim.fastForward(", "await sim.fastForwardBatched(");
+  }
+  if (!next.includes("await buildings?.fastForwardBatched?.(")) {
+    next = next.replaceAll("buildings?.fastForward?.(", "await buildings?.fastForwardBatched?.(");
+  }
+  if (next === source) return source;
+  return next;
+});
+
 await patchFile("src/modules/registry.js", (source) => insertAfter(
   source,
   "export const MODULES = [\n",
