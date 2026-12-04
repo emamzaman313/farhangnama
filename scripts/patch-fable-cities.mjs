@@ -234,7 +234,7 @@ await patchFile("src/modules/simulation/index.js", (source) => {
 await patchFile("src/modules/buildings/index.js", (source) => {
   let next = insertAfter(
     source,
-    "let bulk = false;\\n",
+    "let bulk = false;\n",
     "let batching = false;\\n",
     "buildings batched fast-forward state",
   );
@@ -244,14 +244,14 @@ await patchFile("src/modules/buildings/index.js", (source) => {
     "    fastForwardBatched,\\n",
     "buildings API",
   );
-  const updateAnchor = "export function update(dt) {\\n  if (!ctxRef || !renderer) return;\\n";
+  const updateAnchor = "export function update(dt) {\n  if (!ctxRef || !renderer) return;\n";
   next = insertAfter(
     next,
     updateAnchor,
     "  if (batching) return;\\n",
     "buildings update batching guard",
   );
-  const detailAnchor = "// ------------------------------------------------------------------------------------------------\\n// detail streaming (LOD)\\n";
+  const detailAnchor = "// ------------------------------------------------------------------------------------------------\n// detail streaming (LOD)\n";
   const fn = \`async function fastForwardBatched(gameSeconds, stepsPerFrame = 12) {
   if (!Number.isFinite(gameSeconds) || gameSeconds <= 0) return;
   const total = Math.min(gameSeconds, 400 * DAY);
