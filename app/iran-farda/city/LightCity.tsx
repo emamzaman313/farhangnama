@@ -13,6 +13,7 @@ type Kind = "road" | "home" | "shop" | "factory" | "park" | "power" | "water" | 
 type Tool = Kind | "erase";
 type Point = { x: number; y: number };
 type TileMap = Record<string, Kind>;
+type CitySnapshot = { tiles: TileMap; budget: number };
 type Mission = { id: string; title: string; description: string; target: number; reward: number; metric: keyof CityStats };
 type CityStats = {
   homes: number; shops: number; factories: number; parks: number; power: number;
@@ -21,7 +22,7 @@ type CityStats = {
   education: number; green: number; pollution: number; electricity: number; waterSupply: number;
   police: number; metro: number; universities: number; safety: number; mobility: number; capacity: number; employmentRate: number;
 };
-type SaveData = { version: 3; tiles: TileMap; budget: number; month: number; tax: number; history: TileMap[]; completed?: string[]; residents?: number };
+type SaveData = { version: 4; tiles: TileMap; budget: number; month: number; tax: number; history: (TileMap | CitySnapshot)[]; completed?: string[]; residents?: number };
 
 const SIZE = 26, TW = 52, TH = 26;
 const COST: Record<Kind, number> = {
@@ -164,7 +165,7 @@ export default function LightCity() {
   const [budget,setBudget]=useState(18000),[camera,setCamera]=useState<Point>({x:0,y:-8});
   const [zoom,setZoom]=useState(1),[hover,setHover]=useState<Point|null>(null);
   const [month,setMonth]=useState(1),[tax,setTax]=useState(8),[residents,setResidents]=useState(54),[notice,setNotice]=useState("به شهر آینده خوش آمدی؛ نخستین مأموریتت را شروع کن.");
-  const [history,setHistory]=useState<TileMap[]>([]),[grid,setGrid]=useState(true),[activeTab,setActiveTab]=useState<"build"|"manage"|"missions">("build");
+  const [history,setHistory]=useState<CitySnapshot[]>([]),[grid,setGrid]=useState(true),[activeTab,setActiveTab]=useState<"build"|"manage"|"missions">("build");
   const [completed,setCompleted]=useState<string[]>([]),[lastReport,setLastReport]=useState("شهر آمادهٔ توسعه است.");
   const drag=useRef<{x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
   const [saved,setSaved]=useState(false),[hydrated,setHydrated]=useState(false);
@@ -176,15 +177,15 @@ export default function LightCity() {
 
   useEffect(()=>{
     try{
-      const raw=localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
-      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(d.history||[]);setCompleted(d.completed||[]);}}
+      const raw=localStorage.getItem("cultureNama.lightCity.v4") || localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
+      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory((d.history||[]).map((entry:TileMap|CitySnapshot)=>"tiles" in entry?entry:{tiles:entry,budget:d.budget}));setCompleted(d.completed||[]);}}
       else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles){setTiles(d.tiles);setResidents(Object.values(d.tiles).filter((v:Kind)=>v==="home").length*18);}if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
     }catch{/* damaged local save: start fresh */}
     finally{setHydrated(true);}
   },[]);
   useEffect(()=>{
     if(!hydrated)return;
-    try{localStorage.setItem("cultureNama.lightCity.v3",JSON.stringify({version:3,tiles,budget,month,tax,residents,history:history.slice(-20),completed} satisfies SaveData));setSaved(true);}
+    try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
   },[hydrated,tiles,budget,month,tax,residents,history,completed]);
   const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid);},[tiles,camera,zoom,hover,grid]);
@@ -196,7 +197,7 @@ export default function LightCity() {
     const sx=(event.clientX-rect.left-rect.width/2-camera.x)/zoom,sy=(event.clientY-rect.top-rect.height/2-camera.y)/zoom;
     const a=sx/(TW/2),b=sy/(TH/2);return{x:Math.round((a+b)/2),y:Math.round((b-a)/2)};
   };
-  const remember=()=>setHistory(prev=>[...prev,tiles].slice(-20));
+  const remember=()=>setHistory(prev=>[...prev,{tiles,budget}].slice(-20));
   const placeAt=(point:Point)=>{
     if(point.x<0||point.y<0||point.x>=SIZE||point.y>=SIZE)return;
     const key=keyOf(point.x,point.y),current=tiles[key];
@@ -212,7 +213,7 @@ export default function LightCity() {
   const onPointerDown=(e:React.PointerEvent<HTMLCanvasElement>)=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,cx:camera.x,cy:camera.y,moved:false};};
   const onPointerMove=(e:React.PointerEvent<HTMLCanvasElement>)=>{const p=locate(e);setHover(p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE?p:null);if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.current.moved=true;if(drag.current.moved)setCamera({x:drag.current.cx+dx,y:drag.current.cy+dy});};
   const onPointerUp=(e:React.PointerEvent<HTMLCanvasElement>)=>{const d=drag.current;drag.current=null;if(d&&!d.moved)placeAt(locate(e));};
-  const undo=()=>{if(!history.length){setNotice("تغییری برای بازگردانی وجود ندارد.");return;}const previous=history[history.length-1];setTiles(previous);setHistory(v=>v.slice(0,-1));setNotice("آخرین تغییر شهر بازگردانی شد.");};
+  const undo=()=>{if(!history.length){setNotice("تغییری برای بازگردانی وجود ندارد.");return;}const previous=history[history.length-1];setTiles(previous.tiles);setBudget(previous.budget);setHistory(v=>v.slice(0,-1));setNotice("آخرین تغییر شهر بازگردانی شد.");};
   const nextMonth=()=>{
     const event=month%4===0?"جشنوارهٔ شهری: درآمد مراکز تجاری این ماه بیشتر شد.":stats.pollution>45?"هشدار محیط‌زیست: برای کاهش آلودگی پارک بساز.":stats.happiness>78?"خبر خوب: رضایت شهروندان بالاست و سرمایه‌گذاری افزایش یافته.":"گزارش ماهانه آماده شد؛ زیرساخت‌ها را متوازن نگه دار.";
     const bonus=month%4===0?Math.round(stats.shops*180):0;
@@ -224,8 +225,8 @@ export default function LightCity() {
   const claim=(id:string,reward:number)=>{if(completed.includes(id))return;setCompleted(v=>[...v,id]);setBudget(v=>v+reward);setNotice("جایزهٔ مأموریت دریافت شد: "+fa(reward)+" تومان.");};
   const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
   const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(1.7,Number((v+delta).toFixed(2)))));
-  const exportCity=()=>{const data:SaveData={version:3,tiles,budget,month,tax,residents,history:history.slice(-20),completed};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
-  const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter((v:Kind)=>v==="home").length*18);setHistory(d.history||[]);setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
+  const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
+  const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3&&d.version!==4)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter((v:Kind)=>v==="home").length*18);setHistory((d.history||[]).map((entry:TileMap|CitySnapshot)=>"tiles" in entry?entry:{tiles:entry,budget:d.budget}));setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
   const unlocked=missions.filter(m=>m.progress>=m.target&&!m.done).length;
 
   return (
@@ -275,7 +276,7 @@ export default function LightCity() {
         </div>
       </div>
       <footer className={styles.bottomBar}>
-        <div className={styles.message}><span>●</span>{notice}</div>
+        <div className={styles.message}><span>●</span>{notice}<small className={styles.residentCapacity}>ظرفیت: {fa(stats.population)} / {fa(stats.capacity)}</small></div>
         <div className={styles.actions}><span className={styles.saveState}><Save size={13}/>{saved?"ذخیره شد":"ذخیره‌سازی در دسترس نیست"}</span><button onClick={exportCity}><Download size={15}/> پشتیبان‌گیری</button><button onClick={()=>fileRef.current?.click()}><Upload size={15}/> بازیابی</button><input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importCity}/><button className={styles.resetButton} onClick={reset}>شروع دوباره</button></div>
       </footer>
       <div className={styles.footer}><span><ShieldCheck size={13}/> ذخیرهٔ خودکار روی همین دستگاه</span><span>رندر دوبعدی کم‌مصرف · بدون مدل سه‌بعدی و پردازش دائمی</span></div>
