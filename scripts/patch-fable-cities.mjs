@@ -159,7 +159,7 @@ await patchFile("src/main.js", (source) => {
     next = next.slice(0, showcaseStart) + next.slice(emptyWorld);
   }
 
-  const readyAnchor = "  events.emit('game:ready');\\n";
+  const readyAnchor = "  events.emit('game:ready');";
   const deferredStart = `  setTimeout(() => {
     (async () => {
       await loadEntries(deferred);
