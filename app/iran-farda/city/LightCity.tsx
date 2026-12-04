@@ -201,7 +201,7 @@ export default function LightCity() {
   const placeAt=(point:Point)=>{
     if(point.x<0||point.y<0||point.x>=SIZE||point.y>=SIZE)return;
     const key=keyOf(point.x,point.y),current=tiles[key];
-    if(tool==="erase"){if(!current)return;remember();setTiles(prev=>{const next={...prev};delete next[key];return next;});setNotice("ساخت‌وساز این قطعه پاک شد.");return;}
+    if(tool==="erase"){if(!current)return;remember();setTiles(prev=>{const next={...prev};delete next[key];return next;});const refund=Math.floor(COST[current]*0.35);setBudget(v=>v+refund);setNotice("قطعه پاک شد؛ "+fa(refund)+" تومان از هزینه بازگشت.");return;}
     if(current){setNotice("این قطعه اشغال است؛ ابتدا آن را پاک کن.");return;}
     const cost=COST[tool as Kind];if(budget<cost){setNotice("بودجه کافی نیست؛ درآمد ماهانه را دریافت کن.");return;}
     if(tool!=="road"){
