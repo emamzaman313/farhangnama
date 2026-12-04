@@ -94,7 +94,7 @@ export default function CityLauncher() {
   }, []);
 
   const gameUrl = useMemo(
-    () => "/iran-farda-city/index.html?demo=0&menu=0&cam=city&quality=" + quality + "&perfguard=1",
+    () => "/iran-farda-city/index.html?demo=0&menu=0&cam=city&quality=" + quality + "&perfguard=" + (autoGuard ? "1" : "0"),
     [quality, autoGuard],
   );
 
@@ -109,7 +109,7 @@ export default function CityLauncher() {
         <div className={styles.frameTop}>
           <div>
             <strong>Fable Cities · کیفیت {LABEL[quality]}</strong>
-            <span>محافظ خودکار " + (autoGuard ? "روشن است و ممکن است کیفیت را کاهش دهد" : "خاموش است؛ کیفیت انتخابی تو ثابت می‌ماند") + "</span>
+            <span>{autoGuard ? "محافظ خودکار روشن است و ممکن است کیفیت را کاهش دهد." : "محافظ خودکار خاموش است؛ کیفیت انتخابی تو ثابت می‌ماند."}</span>
           </div>
           <button type="button" className={styles.changeQuality} onClick={() => setStarted(false)}>
             <RotateCcw size={15}/> تغییر کیفیت
