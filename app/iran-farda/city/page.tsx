@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
-import CityLauncher from "./CityLauncher";
+import LightCity from "./LightCity";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "آرمان‌شهر ایران آینده | فرهنگ‌نما",
-  description: "نسخه اصلی و متن‌باز Fable Cities در کارگاه سه‌بعدی ایرانِ فردا.",
+  description: "شهرساز سبک و کم‌مصرف ایرانِ فردا؛ ساخت خیابان‌ها، خانه‌ها و فضاهای شهری.",
 };
 
 export default function IranFardaCityPage() {
@@ -19,13 +19,11 @@ export default function IranFardaCityPage() {
         <Link href="/iran-farda" className={styles.back}><ArrowRight size={16}/> بازگشت به ایرانِ فردا</Link>
         <div className={styles.kicker}><Sparkles size={15}/> کارگاه ساخت آینده</div>
         <h1>آرمان‌شهر ایران آینده</h1>
-        <p>جهان سه‌بعدی Fable Cities با کیفیت High؛ از یک زمین آماده شروع کن و شهر خودت را مرحله‌به‌مرحله بساز.</p>
+        <p>یک شهرساز تازه، سبک و تعاملی؛ شهر را قطعه‌به‌قطعه بساز، جمعیت را افزایش بده و بودجه را مدیریت کن.</p>
       </section>
-      <CityLauncher />
+      <LightCity />
       <p className={styles.disclaimer}>
-        کد بازی از مخزن عمومی Fable Cities با مجوز MIT دریافت و در این پروژه به‌صورت زیرماژول نسخه‌بندی‌شده نگهداری می‌شود.
-        برای کاهش حجم استقرار، دارایی‌های حجیم از میزبان رسمی سازنده بارگذاری می‌شوند.
-        این پروژه مستقل است و وابستگی یا تأیید رسمی از سوی سازندگان Cities: Skylines ندارد.
+        این نسخه با موتور دوبعدی اختصاصی و رندر کم‌هزینه ساخته شده است؛ برای شروع به بارگذاری مدل سه‌بعدی، بافت‌های حجیم یا پردازش مداوم نیاز ندارد.
       </p>
     </main>
   );
