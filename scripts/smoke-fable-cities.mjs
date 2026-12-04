@@ -6,6 +6,8 @@ const puppeteer = require("puppeteer-core");
 const origin = process.env.SMOKE_ORIGIN || "http://127.0.0.1:3000";
 const errors = [];
 const badResponses = [];
+const failedRequests = [];
+const navigations = [];
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH,
@@ -30,6 +32,11 @@ try {
     if (message.type() === "error") errors.push({ type: "console", text: message.text() });
   });
   page.on("pageerror", (error) => errors.push({ type: "pageerror", text: String(error) }));
+  page.on("requestfailed", (request) => failedRequests.push({
+    url: request.url(),
+    error: request.failure()?.errorText || "request failed",
+  }));
+  page.on("framenavigated", (frame) => navigations.push(frame.url()));
   page.on("response", (response) => {
     const url = response.url();
     if (response.status() >= 400 && (url.includes("/iran-farda-city/assets/") || /\/assets\//.test(url))) {
@@ -52,10 +59,28 @@ try {
   const frame = page.frames().find((item) => item.url().includes("/iran-farda-city/index.html"));
   if (!frame) throw new Error("Fable Cities iframe did not navigate to its built index.html");
 
-  await frame.waitForFunction(
-    () => window.__game && window.__game.ready === true,
-    { timeout: 180000, polling: 250 },
-  );
+  try {
+    await frame.waitForFunction(
+      () => window.__game && window.__game.ready === true,
+      { timeout: 180000, polling: 250 },
+    );
+  } catch (error) {
+    const snapshot = await frame.evaluate(() => ({
+      href: location.href,
+      title: document.title,
+      loading: document.querySelector("#loading-status")?.textContent || null,
+      gamePresent: !!window.__game,
+      ready: window.__game?.ready ?? null,
+      modules: window.__game?.moduleStatus || null,
+      errors: window.__game?.stats?.().errors || null,
+      canvas: (() => {
+        const c = document.querySelector("#game");
+        return c ? { width: c.width, height: c.height, webgl: !!c.getContext("webgl2") || !!c.getContext("webgl") } : null;
+      })(),
+    })).catch((e) => ({ snapshotError: String(e) }));
+    console.error(JSON.stringify({ readyWaitError: String(error), snapshot, consoleErrors: errors, badResponses, failedRequests, navigations }, null, 2));
+    throw error;
+  }
 
   // Entry readiness is intentionally earlier than the full demo-city build. Wait for every
   // deferred subsystem and the completed showcase city before judging runtime health.
@@ -95,14 +120,14 @@ try {
   }));
 
   const failedModules = Object.entries(result.moduleStatus || {}).filter(([, status]) => !status.ok);
-  console.log(JSON.stringify({ route: response.url(), result, consoleErrors: errors, badResponses }, null, 2));
+  console.log(JSON.stringify({ route: response.url(), result, consoleErrors: errors, badResponses, failedRequests, navigations }, null, 2));
   if (!result.ready || !result.hasScene || failedModules.length || result.errors.length || errors.length || badResponses.length) {
     throw new Error(`Fable Cities smoke test failed: ready=${result.ready}, failedModules=${failedModules.length}, runtimeErrors=${result.errors.length}, consoleErrors=${errors.length}, badResponses=${badResponses.length}`);
   }
 } catch (error) {
   console.error("Fable Cities integration smoke test failed:", error?.stack || error);
-  if (errors.length || badResponses.length) {
-    console.error(JSON.stringify({ consoleErrors: errors, badResponses }, null, 2));
+  if (errors.length || badResponses.length || failedRequests.length) {
+    console.error(JSON.stringify({ consoleErrors: errors, badResponses, failedRequests, navigations }, null, 2));
   }
   process.exitCode = 1;
 } finally {
