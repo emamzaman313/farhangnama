@@ -27,6 +27,8 @@ type SaveData = { version: 2 | 3 | 4; tiles: TileMap; budget: number; month: num
 const SIZE = 26, TW = 52, TH = 26;
 const JOB_CAPACITY: Partial<Record<Kind, number>> = { home:0, shop:18, factory:28, school:12, hospital:18, police:14, metro:16, university:32, palace:20, castle:10, mosque:8, tower:24, museum:14, stadium:22, library:10, hotel:20, park:4, power:8, water:6 };
 const JOB_WAGE = 28;
+const HIRE_COST = 90;
+const BUILDING_LABELS: Record<Kind,string> = {road:"خیابان",home:"خانه",shop:"مرکز تجاری",factory:"کارخانه",park:"پارک",power:"نیروگاه",water:"تصفیه‌خانه",school:"مدرسه",hospital:"بیمارستان",police:"کلانتری",metro:"ایستگاه مترو",university:"دانشگاه",palace:"کاخ سلطنتی",castle:"قلعه",mosque:"مسجد جامع",tower:"برج بلند",museum:"موزه",stadium:"ورزشگاه",library:"کتابخانه",hotel:"هتل بزرگ"};
 const COST: Record<Kind, number> = {
   road: 80, home: 520, shop: 780, factory: 1050, park: 260,
   power: 850, water: 620, school: 920, hospital: 1250, police: 980, metro: 1450, university: 1800,
@@ -213,11 +215,12 @@ function calculateStats(tiles: TileMap, tax: number, residents: number, workforc
   const police=count("police"),metro=count("metro"),universities=count("university");
   const capacity=homes*18,population=Math.min(capacity,Math.max(0,residents)),jobs=values.reduce((sum,kind)=>sum+(JOB_CAPACITY[kind]||0),0);
   const workers=Object.entries(workforce).reduce((sum,[key,value])=>sum+Math.min(Math.max(0,value),JOB_CAPACITY[tiles[key]]||0),0);
-  const electricity=Math.min(100,power*38),waterSupply=Math.min(100,water*42);
-  const health=Math.min(100,42+hospitals*24+parks*3);
-  const education=Math.min(100,38+schools*20+universities*38);
-  const safety=Math.min(100,38+police*34);
-  const mobility=Math.min(100,Math.min(roads*2,35)+metro*38);
+  const staffed=(kind:Kind)=>Object.entries(workforce).reduce((sum,[key,value])=>sum+(tiles[key]===kind?Math.min(Math.max(0,value),JOB_CAPACITY[kind]||0):0),0);
+  const electricity=Math.min(100,power*38*(power?Math.min(1,staffed("power")/(power*8)):0)),waterSupply=Math.min(100,water*42*(water?Math.min(1,staffed("water")/(water*6)):0));
+  const health=Math.min(100,42+hospitals*24*(hospitals?Math.min(1,staffed("hospital")/(hospitals*18)):0)+parks*3);
+  const education=Math.min(100,38+schools*20*(schools?Math.min(1,staffed("school")/(schools*12)):0)+universities*38*(universities?Math.min(1,staffed("university")/(universities*32)):0));
+  const safety=Math.min(100,38+police*34*(police?Math.min(1,staffed("police")/(police*14)):0));
+  const mobility=Math.min(100,Math.min(roads*2,35)+metro*38*(metro?Math.min(1,staffed("metro")/(metro*16)):0));
   const employmentRate=population?Math.min(100,workers/population*100):100;
   const green=Math.min(100,parks*17);
   const pollution=Math.min(100,factories*18+Math.max(0,factories-parks)*4);
@@ -242,6 +245,11 @@ export default function LightCity() {
   const drag=useRef<{x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
   const [saved,setSaved]=useState(false),[hydrated,setHydrated]=useState(false),[viewportVersion,setViewportVersion]=useState(0);
   const stats=useMemo(()=>calculateStats(tiles,tax,residents,workforce),[tiles,tax,residents,workforce]);
+  const selectedKind=selectedBuilding?tiles[selectedBuilding]:undefined;
+  const selectedWorkers=selectedBuilding?workforce[selectedBuilding]||0:0;
+  const selectedCapacity=selectedKind?(JOB_CAPACITY[selectedKind]||0):0;
+  const hireWorker=()=>{if(!selectedBuilding||!selectedKind||selectedWorkers>=selectedCapacity)return;if(budget<HIRE_COST){setNotice("بودجه برای استخدام کافی نیست.");return;}remember();setBudget(v=>v-HIRE_COST);setWorkforce(prev=>({...prev,[selectedBuilding]:(prev[selectedBuilding]||0)+1}));setNotice("یک نیروی جدید استخدام شد؛ حقوق ماهانه در هزینه‌ها محاسبه می‌شود.");};
+  const fireWorker=()=>{if(!selectedBuilding||selectedWorkers<=0)return;remember();setWorkforce(prev=>({...prev,[selectedBuilding]:Math.max(0,(prev[selectedBuilding]||0)-1)}));setNotice("یک نیرو از این ساختمان خارج شد؛ هزینهٔ حقوق کاهش یافت.");};
   const missions=useMemo(()=>MISSIONS.map(m=>({...m,progress:m.metric==="jobs"?Math.min(m.target,Math.floor(stats.jobs/22)):m.metric==="schools"?Math.min(m.target,stats.schools+stats.hospitals):Math.min(m.target,stats[m.metric] as number),done:completed.includes(m.id)})),[stats,completed]);
   const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5+stats.universities*85+stats.workers*18;
   const monthlyUpkeep=stats.roads*7+stats.power*85+stats.water*60+stats.schools*95+stats.hospitals*140+stats.parks*14+stats.factories*90+stats.police*110+stats.metro*125+stats.universities*180+stats.workers*JOB_WAGE;
@@ -317,6 +325,7 @@ export default function LightCity() {
       <div className={styles.citySummary}>
         <Metric label="اشتغال" value={stats.employmentRate} icon={BriefcaseBusiness} suffix="٪"/>
         <Metric label="نیروی کار" value={stats.workers} icon={Building2} suffix=" نفر"/>
+        <Metric label="نیروی کار" value={stats.workers} icon={Building2} suffix=" نفر"/>
         <Metric label="امنیت" value={stats.safety} icon={ShieldCheck} suffix="٪"/>
         <Metric label="حمل‌ونقل" value={stats.mobility} icon={Car} suffix="٪"/>
         <Metric label="فضای سبز" value={stats.green} icon={Trees} suffix="٪"/>
@@ -335,7 +344,15 @@ export default function LightCity() {
             <p className={styles.toolTip}>برای حرکت نقشه بکش؛ چرخ موس یا دکمهٔ + برای زوم و دیدن جزئیات معماری است. برای ساخت، روی زمین کلیک کن.</p>
           </div>}
           {activeTab==="manage"&&<div className={styles.managePanel}>
-            <h3>سیاست‌های شهری</h3><label className={styles.taxLabel}>نرخ مالیات <strong>{fa(tax)}٪</strong></label><input aria-label="نرخ مالیات" type="range" min="2" max="18" value={tax} onChange={e=>setTax(Number(e.target.value))} className={styles.range}/>
+            <h3>مدیریت شهر و نیروی انسانی</h3>
+            {selectedKind&&selectedBuilding&&<section className={styles.buildingManage}>
+              <div className={styles.buildingManageHead}><strong>{BUILDING_LABELS[selectedKind]}</strong><button onClick={()=>setSelectedBuilding(null)}>بستن</button></div>
+              <p>نیروی انسانی: {fa(selectedWorkers)} از {fa(selectedCapacity)} نفر</p>
+              <div className={styles.staffBar}><i style={{width:(selectedCapacity?selectedWorkers/selectedCapacity*100:0)+"%"}}/></div>
+              <div className={styles.staffActions}><button onClick={hireWorker} disabled={selectedWorkers>=selectedCapacity||budget<HIRE_COST}>＋ استخدام نیرو · {fa(HIRE_COST)}</button><button onClick={fireWorker} disabled={selectedWorkers<=0}>− کاهش نیرو</button></div>
+              <small>هر نیرو ماهانه {fa(JOB_WAGE)} تومان حقوق می‌گیرد. تکمیل کادر، بهره‌وری و خدمات ساختمان را افزایش می‌دهد.</small>
+            </section>}
+            <div className={styles.workforceSummary}><b>{fa(stats.workers)} نیروی فعال</b><span>ظرفیت شغلی: {fa(stats.jobs)} · حقوق ماهانه: {fa(stats.workers*JOB_WAGE)}</span></div><label className={styles.taxLabel}>نرخ مالیات <strong>{fa(tax)}٪</strong></label><input aria-label="نرخ مالیات" type="range" min="2" max="18" value={tax} onChange={e=>setTax(Number(e.target.value))} className={styles.range}/>
             <p className={styles.hint}>مالیات بیشتر درآمد را بالا می‌برد اما ممکن است رضایت شهروندان را کم کند.</p>
             <div className={styles.serviceRows}><span>برق‌رسانی <b>{fa(stats.electricity)}٪</b></span><div><i style={{width:stats.electricity+"%"}}/></div><span>آب‌رسانی <b>{fa(stats.waterSupply)}٪</b></span><div><i style={{width:stats.waterSupply+"%"}}/></div><span>پوشش سلامت <b>{fa(stats.health)}٪</b></span><div><i style={{width:stats.health+"%"}}/></div><span>آموزش <b>{fa(stats.education)}٪</b></span><div><i style={{width:stats.education+"%"}}/></div><span>امنیت عمومی <b>{fa(stats.safety)}٪</b></span><div><i style={{width:stats.safety+"%"}}/></div><span>حمل‌ونقل <b>{fa(stats.mobility)}٪</b></span><div><i style={{width:stats.mobility+"%"}}/></div><span>اشتغال <b>{fa(stats.employmentRate)}٪</b></span><div><i style={{width:stats.employmentRate+"%"}}/></div></div>
             <div className={styles.finance}><h4>گزارش مالی ماه</h4><span>درآمد <b>{fa(monthlyIncome)}</b></span><span>هزینه <b>{fa(monthlyUpkeep)}</b></span><span>تراز <b>{net>=0?"+":""}{fa(net)}</b></span><small>{lastReport}</small></div>
