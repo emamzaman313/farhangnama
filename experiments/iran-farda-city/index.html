@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101a22" />
+  <meta name="description" content="نمونه آزمایشی سه‌بعدی شهرسازی و مدیریت اقتصادی ایرانِ فردا" />
+  <title>ایرانِ فردا | سازنده شهر</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">آ</div>
+        <div><strong>ایرانِ فردا</strong><small>آزمایشگاه ساخت آینده</small></div>
+      </div>
+      <div class="top-status"><span class="live-dot"></span> شبیه‌سازی فعال <span class="separator">|</span><span id="clock">روز ۱ · ۰۸:۰۰</span></div>
+      <div class="top-actions">
+        <button class="ghost-btn" id="saveBtn">ذخیره شهر</button>
+        <button class="primary-btn" id="resetBtn">شروع سناریوی تازه</button>
+      </div>
+    </header>
+
+    <section class="headline">
+      <div><span class="eyebrow">از یک زمین خالی تا یک شهر زنده</span><h1>آینده را <em>بساز.</em></h1><p>شهر طراحی کن، منابع را مدیریت کن و اثر تصمیم‌هایت را در یک جهان آزمایشی ببین.</p></div>
+      <div class="headline-meta"><span class="meta-label">سناریوی جاری</span><strong id="scenarioName">شهر پایدار</strong><small>نسخه آزمایشی ۰٫۱</small></div>
+    </section>
+
+    <section class="metrics" aria-label="شاخص‌های شهر">
+      <article class="metric-card"><span>جمعیت</span><strong id="population">۱۲٬۴۰۰</strong><small class="positive">↗ <b id="populationDelta">۲٫۱٪</b> این دوره</small></article>
+      <article class="metric-card"><span>رضایت شهروندان</span><strong id="happiness">۷۲٪</strong><div class="meter"><i id="happinessBar" style="width:72%"></i></div></article>
+      <article class="metric-card"><span>اشتغال</span><strong id="employment">۸۸٪</strong><div class="meter"><i id="employmentBar" style="width:88%"></i></div></article>
+      <article class="metric-card"><span>بودجه عمومی</span><strong id="treasury">۲۴۰ میلیارد</strong><small>واحد پولی شبیه‌سازی</small></article>
+      <article class="metric-card"><span>شاخص آلودگی</span><strong id="pollution">۲۶ / ۱۰۰</strong><small id="pollutionLabel" class="positive">در محدوده قابل‌قبول</small></article>
+    </section>
+
+    <section class="workspace">
+      <div class="city-panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">نمای زنده شهر</span><h2>منطقه مرکزی</h2></div>
+          <div class="view-tools"><button class="icon-btn active" id="view3d" title="نمای سه‌بعدی">3D</button><button class="icon-btn" id="viewTop" title="نمای بالا">⌗</button><button class="icon-btn" id="rotateBtn" title="چرخش خودکار">⟳</button></div>
+        </div>
+        <div class="city-stage" id="cityStage">
+          <div class="stage-label"><span class="live-dot"></span> جهان سه‌بعدی · مقیاس آزمایشی</div>
+          <div class="stage-hint" id="stageHint">ابزار ساخت را انتخاب کن و روی زمین کلیک کن</div>
+          <canvas id="cityCanvas" aria-label="نمای سه‌بعدی شهر"></canvas>
+          <div class="stage-controls"><span>راهنما: کشیدن = چرخش</span><span>چرخ ماوس = بزرگ‌نمایی</span></div>
+        </div>
+        <div class="build-toolbar">
+          <button class="tool-btn selected" data-tool="select"><span>⌖</span> انتخاب</button>
+          <button class="tool-btn" data-tool="road"><span>╱</span> جاده</button>
+          <button class="tool-btn" data-tool="home"><span>⌂</span> مسکونی</button>
+          <button class="tool-btn" data-tool="shop"><span>▤</span> تجاری</button>
+          <button class="tool-btn" data-tool="factory"><span>▥</span> صنعتی</button>
+          <button class="tool-btn" data-tool="park"><span>♧</span> فضای سبز</button>
+        </div>
+        <div class="build-footer"><span id="toolDescription">برای مشاهده جزئیات، یک سازه را انتخاب کن.</span><span>هزینه ساخت: <b id="buildCost">—</b></span></div>
+      </div>
+
+      <aside class="side-column">
+        <section class="side-card">
+          <div class="side-title"><div><span class="eyebrow">تصمیم‌های مدیریتی</span><h3>مدیریت شهر</h3></div><span class="pill">دوره ۱</span></div>
+          <div class="budget-row"><div><span>آموزش و سلامت</span><b id="socialValue">۲۵٪</b></div><input id="socialBudget" type="range" min="5" max="45" value="25"></div>
+          <div class="budget-row"><div><span>زیرساخت و حمل‌ونقل</span><b id="infraValue">۳۰٪</b></div><input id="infraBudget" type="range" min="5" max="50" value="30"></div>
+          <div class="budget-row"><div><span>محیط‌زیست</span><b id="greenValue">۱۵٪</b></div><input id="greenBudget" type="range" min="0" max="35" value="15"></div>
+          <div class="budget-note" id="budgetNote">تخصیص‌ها را تغییر بده؛ اثر آن‌ها در دوره بعد محاسبه می‌شود.</div>
+          <button class="wide-btn" id="applyPolicy">اجرای سیاست‌ها <span>←</span></button>
+        </section>
+
+        <section class="side-card economy-card">
+          <div class="side-title"><div><span class="eyebrow">اقتصاد آموزشی</span><h3>منابع و تجارت</h3></div><span class="pill gold">بازار فرضی</span></div>
+          <div class="trade-stat"><span>درآمد صادرات انرژی</span><strong id="oilRevenue">۱۸ میلیارد</strong></div>
+          <div class="trade-stat"><span>حجم صادرات فرضی</span><strong id="oilVolume">۶۰ واحد</strong></div>
+          <div class="budget-row"><div><span>حجم قرارداد صادراتی</span><b id="oilValue">۶۰ واحد</b></div><input id="oilSlider" type="range" min="0" max="100" value="60"></div>
+          <div class="budget-row"><div><span>سرمایه‌گذاری در تولید داخلی</span><b id="industryValue">۴۰٪</b></div><input id="industrySlider" type="range" min="0" max="100" value="40"></div>
+          <p class="fineprint">تمام اعداد و قراردادها ساختگی و صرفاً برای آموزش اقتصاد کلان هستند.</p>
+        </section>
+      </aside>
+    </section>
+
+    <section class="bottom-grid">
+      <article class="side-card president-card">
+        <div class="side-title"><div><span class="eyebrow">اتاق تصمیم</span><h3>اگر رئیس دولت بودی…</h3></div><span class="pill purple">سناریوی فرضی</span></div>
+        <p class="scenario-copy" id="scenarioCopy">در این دوره، تقاضای جهانی کاهش یافته و درآمد صادراتی کمتر شده است. کدام مسیر را برای اقتصاد انتخاب می‌کنی؟</p>
+        <div class="decision-options">
+          <button class="decision-btn" data-decision="diversify"><b>تنوع‌بخشی به اقتصاد</b><small>حمایت از تولید و صادرات غیرنفتی</small></button>
+          <button class="decision-btn" data-decision="infrastructure"><b>سرمایه‌گذاری زیرساختی</b><small>افزایش بهره‌وری در بلندمدت</small></button>
+          <button class="decision-btn" data-decision="stability"><b>حفظ ثبات بودجه</b><small>کاهش هزینه‌های غیرضروری</small></button>
+        </div>
+        <div class="reaction" id="reaction" aria-live="polite">یک تصمیم را انتخاب کن تا پیامدهای احتمالی آن نمایش داده شود.</div>
+      </article>
+      <article class="side-card activity-card">
+        <div class="side-title"><div><span class="eyebrow">گزارش شبیه‌سازی</span><h3>نبض شهر</h3></div><span class="pill">به‌روزرسانی زنده</span></div>
+        <div class="activity-list" id="activityList"><div class="activity-item"><i class="activity-dot green"></i><div><b>شهر آماده توسعه است</b><small>زمین اولیه با موفقیت ایجاد شد.</small></div><time>اکنون</time></div><div class="activity-item"><i class="activity-dot blue"></i><div><b>بازار کار متعادل است</b><small>تقاضای نیروی کار در سطح پایدار قرار دارد.</small></div><time>اکنون</time></div></div>
+      </article>
+    </section>
+    <footer><span>ایرانِ فردا · محیط آزمایشی و آموزشی</span><span>تصمیم‌ها فرضی‌اند و پیش‌بینی قطعی از جهان واقعی نیستند.</span></footer>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
