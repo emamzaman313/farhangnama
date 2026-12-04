@@ -112,7 +112,7 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
     polygon(ctx,pts,base,grid?"#709c79":undefined);
     if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);}
-    else if(kind) drawBuilding(ctx,cx,cy,kind);
+    else if(kind && kind !== "road") drawBuilding(ctx,cx,cy,kind);
     else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
   }
