@@ -16,11 +16,20 @@ const newQuestion = (): QuestionDraft => ({ key: crypto.randomUUID(), prompt: ""
 export default function AdminPollsPage() {
   const { user, role, loading } = useSession();
   const [polls, setPolls] = useState<PollRow[]>([]);
+  const [isSiteOwner, setIsSiteOwner] = useState(false);
   const [title, setTitle] = useState(""); const [purpose, setPurpose] = useState(""); const [methodology, setMethodology] = useState(""); const [audience, setAudience] = useState("بازدیدکنندگان فرهنگ‌نما"); const [limitations, setLimitations] = useState("نتایج فقط نظر شرکت‌کنندگان این نظرسنجی است و نمایندهٔ کل جامعه نیست.");
   const [questions, setQuestions] = useState<QuestionDraft[]>([newQuestion()]); const [showResults, setShowResults] = useState(true); const [endDate, setEndDate] = useState("");
   const [busy, setBusy] = useState(false); const [notice, setNotice] = useState(""); const [error, setError] = useState("");
   const load = useCallback(async () => { if (!supabase || role !== "admin") return; const { data, error: resultError } = await supabase.from("polls").select("id,title,purpose,status,created_by,show_results,ends_at").order("created_at", { ascending: false }); if (resultError) setError("بارگذاری نظرسنجی‌ها انجام نشد."); else setPolls((data || []) as PollRow[]); }, [role]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let alive = true;
+    if (!supabase || !user) { setIsSiteOwner(false); return () => { alive = false; }; }
+    void supabase.rpc("is_site_superadmin").then(({ data, error: ownerError }) => {
+      if (alive) setIsSiteOwner(!ownerError && data === true);
+    });
+    return () => { alive = false; };
+  }, [user]);
   const updateQuestion = (key: string, patch: Partial<QuestionDraft>) => setQuestions((current) => current.map((question) => question.key === key ? { ...question, ...patch } : question));
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
@@ -44,12 +53,12 @@ export default function AdminPollsPage() {
       }
     }
     const { error: submitError } = await supabase.from("polls").update(
-      role === "admin"
+      isSiteOwner
         ? { status: "active", approved_by: user.id, approved_at: new Date().toISOString() }
         : { status: "pending_review" }
     ).eq("id", poll.id);
     if (submitError) setError("نظرسنجی ذخیره شد اما انتشار انجام نشد: " + submitError.message);
-    else setNotice(role === "admin"
+    else setNotice(isSiteOwner
       ? "نظرسنجی شما بدون نیاز به تأیید شخص دیگر منتشر شد."
       : "نظرسنجی برای بازبینی مستقل ارسال شد.");
     setTitle(""); setPurpose(""); setQuestions([newQuestion()]); setEndDate(""); setBusy(false); await load();
