@@ -95,7 +95,7 @@ function polygon(ctx: CanvasRenderingContext2D, points: Point[], fill: string, s
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
 }
 
-function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">, zoom: number) {
+function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">, zoom: number, time: number) {
   const colors: Record<Exclude<Kind, "road">, [string,string,string]> = {
     home:["#b86f4b","#8f513b","#e6b27d"],shop:["#528b9b","#356879","#a9d8d9"],factory:["#777f86","#59636c","#b4bdc1"],
     park:["#6b9b58","#4d965d","#70ad65"],power:["#788c96","#536b78","#a5b8b8"],water:["#4e8eaa","#326d8c","#8bc4d5"],
@@ -172,10 +172,15 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     ctx.restore();ctx.strokeStyle="rgba(255,244,210,.62)";ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x-12,base+1);ctx.lineTo(x+12,base+1);ctx.stroke();
   }
   if(ultra){ctx.fillStyle="#f4d58c";ctx.fillRect(x-1,base-2,2,2);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(x+i*6,base-3);ctx.lineTo(x+i*6,base-7);ctx.stroke();}}
+  const pulse=(Math.sin(time/420+x*.18+y*.12)+1)/2;
+  if(kind==="factory"){for(let i=0;i<3;i++){const drift=(time/950+i*13)%22;ctx.globalAlpha=.22+(1-drift/22)*.22;ctx.fillStyle="#f5f8f3";ctx.beginPath();ctx.arc(x+8+i*2,base-34-drift,2+drift*.12,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
+  if(kind==="palace"||kind==="castle"){const fx=x+22,fy=base-37;ctx.strokeStyle="#76512f";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(fx,fy+13);ctx.lineTo(fx,fy-3);ctx.stroke();ctx.fillStyle=kind==="palace"?"#b64036":"#385d80";ctx.beginPath();ctx.moveTo(fx,fy-3);ctx.quadraticCurveTo(fx+7,fy-7+Math.sin(time/260)*2,fx+13,fy-2);ctx.lineTo(fx+10,fy+4);ctx.quadraticCurveTo(fx+5,fy+1+Math.sin(time/260)*2,fx,fy+3);ctx.fill();}
+  if(kind==="mosque"){ctx.globalAlpha=.12+pulse*.12;ctx.fillStyle="#fff3c2";ctx.beginPath();ctx.ellipse(x,y-29,13,15,0,Math.PI,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
+  if(kind==="tower"||kind==="hotel"){ctx.fillStyle=pulse>.65?"#fff0a5":"#d9eaf0";ctx.globalAlpha=.5+pulse*.5;ctx.fillRect(x-7,base-29,3,4);ctx.fillRect(x+4,base-21,3,4);ctx.globalAlpha=1;}
   ctx.restore();
 }
 
-function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean) {
+function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean, time: number) {
   const rect=canvas.getBoundingClientRect(), width=Math.max(1,rect.width), height=Math.max(1,rect.height);
   const dpr=Math.min(window.devicePixelRatio||1,1.15), pw=Math.round(width*dpr), ph=Math.round(height*dpr);
   if (canvas.width!==pw || canvas.height!==ph) { canvas.width=pw; canvas.height=ph; }
@@ -191,8 +196,8 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     const base=kind==="road"?"#596c70":(x+y)%2?"#91b78c":"#9bc194";
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
     polygon(ctx,pts,base,grid?"#709c79":undefined);
-    if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);}
-    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom);
+    if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.lineDashOffset=-(time/90)%9;ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.fillStyle="#f5e5a5";ctx.beginPath();ctx.arc(cx+Math.sin(time/500+x)*9,cy,1.3,0,Math.PI*2);ctx.fill();}
+    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time);
     else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
   }
@@ -243,6 +248,7 @@ export default function LightCity() {
   const [history,setHistory]=useState<CitySnapshot[]>([]),[grid,setGrid]=useState(true),[activeTab,setActiveTab]=useState<"build"|"manage"|"missions">("build");
   const [completed,setCompleted]=useState<string[]>([]),[lastReport,setLastReport]=useState("شهر آمادهٔ توسعه است.");
   const drag=useRef<{x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
+  const renderRef=useRef<()=>void>(()=>{});
   const [saved,setSaved]=useState(false),[hydrated,setHydrated]=useState(false),[viewportVersion,setViewportVersion]=useState(0);
   const stats=useMemo(()=>calculateStats(tiles,tax,residents,workforce),[tiles,tax,residents,workforce]);
   const selectedKind=selectedBuilding?tiles[selectedBuilding]:undefined;
@@ -268,8 +274,9 @@ export default function LightCity() {
     try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
   },[hydrated,tiles,budget,month,tax,residents,history,completed,workforce]);
-  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid);},[tiles,camera,zoom,hover,grid,viewportVersion]);
-  useEffect(()=>{render();},[render]);
+  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now());},[tiles,camera,zoom,hover,grid,viewportVersion]);
+  useEffect(()=>{renderRef.current=render;render();},[render]);
+  useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==="visible")renderRef.current();},180);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const handleResize=()=>setViewportVersion(v=>v+1);window.addEventListener("resize",handleResize,{passive:true});return()=>window.removeEventListener("resize",handleResize);},[]);
 
   const locate=(event:React.PointerEvent<HTMLCanvasElement>)=>{
