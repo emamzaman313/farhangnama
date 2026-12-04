@@ -59,7 +59,7 @@ try {
   const result = await frame.evaluate(() => ({
     ready: window.__game.ready,
     moduleStatus: window.__game.moduleStatus,
-    errors: window.__game.errors,
+    errors: window.__game.stats().errors,
     stats: window.__game.stats(),
     hasScene: !!window.__game.scene,
     canvas: (() => {
@@ -70,8 +70,8 @@ try {
 
   const failedModules = Object.entries(result.moduleStatus || {}).filter(([, status]) => !status.ok);
   console.log(JSON.stringify({ route: response.url(), result, consoleErrors: errors, badResponses }, null, 2));
-  if (!result.ready || !result.hasScene || failedModules.length || errors.length || badResponses.length) {
-    throw new Error(`Fable Cities smoke test failed: ready=${result.ready}, failedModules=${failedModules.length}, consoleErrors=${errors.length}, badResponses=${badResponses.length}`);
+  if (!result.ready || !result.hasScene || failedModules.length || result.errors.length || errors.length || badResponses.length) {
+    throw new Error(`Fable Cities smoke test failed: ready=${result.ready}, failedModules=${failedModules.length}, runtimeErrors=${result.errors.length}, consoleErrors=${errors.length}, badResponses=${badResponses.length}`);
   }
 } catch (error) {
   console.error("Fable Cities integration smoke test failed:", error?.stack || error);
