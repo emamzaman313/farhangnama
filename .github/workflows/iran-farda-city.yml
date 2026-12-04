@@ -4,19 +4,27 @@ on:
     branches:
       - prototype/iran-farda-3d-city
     paths:
-      - "experiments/iran-farda-city/**"
+      - ".gitmodules"
+      - "vendor/fable-cities"
+      - "scripts/**"
+      - "next.config.ts"
       - "app/iran-farda/city/**"
       - "components/iran-farda/IranFarda.tsx"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/iran-farda-city.yml"
   pull_request:
     branches:
       - feature/iran-farda-phase-1
     paths:
-      - "experiments/iran-farda-city/**"
+      - ".gitmodules"
+      - "vendor/fable-cities"
+      - "scripts/**"
+      - "next.config.ts"
       - "app/iran-farda/city/**"
       - "components/iran-farda/IranFarda.tsx"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/iran-farda-city.yml"
   workflow_dispatch:
 jobs:
@@ -24,9 +32,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npx vite build --config experiments/iran-farda-city/vite.config.js
-      - run: npx tsc --noEmit
+          cache: npm
+      - name: Install CultureNama dependencies
+        run: npm ci
+      - name: Build original Fable Cities and CultureNama
+        run: npm run build
+      - name: TypeScript validation
+        run: npx tsc --noEmit
