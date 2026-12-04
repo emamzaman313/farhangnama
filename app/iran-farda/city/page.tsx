@@ -6,7 +6,7 @@ import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "آرمان‌شهر ایران آینده | فرهنگ‌نما",
-  description: "شهرساز سبک ایرانِ فردا؛ ساخت شهر، رشد جمعیت، اقتصاد، امنیت، حمل‌ونقل و توسعهٔ پایدار.",
+  description: "شهرساز تصویری ایرانِ فردا؛ کاخ‌ها، قلعه‌ها، بناهای شاخص، معماری چندمرحله‌ای و جزئیات وابسته به میزان بزرگ‌نمایی.",
 };
 
 export default function IranFardaCityPage() {
@@ -23,7 +23,7 @@ export default function IranFardaCityPage() {
       </section>
       <LightCity />
       <p className={styles.disclaimer}>
-        موتور دوبعدی اختصاصی و کم‌مصرف؛ همراه با اقتصاد، خدمات شهری، مأموریت‌ها و ذخیرهٔ قابل‌بازیابی.
+        موتور دوبعدی کم‌مصرف با کاخ‌ها، قلعه‌ها، مسجدها، برج‌ها و جزئیات معماری که با بزرگ‌نمایی بیشتر آشکار می‌شوند.
       </p>
     </main>
   );
