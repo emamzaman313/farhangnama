@@ -97,7 +97,7 @@ function polygon(ctx: CanvasRenderingContext2D, points: Point[], fill: string, s
   if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
 }
 
-function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">, zoom: number, time: number) {
+function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind: Exclude<Kind, "road">, zoom: number, time: number, workers: number) {
   const colors: Record<Exclude<Kind, "road">, [string,string,string]> = {
     home:["#b86f4b","#8f513b","#e6b27d"],shop:["#528b9b","#356879","#a9d8d9"],factory:["#777f86","#59636c","#b4bdc1"],
     park:["#6b9b58","#4d965d","#70ad65"],power:["#788c96","#536b78","#a5b8b8"],water:["#4e8eaa","#326d8c","#8bc4d5"],
@@ -173,6 +173,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     for(let row=0;row<rows;row++){const yy=base-7-row*6;for(let col=0;col<3;col++){const xx=x-9+col*7;if(yy>base-38)ctx.fillRect(xx,yy,2.4,3.2);}}
     ctx.restore();ctx.strokeStyle="rgba(255,244,210,.62)";ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x-12,base+1);ctx.lineTo(x+12,base+1);ctx.stroke();
   }
+  if(workers>0){for(let i=0;i<Math.min(3,workers);i++){const step=time/260+i*2.1,px=x-10+i*9+Math.sin(step)*2,py=base+5+Math.cos(step)*1.5;ctx.fillStyle=i%2?"#365f7d":"#a54f3b";ctx.beginPath();ctx.arc(px,py-5,1.8,0,Math.PI*2);ctx.fill();ctx.strokeStyle=i%2?"#365f7d":"#a54f3b";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,py-3);ctx.lineTo(px,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px-2,py+1);ctx.moveTo(px,py-1);ctx.lineTo(px+2,py+1);ctx.stroke();}}
   if(ultra){ctx.fillStyle="#f4d58c";ctx.fillRect(x-1,base-2,2,2);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=.55;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(x+i*6,base-3);ctx.lineTo(x+i*6,base-7);ctx.stroke();}}
   const pulse=(Math.sin(time/420+x*.18+y*.12)+1)/2;
   if(kind==="factory"){for(let i=0;i<3;i++){const drift=(time/950+i*13)%22;ctx.globalAlpha=.22+(1-drift/22)*.22;ctx.fillStyle="#f5f8f3";ctx.beginPath();ctx.arc(x+8+i*2,base-34-drift,2+drift*.12,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
@@ -182,7 +183,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
   ctx.restore();
 }
 
-function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean, time: number) {
+function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoom: number, hover: Point | null, grid: boolean, time: number, workforce: Record<string,number>) {
   const rect=canvas.getBoundingClientRect(), width=Math.max(1,rect.width), height=Math.max(1,rect.height);
   const dpr=Math.min(window.devicePixelRatio||1,1.15), pw=Math.round(width*dpr), ph=Math.round(height*dpr);
   if (canvas.width!==pw || canvas.height!==ph) { canvas.width=pw; canvas.height=ph; }
@@ -199,7 +200,7 @@ function drawScene(canvas: HTMLCanvasElement, tiles: TileMap, camera: Point, zoo
     const pts=[{x:cx,y:cy-TH/2},{x:cx+TW/2,y:cy},{x:cx,y:cy+TH/2},{x:cx-TW/2,y:cy}];
     polygon(ctx,pts,base,grid?"#709c79":undefined);
     if(kind==="road"){ctx.strokeStyle="#d8d1a9";ctx.lineWidth=1.3;ctx.setLineDash([4,5]);ctx.lineDashOffset=-(time/90)%9;ctx.beginPath();ctx.moveTo(cx-15,cy);ctx.lineTo(cx+15,cy);ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.fillStyle="#f5e5a5";ctx.beginPath();ctx.arc(cx+Math.sin(time/500+x)*9,cy,1.3,0,Math.PI*2);ctx.fill();}
-    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time);
+    else if(kind) drawBuilding(ctx,cx,cy,kind,zoom,time,workforce[keyOf(x,y)]||0);
     else if((x*7+y*11)%37===0){ctx.fillStyle="#6d9d63";ctx.beginPath();ctx.arc(cx,cy-2,2,0,Math.PI*2);ctx.fill();}
     if(hover&&hover.x===x&&hover.y===y)polygon(ctx,pts,"rgba(255,255,255,.25)","#fff4b0");
   }
@@ -276,7 +277,7 @@ export default function LightCity() {
     try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
   },[hydrated,tiles,budget,month,tax,residents,history,completed,workforce]);
-  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now());},[tiles,camera,zoom,hover,grid,viewportVersion]);
+  const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid,performance.now(),workforce);},[tiles,camera,zoom,hover,grid,viewportVersion]);
   useEffect(()=>{renderRef.current=render;render();},[render]);
   useEffect(()=>{const timer=window.setInterval(()=>{if(document.visibilityState==="visible")renderRef.current();},180);return()=>window.clearInterval(timer);},[]);
   useEffect(()=>{const handleResize=()=>setViewportVersion(v=>v+1);window.addEventListener("resize",handleResize,{passive:true});return()=>window.removeEventListener("resize",handleResize);},[]);
@@ -317,7 +318,7 @@ export default function LightCity() {
   const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(3.2,Number((v+delta).toFixed(2)))));
   const onWheel=(e:React.WheelEvent<HTMLCanvasElement>)=>{e.preventDefault();const rect=e.currentTarget.getBoundingClientRect(),qx=e.clientX-rect.left-rect.width/2,qy=e.clientY-rect.top-rect.height/2,factor=e.deltaY<0?1.12:.89,next=Math.max(.55,Math.min(3.2,Number((zoom*factor).toFixed(2)))),ratio=next/zoom;setCamera(prev=>({x:qx-(qx-prev.x)*ratio,y:qy-(qy-prev.y)*ratio}));setZoom(next);};
   const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
-  const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3&&d.version!==4)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
+  const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3&&d.version!==4)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setWorkforce(d.workforce||starterWorkforce(d.tiles));setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
   const unlocked=missions.filter(m=>m.progress>=m.target&&!m.done).length;
 
   return (
