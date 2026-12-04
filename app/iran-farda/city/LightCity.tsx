@@ -13,18 +13,20 @@ type Kind = "road" | "home" | "shop" | "factory" | "park" | "power" | "water" | 
 type Tool = Kind | "erase";
 type Point = { x: number; y: number };
 type TileMap = Record<string, Kind>;
-type CitySnapshot = { tiles: TileMap; budget: number };
+type CitySnapshot = { tiles: TileMap; budget: number; workforce?: Record<string, number> };
 type Mission = { id: string; title: string; description: string; target: number; reward: number; metric: keyof CityStats };
 type CityStats = {
   homes: number; shops: number; factories: number; parks: number; power: number;
   water: number; schools: number; hospitals: number; roads: number;
   population: number; jobs: number; happiness: number; health: number;
   education: number; green: number; pollution: number; electricity: number; waterSupply: number;
-  police: number; metro: number; universities: number; safety: number; mobility: number; capacity: number; employmentRate: number;
+  police: number; metro: number; universities: number; safety: number; mobility: number; capacity: number; employmentRate: number; workers: number;
 };
-type SaveData = { version: 2 | 3 | 4; tiles: TileMap; budget: number; month: number; tax: number; history: (TileMap | CitySnapshot)[]; completed?: string[]; residents?: number };
+type SaveData = { version: 2 | 3 | 4; tiles: TileMap; budget: number; month: number; tax: number; history: (TileMap | CitySnapshot)[]; completed?: string[]; residents?: number; workforce?: Record<string, number> };
 
 const SIZE = 26, TW = 52, TH = 26;
+const JOB_CAPACITY: Partial<Record<Kind, number>> = { home:0, shop:18, factory:28, school:12, hospital:18, police:14, metro:16, university:32, palace:20, castle:10, mosque:8, tower:24, museum:14, stadium:22, library:10, hotel:20, park:4, power:8, water:6 };
+const JOB_WAGE = 28;
 const COST: Record<Kind, number> = {
   road: 80, home: 520, shop: 780, factory: 1050, park: 260,
   power: 850, water: 620, school: 920, hospital: 1250, police: 980, metro: 1450, university: 1800,
@@ -204,23 +206,24 @@ const MISSIONS: Mission[] = [
   {id:"metro",title:"رفت‌وآمد آسان",description:"یک ایستگاه مترو بساز",target:1,reward:1600,metric:"metro"},
 ];
 
-function calculateStats(tiles: TileMap, tax: number, residents: number): CityStats {
+function calculateStats(tiles: TileMap, tax: number, residents: number, workforce: Record<string, number>): CityStats {
   const values=Object.values(tiles), count=(kind:Kind)=>values.filter(v=>v===kind).length;
   const homes=count("home"),shops=count("shop"),factories=count("factory"),parks=count("park");
   const power=count("power"),water=count("water"),schools=count("school"),hospitals=count("hospital"),roads=count("road");
   const police=count("police"),metro=count("metro"),universities=count("university");
-  const capacity=homes*18,population=Math.min(capacity,Math.max(0,residents)),jobs=shops*22+factories*35;
+  const capacity=homes*18,population=Math.min(capacity,Math.max(0,residents)),jobs=values.reduce((sum,kind)=>sum+(JOB_CAPACITY[kind]||0),0);
+  const workers=Object.entries(workforce).reduce((sum,[key,value])=>sum+Math.min(Math.max(0,value),JOB_CAPACITY[tiles[key]]||0),0);
   const electricity=Math.min(100,power*38),waterSupply=Math.min(100,water*42);
   const health=Math.min(100,42+hospitals*24+parks*3);
   const education=Math.min(100,38+schools*20+universities*38);
   const safety=Math.min(100,38+police*34);
   const mobility=Math.min(100,Math.min(roads*2,35)+metro*38);
-  const employmentRate=population?Math.min(100,jobs/population*100):100;
+  const employmentRate=population?Math.min(100,workers/population*100):100;
   const green=Math.min(100,parks*17);
   const pollution=Math.min(100,factories*18+Math.max(0,factories-parks)*4);
   const balance=Math.min(electricity,waterSupply);
   const happiness=Math.max(8,Math.min(100,42+parks*4+schools*2+universities*3+hospitals*2+Math.min(jobs,population)*0.08+safety*0.12+mobility*0.08-pollution*0.35-Math.abs(tax-8)*2-(population?Math.max(0,55-balance)*0.22:0)-(population?Math.max(0,45-employmentRate)*0.12:0)));
-  return {homes,shops,factories,parks,power,water,schools,hospitals,roads,police,metro,universities,population,capacity,jobs,employmentRate,happiness,health,education,green,pollution,electricity,waterSupply,safety,mobility};
+  return {homes,shops,factories,parks,power,water,schools,hospitals,roads,police,metro,universities,population,capacity,jobs,workers,employmentRate,happiness,health,education,green,pollution,electricity,waterSupply,safety,mobility};
 }
 
 function Metric({label,value,icon:Icon,suffix=""}:{label:string;value:number;icon:typeof Home;suffix?:string}) {
@@ -230,6 +233,7 @@ function Metric({label,value,icon:Icon,suffix=""}:{label:string;value:number;ico
 export default function LightCity() {
   const canvasRef=useRef<HTMLCanvasElement>(null), fileRef=useRef<HTMLInputElement>(null);
   const [tiles,setTiles]=useState<TileMap>(initialCity),[tool,setTool]=useState<Tool>("road");
+  const [workforce,setWorkforce]=useState<Record<string,number>>({}),[selectedBuilding,setSelectedBuilding]=useState<string|null>(null);
   const [budget,setBudget]=useState(18000),[camera,setCamera]=useState<Point>({x:0,y:-8});
   const [zoom,setZoom]=useState(1),[hover,setHover]=useState<Point|null>(null);
   const [month,setMonth]=useState(1),[tax,setTax]=useState(8),[residents,setResidents]=useState(54),[notice,setNotice]=useState("به شهر آینده خوش آمدی؛ نخستین مأموریتت را شروع کن.");
@@ -237,25 +241,25 @@ export default function LightCity() {
   const [completed,setCompleted]=useState<string[]>([]),[lastReport,setLastReport]=useState("شهر آمادهٔ توسعه است.");
   const drag=useRef<{x:number;y:number;cx:number;cy:number;moved:boolean}|null>(null);
   const [saved,setSaved]=useState(false),[hydrated,setHydrated]=useState(false),[viewportVersion,setViewportVersion]=useState(0);
-  const stats=useMemo(()=>calculateStats(tiles,tax,residents),[tiles,tax,residents]);
+  const stats=useMemo(()=>calculateStats(tiles,tax,residents,workforce),[tiles,tax,residents,workforce]);
   const missions=useMemo(()=>MISSIONS.map(m=>({...m,progress:m.metric==="jobs"?Math.min(m.target,Math.floor(stats.jobs/22)):m.metric==="schools"?Math.min(m.target,stats.schools+stats.hospitals):Math.min(m.target,stats[m.metric] as number),done:completed.includes(m.id)})),[stats,completed]);
-  const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5+stats.universities*85;
-  const monthlyUpkeep=stats.roads*7+stats.power*85+stats.water*60+stats.schools*95+stats.hospitals*140+stats.parks*14+stats.factories*90+stats.police*110+stats.metro*125+stats.universities*180;
+  const monthlyIncome=stats.homes*105+stats.shops*260+stats.factories*390+stats.population*tax*1.5+stats.universities*85+stats.workers*18;
+  const monthlyUpkeep=stats.roads*7+stats.power*85+stats.water*60+stats.schools*95+stats.hospitals*140+stats.parks*14+stats.factories*90+stats.police*110+stats.metro*125+stats.universities*180+stats.workers*JOB_WAGE;
   const net=monthlyIncome-monthlyUpkeep;
 
   useEffect(()=>{
     try{
       const raw=localStorage.getItem("cultureNama.lightCity.v4") || localStorage.getItem("cultureNama.lightCity.v3") || localStorage.getItem("cultureNama.lightCity.v2");
-      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);}}
+      if(raw){const d=JSON.parse(raw) as SaveData;if((d.version===2||d.version===3||d.version===4)&&d.tiles&&typeof d.budget==="number"){setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setWorkforce(d.workforce||{});}}
       else {const old=localStorage.getItem("cultureNama.lightCity.v1");if(old){const d=JSON.parse(old);if(d.tiles){setTiles(d.tiles);setResidents(Object.values(d.tiles).filter(v=>v==="home").length*18);}if(typeof d.budget==="number")setBudget(d.budget);if(d.month)setMonth(d.month);}}
     }catch{/* damaged local save: start fresh */}
     finally{setHydrated(true);}
   },[]);
   useEffect(()=>{
     if(!hydrated)return;
-    try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed} satisfies SaveData));setSaved(true);}
+    try{localStorage.setItem("cultureNama.lightCity.v4",JSON.stringify({version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce} satisfies SaveData));setSaved(true);}
     catch{setSaved(false);}
-  },[hydrated,tiles,budget,month,tax,residents,history,completed]);
+  },[hydrated,tiles,budget,month,tax,residents,history,completed,workforce]);
   const render=useCallback(()=>{if(canvasRef.current)drawScene(canvasRef.current,tiles,camera,zoom,hover,grid);},[tiles,camera,zoom,hover,grid,viewportVersion]);
   useEffect(()=>{render();},[render]);
   useEffect(()=>{const handleResize=()=>setViewportVersion(v=>v+1);window.addEventListener("resize",handleResize,{passive:true});return()=>window.removeEventListener("resize",handleResize);},[]);
@@ -265,11 +269,12 @@ export default function LightCity() {
     const sx=(event.clientX-rect.left-rect.width/2-camera.x)/zoom,sy=(event.clientY-rect.top-rect.height/2-camera.y)/zoom;
     const a=sx/(TW/2),b=sy/(TH/2);return{x:Math.round((a+b)/2),y:Math.round((b-a)/2)};
   };
-  const remember=()=>setHistory(prev=>[...prev,{tiles,budget}].slice(-20));
+  const remember=()=>setHistory(prev=>[...prev,{tiles,budget,workforce}].slice(-20));
   const placeAt=(point:Point)=>{
     if(point.x<0||point.y<0||point.x>=SIZE||point.y>=SIZE)return;
     const key=keyOf(point.x,point.y),current=tiles[key];
-    if(tool==="erase"){if(!current)return;remember();setTiles(prev=>{const next={...prev};delete next[key];return next;});const refund=Math.floor(COST[current]*0.35);setBudget(v=>v+refund);setNotice("قطعه پاک شد؛ "+fa(refund)+" تومان از هزینه بازگشت.");return;}
+    if(current&&current!=="road"){setSelectedBuilding(key);setActiveTab("manage");setNotice("ساختمان انتخاب شد؛ نیروی انسانی و عملکردش را مدیریت کن.");return;}
+    if(tool==="erase"){if(!current)return;remember();setTiles(prev=>{const next={...prev};delete next[key];return next;});setWorkforce(prev=>{const next={...prev};delete next[key];return next;});if(selectedBuilding===key)setSelectedBuilding(null);const refund=Math.floor(COST[current]*0.35);setBudget(v=>v+refund);setNotice("قطعه پاک شد؛ "+fa(refund)+" تومان از هزینه بازگشت.");return;}
     if(current){setNotice("این قطعه اشغال است؛ ابتدا آن را پاک کن.");return;}
     const cost=COST[tool as Kind];if(budget<cost){setNotice("بودجه کافی نیست؛ درآمد ماهانه را دریافت کن.");return;}
     if(tool!=="road"){
@@ -281,7 +286,7 @@ export default function LightCity() {
   const onPointerDown=(e:React.PointerEvent<HTMLCanvasElement>)=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,cx:camera.x,cy:camera.y,moved:false};};
   const onPointerMove=(e:React.PointerEvent<HTMLCanvasElement>)=>{const p=locate(e),nextHover=p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE?p:null;setHover(prev=>prev?.x===nextHover?.x&&prev?.y===nextHover?.y?prev:nextHover);if(!drag.current)return;const dx=e.clientX-drag.current.x,dy=e.clientY-drag.current.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.current.moved=true;if(drag.current.moved)setCamera({x:drag.current.cx+dx,y:drag.current.cy+dy});};
   const onPointerUp=(e:React.PointerEvent<HTMLCanvasElement>)=>{const d=drag.current;drag.current=null;if(d&&!d.moved)placeAt(locate(e));};
-  const undo=()=>{if(!history.length){setNotice("تغییری برای بازگردانی وجود ندارد.");return;}const previous=history[history.length-1];setTiles(previous.tiles);setBudget(previous.budget);setHistory(v=>v.slice(0,-1));setNotice("آخرین تغییر شهر بازگردانی شد.");};
+  const undo=()=>{if(!history.length){setNotice("تغییری برای بازگردانی وجود ندارد.");return;}const previous=history[history.length-1];setTiles(previous.tiles);setBudget(previous.budget);setWorkforce(previous.workforce||{});setHistory(v=>v.slice(0,-1));setNotice("آخرین تغییر شهر بازگردانی شد.");};
   const nextMonth=()=>{
     const event=month%4===0?"جشنوارهٔ شهری: درآمد مراکز تجاری این ماه بیشتر شد.":stats.pollution>45?"هشدار محیط‌زیست: برای کاهش آلودگی پارک بساز.":stats.happiness>78?"خبر خوب: رضایت شهروندان بالاست و سرمایه‌گذاری افزایش یافته.":"گزارش ماهانه آماده شد؛ زیرساخت‌ها را متوازن نگه دار.";
     const bonus=month%4===0?Math.round(stats.shops*180):0;
@@ -291,10 +296,10 @@ export default function LightCity() {
     setResidents(newResidents);setBudget(v=>Math.max(0,v+net+bonus));setMonth(v=>v+1);setLastReport("درآمد "+fa(monthlyIncome+bonus)+" · هزینه "+fa(monthlyUpkeep)+" · مهاجرت "+(migration>=0?"+":"")+fa(migration)+" نفر");setNotice(migration>0?"شهروندان تازه به‌دلیل کیفیت مناسب زندگی وارد شهر شدند.":migration<0?"کاهش کیفیت خدمات باعث مهاجرت بخشی از جمعیت شد.":event);
   };
   const claim=(id:string,reward:number)=>{if(completed.includes(id))return;setCompleted(v=>[...v,id]);setBudget(v=>v+reward);setNotice("جایزهٔ مأموریت دریافت شد: "+fa(reward)+" تومان.");};
-  const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
+  const reset=()=>{if(!window.confirm("شهر فعلی و ذخیرهٔ آن پاک شود و از ابتدا شروع کنی؟"))return;setTiles(initialCity());setBudget(18000);setMonth(1);setTax(8);setResidents(54);setHistory([]);setCompleted([]);setWorkforce({});setSelectedBuilding(null);setCamera({x:0,y:-8});setZoom(1);setNotice("شهر تازه ساخته شد.");};
   const zoomBy=(delta:number)=>setZoom(v=>Math.max(.55,Math.min(3.2,Number((v+delta).toFixed(2)))));
   const onWheel=(e:React.WheelEvent<HTMLCanvasElement>)=>{e.preventDefault();const rect=e.currentTarget.getBoundingClientRect(),qx=e.clientX-rect.left-rect.width/2,qy=e.clientY-rect.top-rect.height/2,factor=e.deltaY<0?1.12:.89,next=Math.max(.55,Math.min(3.2,Number((zoom*factor).toFixed(2)))),ratio=next/zoom;setCamera(prev=>({x:qx-(qx-prev.x)*ratio,y:qy-(qy-prev.y)*ratio}));setZoom(next);};
-  const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
+  const exportCity=()=>{const data:SaveData={version:4,tiles,budget,month,tax,residents,history:history.slice(-20),completed,workforce};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="iran-farda-city.json";a.click();URL.revokeObjectURL(url);setNotice("فایل پشتیبان شهر آماده شد.");};
   const importCity=(e:ChangeEvent<HTMLInputElement>)=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(String(reader.result)) as SaveData;if((d.version!==2&&d.version!==3&&d.version!==4)||!d.tiles||typeof d.budget!=="number")throw new Error("invalid");remember();setTiles(d.tiles);setBudget(d.budget);setMonth(d.month||1);setTax(d.tax??8);setResidents(typeof d.residents==="number"?d.residents:Object.values(d.tiles).filter(v=>v==="home").length*18);setHistory(normalizeHistory(d.history,d.budget));setCompleted(d.completed||[]);setNotice("شهر از فایل پشتیبان بازیابی شد.");}catch{setNotice("فایل انتخاب‌شده معتبر نیست.");}};reader.readAsText(file);e.target.value="";};
   const unlocked=missions.filter(m=>m.progress>=m.target&&!m.done).length;
 
@@ -311,6 +316,7 @@ export default function LightCity() {
       </header>
       <div className={styles.citySummary}>
         <Metric label="اشتغال" value={stats.employmentRate} icon={BriefcaseBusiness} suffix="٪"/>
+        <Metric label="نیروی کار" value={stats.workers} icon={Building2} suffix=" نفر"/>
         <Metric label="امنیت" value={stats.safety} icon={ShieldCheck} suffix="٪"/>
         <Metric label="حمل‌ونقل" value={stats.mobility} icon={Car} suffix="٪"/>
         <Metric label="فضای سبز" value={stats.green} icon={Trees} suffix="٪"/>
