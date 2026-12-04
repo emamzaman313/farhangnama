@@ -19,12 +19,28 @@ function insertAfter(source, anchor, addition, label) {
   return source.replace(anchor, anchor + addition);
 }
 
+function replaceOnce(source, before, after, label) {
+  if (source.includes(after.trim())) return source;
+  const first = source.indexOf(before);
+  if (first < 0 || source.indexOf(before, first + before.length) >= 0) {
+    throw new Error(`Fable Cities integration patch could not uniquely locate ${label}; review the pinned upstream revision before continuing.`);
+  }
+  return source.slice(0, first) + after + source.slice(first + before.length);
+}
+
 await patchFile("src/main.js", (source) => {
   let next = insertAfter(
     source,
     "import { Config } from './core/Config.js';\n",
     "import { detectHardware, recommendQuality } from './shared/quality.js';\n",
     "src/main.js imports",
+  );
+
+  next = insertAfter(
+    next,
+    "let menuModule = null;\n",
+    "let demoCityBuilder = null;\n",
+    "src/main.js demo builder state",
   );
 
   next = insertAfter(
@@ -43,6 +59,58 @@ await patchFile("src/main.js", (source) => {
 `,
     "src/main.js configuration",
   );
+
+  const oldDemo = `  if (config.demo) {
+    setLoading(0.92, 'Building city');
+    try {
+      const { buildDemoCity } = await import('./demo/DemoCity.js');
+      await buildDemoCity(ctx);
+      ctx.moduleStatus.demo = { ok: true };
+    } catch (err) {
+      console.error('[main] demo city failed', err);
+      ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
+      debug.errors.push(`demo: ${err && err.message}`);
+    }
+  }
+`;
+  const newDemo = `  if (config.demo) {
+    // Import the city builder now, but do not build the entire showcase city before first entry.
+    // The user gets a live, controllable world first; the demo city is populated immediately after
+    // the first rendered frames, without keeping the loading screen over the whole simulation.
+    setLoading(0.92, 'Preparing city');
+    try {
+      ({ buildDemoCity: demoCityBuilder } = await import('./demo/DemoCity.js'));
+      ctx.moduleStatus.demo = { ok: true, pending: true };
+    } catch (err) {
+      console.error('[main] demo city module failed to load', err);
+      ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
+      debug.errors.push(`demo import: ${err && err.message}`);
+    }
+  }
+`;
+  next = replaceOnce(next, oldDemo, newDemo, "demo city startup block");
+
+  const readyAnchor = "  events.emit('game:ready');\n";
+  const readyAddition = `  if (demoCityBuilder) {
+    // Yield to the browser so the first frame and controls are visible before expensive city
+    // generation/simulation begins. The build remains part of the same live world.
+    setTimeout(() => {
+      Promise.resolve()
+        .then(() => demoCityBuilder(ctx))
+        .then(() => {
+          ctx.moduleStatus.demo = { ok: true };
+          debug.setCamera(config.cam, true) || debug.setCamera('city', true);
+          events.emit('demo:ready');
+        })
+        .catch((err) => {
+          console.error('[main] demo city failed', err);
+          ctx.moduleStatus.demo = { ok: false, error: String(err && err.stack || err) };
+          debug.errors.push(`demo: ${err && err.message}`);
+        });
+    }, 0);
+  }
+`;
+  next = insertAfter(next, readyAnchor, readyAddition, "game ready event");
   return next;
 });
 
@@ -53,4 +121,4 @@ await patchFile("src/modules/registry.js", (source) => insertAfter(
   "src/modules/registry.js",
 ));
 
-console.log("Applied idempotent Fable Cities hardware-quality and early perfguard integration patches.");
+console.log("Applied idempotent Fable Cities hardware-quality, early perfguard, and deferred demo-city startup patches.");
