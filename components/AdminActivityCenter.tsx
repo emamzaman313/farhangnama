@@ -76,6 +76,11 @@ const actionNames: Record<string, string> = {
   "ticket.status_changed": "وضعیت تیکت تغییر کرد",
   "ticket.updated": "تیکت پشتیبانی به‌روزرسانی شد",
   "support.requested": "درخواست حمایت تازه ثبت شد",
+  "support.message_added": "پیام تازه در پشتیبانی ثبت شد",
+  "chat.message_added": "پیام تازه در گفت‌وگوی زنده ثبت شد",
+  "chat.session_created": "گفت‌وگوی زندهٔ تازه آغاز شد",
+  "chat.session_assigned": "گفت‌وگوی زنده به مسئول ارجاع شد",
+  "chat.session_status_changed": "وضعیت گفت‌وگوی زنده تغییر کرد",
   "support.status_changed": "وضعیت حمایت تغییر کرد",
   "support.updated": "درخواست حمایت ویرایش شد",
   "project.member_requested": "درخواست عضویت در پروژه ثبت شد",
@@ -116,7 +121,12 @@ function eventDescription(event: ActivityRow, people: Record<string, string> = {
   if (event.action.startsWith("story.")) return title ? "«" + title + "»" : "یک روایت فرهنگی تغییر کرد.";
   if (event.action.startsWith("content.")) return title ? "«" + title + "» · " + status : "یک محتوای ارسالی تغییر کرد.";
   if (event.action.startsWith("ticket.")) return title ? "«" + title + "» · " + status : "یک درخواست پشتیبانی تغییر کرد.";
+  if (event.action === "support.message_added") return "پیام تازه‌ای در پروندهٔ پشتیبانی ثبت شد.";
   if (event.action.startsWith("support.")) return status ? "وضعیت درخواست حمایت: " + status : "درخواست حمایت ثبت شد.";
+  if (event.action === "chat.message_added") return "پیام تازه در نشست گفت‌وگوی زنده ثبت شد.";
+  if (event.action === "chat.session_created") return "موضوع: " + metaText(meta.topic, "گفت‌وگوی تازه");
+  if (event.action === "chat.session_assigned") return "گفت‌وگو به " + (people[metaText(meta.assigned_to)] || "مسئول مجاز") + " واگذار شد.";
+  if (event.action.startsWith("chat.")) return "وضعیت نشست گفت‌وگو: " + status;
   if (event.action.startsWith("project.")) return title || "یک فعالیت پروژه به‌روزرسانی شد.";
   return event.reason || event.resource_type || "رویداد سامانه";
 }
@@ -130,9 +140,10 @@ function eventIcon(action: string) {
   if (action.startsWith("member")) return UserPlus;
   if (action.startsWith("role")) return ShieldCheck;
   if (action.startsWith("poll")) return Vote;
-  if (action.startsWith("question")) return MessageCircle;
+  if (action.startsWith("question") || action.startsWith("chat")) return MessageCircle;
   if (action.startsWith("comment")) return MessageCircle;
   if (action.startsWith("reaction")) return Heart;
+  if (action.startsWith("support")) return ShieldCheck;
   if (action.startsWith("story") || action.startsWith("content")) return FileText;
   return Activity;
 }
@@ -460,7 +471,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
     {view === "stream" ? <>
       <div className="activity-stream-filters">
         <span><Filter size={14} /> فیلتر:</span>
-        {([["all","همه"],["pending","نیازمند اقدام"],["poll.","نظرسنجی"],["question.","شبهه و پرسش"],["comment.","نظرها"],["member.","عضویت"],["role.","انتصاب"]] as [string,string][]).map(([key,label]) =>
+        {([["all","همه"],["pending","نیازمند اقدام"],["poll.","نظرسنجی"],["question.","شبهه و پرسش"],["comment.","نظرها"],["reaction.","پسندها"],["chat.","گفت‌وگو"],["support.","پشتیبانی"],["member.","عضویت"],["role.","انتصاب"]] as [string,string][]).map(([key,label]) =>
           <button type="button" key={key} className={filter === key ? "active" : ""} onClick={() => setFilter(key)}>{label}</button>
         )}
         <button type="button" className={"activity-follow-toggle " + (autoFollow ? "enabled" : "")} onClick={() => setAutoFollow((value) => !value)}>
@@ -489,6 +500,11 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
                 <div className="activity-event-actions"><button type="button" onClick={() => setSelectedEvent(event)}>جزئیات رویداد <ChevronDown size={13} /></button>
                   {event.resource_type === "community_question" && canQuestionWork && <button type="button" onClick={() => { const match = questions.find((item) => item.id === event.resource_id); if (match) void openQuestion(match); else window.location.href = "/admin/dialogue"; }}>پیگیری پرونده <ArrowUpLeft size={13} /></button>}
                   {event.resource_type === "poll" && <Link href="/admin/polls">مدیریت نظرسنجی <ArrowUpLeft size={13} /></Link>}
+                  {(event.resource_type === "chat_session" || event.resource_type === "support_ticket") && <Link href={event.resource_type === "chat_session" ? "/admin/chat" : "/admin/operations"}>باز کردن میز رسیدگی <ArrowUpLeft size={13} /></Link>}
+                  {(event.resource_type === "content_submission" || event.resource_type === "support_request") && <Link href="/admin/operations">بررسی در اتاق عملیات <ArrowUpLeft size={13} /></Link>}
+                  {event.resource_type === "user_role_assignment" && <Link href="/admin/organization">مشاهدهٔ انتصاب‌ها <ArrowUpLeft size={13} /></Link>}
+                  {event.resource_type === "member" && <Link href="/admin/users">فهرست اعضا <ArrowUpLeft size={13} /></Link>}
+                  {(event.resource_type === "project_member" || event.resource_type === "project_task") && <Link href="/admin/projects">مدیریت پروژه‌ها <ArrowUpLeft size={13} /></Link>}
                 </div>
               </div>
             </article>;
