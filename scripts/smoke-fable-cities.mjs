@@ -10,6 +10,7 @@ const badResponses = [];
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH,
   headless: true,
+  protocolTimeout: 30000,
   args: [
     "--no-sandbox",
     "--disable-dev-shm-usage",
@@ -24,6 +25,7 @@ const browser = await puppeteer.launch({
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
+  page.setDefaultTimeout(30000);
   page.on("console", (message) => {
     if (message.type() === "error") errors.push({ type: "console", text: message.text() });
   });
@@ -54,7 +56,16 @@ try {
     () => window.__game && window.__game.ready === true,
     { timeout: 180000, polling: 250 },
   );
-  await frame.evaluate(() => window.__game.waitStable(30));
+
+  // Never await the game's waitStable() promise inside a single CDP evaluate call: if a render
+  // loop stalls, that call monopolises the protocol until Puppeteer's much longer hard timeout.
+  // Poll the public frame counter instead, so a stalled renderer produces a bounded, useful error.
+  const firstFrame = await frame.evaluate(() => window.__game.stats().frame);
+  await frame.waitForFunction(
+    (startFrame) => window.__game.stats().frame >= startFrame + 10,
+    { timeout: 30000, polling: 250 },
+    firstFrame,
+  );
 
   const result = await frame.evaluate(() => ({
     ready: window.__game.ready,
