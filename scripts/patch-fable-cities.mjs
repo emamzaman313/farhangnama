@@ -108,7 +108,7 @@ await patchFile("src/main.js", (source) => {
 
   const staged = `  // --- staged boot: show a live terrain scene before optional systems initialise ---
   const list = [...MODULES].sort((a, b) => a.order - b.order).filter((m) => !config.focus || config.focus.includes(m.name));
-  const criticalNames = new Set(['terrain']);
+  const criticalNames = new Set(['perfguard', 'terrain']);
   const critical = list.filter((entry) => criticalNames.has(entry.name));
   const deferred = list.filter((entry) => !criticalNames.has(entry.name));
 
@@ -135,6 +135,8 @@ await patchFile("src/main.js", (source) => {
         ctx.moduleStatus[entry.name] = { ok: false, error: String(err && err.stack || err) };
         debug.errors.push(\`module \${entry.name}: \${err && err.message}\`);
       }
+      // Let the browser process input and paint between expensive subsystem initializers.
+      await new Promise((resolve) => setTimeout(resolve, 40));
     }
   }
 
@@ -297,6 +299,22 @@ await patchFile("src/demo/DemoCity.js", (source) => {
     next = next.replaceAll("buildings?.fastForward?.(", "await buildings?.fastForwardBatched?.(");
   }
   if (next === source) return source;
+  return next;
+});
+
+await patchFile("src/modules/perfguard/index.js", (source) => replaceOnce(
+  source,
+  "  S.auto = enabled && autoPref !== '0';",
+  "  S.auto = enabled && (force || autoPref !== '0');",
+  "force-enable runtime performance guard",
+));
+
+await patchFile("src/modules/perfguard/guard.js", (source) => {
+  let next = replaceOnce(source, "targetFps: 45,", "targetFps: 35,", "performance guard target FPS");
+  next = replaceOnce(next, "recoverFps: 55,", "recoverFps: 48,", "performance guard recovery FPS");
+  next = replaceOnce(next, "sustainMs: 4000,", "sustainMs: 1800,", "performance guard sustain window");
+  next = replaceOnce(next, "cooldownMs: 8000,", "cooldownMs: 5000,", "performance guard cooldown");
+  next = replaceOnce(next, "warmupMs: 6000,", "warmupMs: 2500,", "performance guard warmup");
   return next;
 });
 
