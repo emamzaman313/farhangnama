@@ -64,6 +64,8 @@ const actionNames: Record<string, string> = {
   "poll.status_changed": "وضعیت نظرسنجی تغییر کرد",
   "poll.updated": "نظرسنجی ویرایش شد",
   "question.received": "شبهه یا پرسش تازه دریافت شد",
+  "question.response_added": "پاسخ یا یادداشت برای یک پرونده ثبت شد",
+  "question.message_added": "پیام تازه در پروندهٔ پرسش ثبت شد",
   "question.status_changed": "وضعیت پروندهٔ پرسش تغییر کرد",
   "question.updated": "پروندهٔ پرسش ویرایش شد",
   "question.assigned": "پرونده به پاسخ‌گو ارجاع شد",
@@ -94,13 +96,16 @@ function eventDescription(event: ActivityRow) {
   const excerpt = metaText(meta.excerpt);
   if (event.action === "member.joined") return (name || "یک عضو تازه") + " ثبت‌نام کرد.";
   if (event.action.startsWith("role.assignment")) {
-    const roleName = metaText(meta.role_name || meta.role_code, "سمت");
-    const person = metaText(meta.member_name || meta.user_id, "عضو");
+    const after = event.after_data || {};
+    const roleName = metaText(meta.role_name || meta.role_code || after.role_code, "سمت");
+    const person = metaText(meta.member_name || meta.user_id || after.user_id, "عضو");
     return person + " به سمت «" + roleName + "» منصوب شد.";
   }
   if (event.action.startsWith("comment.")) return excerpt ? "«" + excerpt + "»" : "یک نظر ثبت یا بازبینی شد.";
   if (event.action.startsWith("reaction.")) return metaText(meta.reaction_type, "تعامل") + " برای یک روایت ثبت شد.";
   if (event.action.startsWith("poll.")) return title ? "«" + title + "» · " + (status || "در جریان") : "یک نظرسنجی تغییر وضعیت داد.";
+  if (event.action === "question.response_added") return "برای پروندهٔ این پرسش پاسخ یا یادداشت ثبت شد.";
+  if (event.action === "question.message_added") return "پیام تازه‌ای به پروندهٔ پرسش افزوده شد.";
   if (event.action.startsWith("question.")) return title ? "«" + title + "» · " + (questionStatuses[status] || status || "در انتظار رسیدگی") : "یک پروندهٔ پرسش تغییر کرد.";
   if (event.action.startsWith("story.")) return title ? "«" + title + "»" : "یک روایت فرهنگی تغییر کرد.";
   if (event.action.startsWith("content.")) return title ? "«" + title + "» · " + status : "یک محتوای ارسالی تغییر کرد.";
@@ -130,6 +135,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
   const { user, role, loading: sessionLoading } = useSession();
   const [permissions, setPermissions] = useState<string[]>([]);
   const [permissionReady, setPermissionReady] = useState(false);
+  const [databaseAuditAccess, setDatabaseAuditAccess] = useState(false);
   const [logs, setLogs] = useState<ActivityRow[]>([]);
   const [people, setPeople] = useState<Record<string, string>>({});
   const [polls, setPolls] = useState<PollRow[]>([]);
@@ -164,7 +170,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
   const streamRef = useRef<HTMLDivElement>(null);
 
   const isAdmin = role === "admin";
-  const canAudit = isAdmin || permissions.some((item) => item.startsWith("audit_log.view [global]"));
+  const canAudit = isAdmin || databaseAuditAccess || permissions.some((item) => item.startsWith("audit_log.view [global]"));
   const canQuestionWork = isAdmin || ["question.assign", "question.view_assigned", "question.answer_draft"].some((code) => permissions.some((item) => item.startsWith(code + " [")));
   const canAssign = isAdmin || permissions.some((item) => item.startsWith("question.assign ["));
   const canPublishAnswer = isAdmin || permissions.some((item) => item.startsWith("question.publish [global]"));
@@ -179,20 +185,24 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
       setPermissionReady(true);
       return () => { alive = false; };
     }
-    void supabase.rpc("get_my_role_appointments").then(({ data, error: resultError }) => {
+    void Promise.all([
+      supabase.rpc("get_my_role_appointments"),
+      supabase.rpc("can_view_activity_center")
+    ]).then(([appointments, accessResult]) => {
       if (!alive) return;
-      if (resultError) setPermissions([]);
+      if (appointments.error) setPermissions([]);
       else {
-        const rows = (data || []) as { permission_list?: string | null }[];
+        const rows = (appointments.data || []) as { permission_list?: string | null }[];
         setPermissions(rows.flatMap((row) => (row.permission_list || "").split(", ").filter(Boolean)));
       }
+      setDatabaseAuditAccess(accessResult.data === true);
       setPermissionReady(true);
     });
     return () => { alive = false; };
   }, [user]);
 
   const loadData = useCallback(async (quiet = false) => {
-    if (!supabase || !canAudit) return;
+    if (!supabase || !canAudit) { if (!supabase) setLoadingData(false); return; }
     if (quiet) setRefreshing(true); else setLoadingData(true);
     setError("");
     const [logResult, pollResult, commentResult] = await Promise.all([
@@ -394,7 +404,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
   if (!user || !canAudit) {
     return <section className={"activity-center activity-no-access " + (embedded ? "embedded" : "")}>
       <div className="activity-no-access-icon"><LockKeyhole size={21} /></div>
-      <div><strong>مرکز نظارت زنده</strong><p>این گزارش فقط برای مدیرکل، مدیر امنیت، بازرس کل و حسابرسان دارای مجوز قابل مشاهده است.</p></div>
+      <div><strong>مرکز نظارت زنده</strong><p>نمایش گزارش کامل به مجوز سراسری audit_log.view نیاز دارد. مدیر سامانه یا حساب دارای مجوز ممیزی می‌تواند وارد شود.</p></div>
     </section>;
   }
 
@@ -407,7 +417,7 @@ export function AdminActivityCenter({ embedded = false, overviewStats }: Props) 
       <div className="activity-head-actions">
         <span className="activity-live-status"><i /> LIVE</span>
         <button type="button" className="activity-icon-button" onClick={() => void loadData(true)} disabled={refreshing} title="تازه‌سازی"><RefreshCw size={16} className={refreshing ? "spin" : ""} /></button>
-        {!embedded && <Link href="/admin" className="activity-back-link">اتاق فرمان <ArrowUpLeft size={15} /></Link>}
+        {!embedded && <Link href="/" className="activity-back-link">بازگشت به سایت <ArrowUpLeft size={15} /></Link>}
       </div>
     </div>
 
