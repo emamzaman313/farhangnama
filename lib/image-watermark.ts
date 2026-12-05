@@ -27,6 +27,8 @@ export type ImageWatermarkSettings = {
   backgroundColor: string;
   textColor: string;
   textOutlineColor: string;
+  text?: string;
+  textEnabled?: boolean;
 };
 
 export type ImageRegionAnalysis = {
