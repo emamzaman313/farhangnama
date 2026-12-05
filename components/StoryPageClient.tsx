@@ -9,7 +9,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabase";
 import type { CulturalPost } from "@/lib/types";
 
-type RelatedStory = Pick<CulturalPost, "id" | "title" | "category" | "location" | "media_type" | "media_url" | "media_parts" | "media_filename" | "media_mime_type" | "thumbnail_url" | "created_at">;
+type RelatedStory = Pick<CulturalPost, "id" | "title" | "category" | "location" | "media_type" | "media_url" | "media_parts" | "media_file_name" | "media_mime_type" | "thumbnail_url" | "created_at">;
 
 export function StoryPageClient({ story, related }: { story: CulturalPost; related: RelatedStory[] }) {
   const { user } = useSession();
