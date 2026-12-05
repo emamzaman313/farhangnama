@@ -65,11 +65,14 @@ function readVideoDuration(file: File): Promise<number> {
 }
 
 async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: number) => void): Promise<File[]> {
-  const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
-    import("@ffmpeg/ffmpeg"),
-    import("@ffmpeg/util"),
-  ]);
-  const ffmpeg = new FFmpeg();
+  const ffmpegModuleUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js";
+  const ffmpegModule = await import(/* webpackIgnore: true */ ffmpegModuleUrl) as typeof import("@ffmpeg/ffmpeg");
+  const ffmpeg = new ffmpegModule.FFmpeg();
+  const toBlobURL = async (url: string, mimeType: string) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("دریافت موتور پردازش رسانه ناموفق بود.");
+    return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: mimeType }));
+  };
   try {
     const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
     await ffmpeg.load({
