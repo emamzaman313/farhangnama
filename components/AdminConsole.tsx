@@ -171,7 +171,7 @@ export function AdminConsole() {
   useEffect(() => {
     let cancelled = false;
     setWatermarkAnalysis(null);
-    if (!mediaFile?.type.startsWith("image/")) {
+    if (!mediaFile || !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(mediaFile.type)) {
       setWatermarkAnalyzing(false);
       return;
     }
@@ -535,7 +535,7 @@ export function AdminConsole() {
                     />
                     {mediaFile && previewUrl ? (
                       <div className="media-preview">
-                        {mediaFile.type.startsWith("video/") ? <video src={previewUrl} muted playsInline /> : mediaFile.type.startsWith("image/") ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="media-preview-generic"><FileImage size={34} /><b>{mediaFile.type || "قالب ناشناخته"}</b></span>}
+                        {["video/mp4", "video/webm", "video/quicktime"].includes(mediaFile.type) ? <video src={previewUrl} muted playsInline /> : ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(mediaFile.type) ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="media-preview-generic"><FileImage size={34} /><b>{mediaFile.type || "قالب ناشناخته"}</b></span>}
                         <span className="preview-file-info">{mediaFile.name} · {amountFormat.format(Math.ceil(mediaFile.size / (1024 * 1024)))} مگابایت</span>
                         <span className="change-file-button"><Upload size={14} /> تعویض فایل</span>
                       </div>
@@ -548,7 +548,7 @@ export function AdminConsole() {
                       </span>
                     )}
                   </label>
-                  {mediaFile?.type.startsWith("image/") && <fieldset className="image-watermark-options" disabled={uploading}>
+                  {mediaFile && ["image/jpeg", "image/png", "image/webp", "image/avif"].includes(mediaFile.type) && <fieldset className="image-watermark-options" disabled={uploading}>
                     <legend>امضای تصویر</legend>
                     <label className="image-watermark-toggle">
                       <input type="checkbox" checked={watermarkEnabled} onChange={(event) => setWatermarkEnabled(event.target.checked)} />
@@ -623,7 +623,7 @@ export function AdminConsole() {
                       </div>
                     </div>}
                   </fieldset>}
-                  {mediaUploadId && mediaFile?.type.startsWith("image/") && watermarkEnabled && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={256} level="M" bgColor="transparent" fgColor="#111111" /></span>}
+                  {mediaUploadId && mediaFile && ["image/jpeg", "image/png", "image/webp", "image/avif"].includes(mediaFile.type) && watermarkEnabled && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={256} level="M" bgColor="transparent" fgColor="#111111" /></span>}
                   {uploading && <div className="upload-progress"><div><span>{uploadPart.total ? "در حال بارگذاری بخش " + amountFormat.format(uploadPart.current) + " از " + amountFormat.format(uploadPart.total) : "در حال آماده‌سازی آپلود"}</span><b>{amountFormat.format(progress)}٪</b></div><span className="progress-track"><i style={{ width: progress + "%" }} /></span>{uploadPart.total > 1 && <div className="upload-chunk-strip" dir="ltr">{Array.from({ length: uploadPart.total }, (_, index) => <span key={index} className={index + 1 < uploadPart.current ? "is-done" : index + 1 === uploadPart.current ? "is-active" : ""}><i />{amountFormat.format(index + 1)}</span>)}</div>}</div>}
                   <label className="publish-toggle">
                     <input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} />
