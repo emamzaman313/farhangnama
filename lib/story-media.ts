@@ -1,0 +1,144 @@
+export const STORY_PART_BYTES = 49 * 1024 * 1024;
+
+export type StoryMediaKind = "image" | "video" | "audio" | "file";
+export type StoryMediaPart = {
+  url: string;
+  filename: string;
+  mime_type: string;
+  size: number;
+  index: number;
+  total: number;
+};
+
+const mimeByExtension: Record<string, string> = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", bmp: "image/bmp", tif: "image/tiff", tiff: "image/tiff", heic: "image/heic", heif: "image/heif",
+  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", avi: "video/x-msvideo", mpg: "video/mpeg", mpeg: "video/mpeg", "3gp": "video/3gpp", ts: "video/mp2t",
+  mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/opus", flac: "audio/flac", wma: "audio/x-ms-wma",
+  pdf: "application/pdf", txt: "text/plain", md: "text/markdown", csv: "text/csv", json: "application/json", xml: "application/xml", zip: "application/zip", rar: "application/vnd.rar", "7z": "application/x-7z-compressed", tar: "application/x-tar", gz: "application/gzip",
+  doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+export function getStoryMimeType(file: File) {
+  if (file.type && file.type !== "application/octet-stream") return file.type;
+  const extension = file.name.split(".").pop()?.toLowerCase() || "";
+  return mimeByExtension[extension] || "application/octet-stream";
+}
+
+export function getStoryMediaKind(file: File): StoryMediaKind {
+  const mime = getStoryMimeType(file);
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("audio/")) return "audio";
+  return "file";
+}
+
+function splitRawFile(file: File): File[] {
+  const total = Math.ceil(file.size / STORY_PART_BYTES);
+  return Array.from({ length: total }, (_, index) => {
+    const start = index * STORY_PART_BYTES;
+    const end = Math.min(file.size, start + STORY_PART_BYTES);
+    const suffix = String(index + 1).padStart(4, "0");
+    return new File([file.slice(start, end)], file.name + ".part-" + suffix, {
+      type: "application/octet-stream",
+      lastModified: file.lastModified,
+    });
+  });
+}
+
+function readVideoDuration(file: File): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.onloadedmetadata = () => {
+      const duration = video.duration;
+      URL.revokeObjectURL(url);
+      if (Number.isFinite(duration) && duration > 0) resolve(duration);
+      else reject(new Error("مدت ویدیو قابل تشخیص نیست."));
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("مرورگر نمی‌تواند مشخصات این ویدیو را بخواند."));
+    };
+    video.src = url;
+  });
+}
+
+async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: number) => void): Promise<File[]> {
+  try {
+    const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
+      import("@ffmpeg/ffmpeg"),
+      import("@ffmpeg/util"),
+    ]);
+    const ffmpeg = new FFmpeg();
+    const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
+    await ffmpeg.load({
+      coreURL: await toBlobURL(coreBase + "/ffmpeg-core.js", "text/javascript"),
+      wasmURL: await toBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm"),
+    });
+    const duration = await readVideoDuration(file);
+    const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
+    const inputName = "story-input." + extension;
+    await ffmpeg.writeFile(inputName, new Uint8Array(await file.arrayBuffer()));
+
+    let segmentSeconds = Math.max(1, duration * (STORY_PART_BYTES * 0.82 / file.size));
+    let result: File[] = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const entries = await ffmpeg.listDir("/");
+      await Promise.all(entries.filter((entry) => /^story-part-\\d+\\.mp4$/.test(entry.name)).map((entry) => ffmpeg.deleteFile(entry.name)));
+      const outputPattern = "story-part-%04d.mp4";
+      const code = await ffmpeg.exec([
+        "-i", inputName,
+        "-map", "0:v:0?",
+        "-map", "0:a:0?",
+        "-c:v", "libx264",
+        "-preset", "ultrafast",
+        "-crf", "24",
+        "-c:a", "aac",
+        "-b:a", "128k",
+        "-force_key_frames", "expr:gte(t,n_forced*" + segmentSeconds.toFixed(3) + ")",
+        "-f", "segment",
+        "-segment_time", segmentSeconds.toFixed(3),
+        "-reset_timestamps", "1",
+        "-segment_format", "mp4",
+        "-segment_format_options", "movflags=+faststart",
+        outputPattern,
+      ]);
+      if (code !== 0) throw new Error("تبدیل ویدیو به بخش‌های قابل پخش ناموفق بود.");
+      const outputs = (await ffmpeg.listDir("/"))
+        .filter((entry) => /^story-part-\\d+\\.mp4$/.test(entry.name))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (!outputs.length) throw new Error("هیچ بخش قابل پخشی از ویدیو ساخته نشد.");
+      result = [];
+      let largest = 0;
+      for (let index = 0; index < outputs.length; index += 1) {
+        const data = await ffmpeg.readFile(outputs[index].name);
+        const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+        largest = Math.max(largest, bytes.byteLength);
+        result.push(new File([bytes], file.name.replace(/\\.[^.]+$/, "") + "-part-" + String(index + 1).padStart(3, "0") + ".mp4", {
+          type: "video/mp4",
+          lastModified: file.lastModified,
+        }));
+      }
+      onProgress?.(Math.min(95, 10 + attempt * 12 + Math.round((1 - largest / STORY_PART_BYTES) * 5)));
+      if (largest <= STORY_PART_BYTES) break;
+      result = [];
+      segmentSeconds *= Math.max(0.35, (STORY_PART_BYTES / largest) * 0.88);
+    }
+    if (!result.length || result.some((part) => part.size > STORY_PART_BYTES)) {
+      throw new Error("این ویدیو با حفظ کیفیت و محدودیت ۴۹ مگابایت قابل قطعه‌بندی مطمئن نیست؛ فایل را با کیفیت یا حجم کمتر خروجی بگیر.");
+    }
+    await ffmpeg.terminate();
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("۴۹ مگابایت") || message.includes("ویدیو")) throw error;
+    throw new Error("آماده‌سازی ویدیو برای پخش پیوسته انجام نشد. اتصال اینترنت برای دریافت موتور پردازش ویدیو را بررسی کن.");
+  }
+}
+
+export async function prepareStoryMediaParts(file: File, onProgress?: (percent: number) => void): Promise<File[]> {
+  if (file.size <= STORY_PART_BYTES) return [file];
+  if (getStoryMediaKind(file) === "video") return splitVideoIntoPlayableParts(file, onProgress);
+  return splitRawFile(file);
+}
