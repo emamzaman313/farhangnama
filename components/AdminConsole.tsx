@@ -43,7 +43,7 @@ import {
   type ImageWatermarkStyle,
   type ImageWatermarkAnalysis,
 } from "@/lib/image-watermark";
-import { createMediaUploadTarget, uploadMediaFile, type MediaUploadTarget } from "@/lib/upload";
+import { createMediaUploadId, uploadMediaFile, uploadMediaFileParts } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
 import { BrandMark } from "@/components/BrandMark";
@@ -111,7 +111,8 @@ export function AdminConsole() {
   const [watermarkAnalysis, setWatermarkAnalysis] = useState<ImageWatermarkAnalysis | null>(null);
   const [watermarkAnalyzing, setWatermarkAnalyzing] = useState(false);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [mediaUploadTarget, setMediaUploadTarget] = useState<MediaUploadTarget | null>(null);
+  const [mediaUploadId, setMediaUploadId] = useState<string | null>(null);
+  const [uploadPart, setUploadPart] = useState({ current: 0, total: 0 });
   const qrCodeRef = useRef<HTMLCanvasElement>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [progress, setProgress] = useState(0);
@@ -229,39 +230,55 @@ export function AdminConsole() {
     setError("");
     setNotice("");
     if (!supabase || !user || !mediaFile) {
-      setError("یک عکس یا ویدیو انتخاب کن.");
-      return;
-    }
-    if (mediaFile.size > 150 * 1024 * 1024) {
-      setError("حجم فایل نباید از ۱۵۰ مگابایت بیشتر باشد.");
+      setError("یک فایل برای روایت انتخاب کن.");
       return;
     }
     setUploading(true);
     setProgress(0);
+    setUploadPart({ current: 0, total: 0 });
+    const postId = mediaUploadId || createMediaUploadId();
     try {
-      const mediaUrl = await uploadMediaFile(mediaFile, "posts", setProgress, {
-        target: mediaUploadTarget,
+      const uploaded = await uploadMediaFileParts(mediaFile, postId, (percent, currentPart, totalParts) => {
+        setProgress(percent);
+        setUploadPart({ current: currentPart, total: totalParts });
+      }, {
         qrCanvas: qrCodeRef.current,
         watermarkEnabled,
         watermarkSettings: imageWatermarkSettings,
       });
+      const mediaType = uploaded.mimeType.startsWith("image/")
+        ? "image"
+        : uploaded.mimeType.startsWith("video/")
+          ? "video"
+          : uploaded.mimeType.startsWith("audio/")
+            ? "audio"
+            : "file";
       const { error: insertError } = await supabase.from("posts").insert({
+        id: postId,
         author_id: user.id,
         title: title.trim(),
         caption: caption.trim(),
         location: location.trim(),
         category,
-        media_type: mediaFile.type.startsWith("video/") ? "video" : "image",
-        media_url: mediaUrl,
+        media_type: mediaType,
+        media_url: "/api/media/" + postId,
+        media_parts: uploaded.parts,
+        media_size: uploaded.size,
+        media_mime_type: uploaded.mimeType,
+        media_file_name: uploaded.fileName,
         published,
       });
-      if (insertError) throw insertError;
+      if (insertError) {
+        await supabase.storage.from("media").remove(uploaded.parts.map((part) => part.path));
+        throw insertError;
+      }
       setNotice(published ? "روایت منتشر شد و در فید همه دیده می‌شود." : "پیش‌نویس روایت ذخیره شد.");
       setTitle("");
       setCaption("");
       setLocation("");
       setMediaFile(null);
-      setMediaUploadTarget(null);
+      setMediaUploadId(null);
+      setUploadPart({ current: 0, total: 0 });
       setProgress(0);
       await loadData();
     } catch (caught) {
@@ -497,16 +514,17 @@ export function AdminConsole() {
                   <label className={"media-drop" + (mediaFile ? " has-file" : "")}>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime"
+                      accept="*/*"
                       onChange={(event: ChangeEvent<HTMLInputElement>) => {
                         const selected = event.target.files?.[0] || null;
                         setMediaFile(selected);
-                        setMediaUploadTarget(selected?.type.startsWith("image/") ? createMediaUploadTarget(selected, "posts") : null);
+                        setMediaUploadId(selected ? createMediaUploadId() : null);
+                        setUploadPart({ current: 0, total: 0 });
                       }}
                     />
                     {mediaFile && previewUrl ? (
                       <div className="media-preview">
-                        {mediaFile.type.startsWith("video/") ? <video src={previewUrl} muted playsInline /> : <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" />}
+                        {mediaFile.type.startsWith("video/") ? <video src={previewUrl} muted playsInline /> : mediaFile.type.startsWith("image/") ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="media-preview-generic"><FileImage size={34} /><b>{mediaFile.type || "قالب ناشناخته"}</b></span>}
                         <span className="preview-file-info">{mediaFile.name} · {amountFormat.format(Math.ceil(mediaFile.size / (1024 * 1024)))} مگابایت</span>
                         <span className="change-file-button"><Upload size={14} /> تعویض فایل</span>
                       </div>
@@ -514,8 +532,8 @@ export function AdminConsole() {
                       <span className="drop-content">
                         <span className="drop-icon"><ImagePlus size={23} /></span>
                         <b>برای انتخاب فایل کلیک کن</b>
-                        <small>عکس یا ویدیو تا ۱۵۰ مگابایت · ویدیو با آپلود تکه‌ای</small>
-                        <span className="format-pills"><i>JPG</i><i>PNG</i><i>MP4</i><i>WEBM</i><i>MOV</i></span>
+                        <small>همهٔ پسوندها برای بارگذاری پذیرفته می‌شوند؛ فایل‌های بزرگ خودکار به قطعات حداکثر ۴۹ مگابایتی تقسیم می‌شوند.</small>
+                        <span className="format-pills"><i>تصویر</i><i>ویدیو</i><i>صوت</i><i>PDF</i><i>ZIP</i><i>سایر قالب‌ها</i></span>
                       </span>
                     )}
                   </label>
@@ -594,8 +612,8 @@ export function AdminConsole() {
                       </div>
                     </div>}
                   </fieldset>}
-                  {mediaUploadTarget && watermarkEnabled && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={256} level="M" bgColor="transparent" fgColor="#111111" /></span>}
-                  {uploading && <div className="upload-progress"><div><span>در حال بارگذاریِ امن</span><b>{amountFormat.format(progress)}٪</b></div><span className="progress-track"><i style={{ width: progress + "%" }} /></span></div>}
+                  {mediaUploadId && mediaFile?.type.startsWith("image/") && watermarkEnabled && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={256} level="M" bgColor="transparent" fgColor="#111111" /></span>}
+                  {uploading && <div className="upload-progress"><div><span>{uploadPart.total ? "در حال بارگذاری بخش " + amountFormat.format(uploadPart.current) + " از " + amountFormat.format(uploadPart.total) : "در حال آماده‌سازی آپلود"}</span><b>{amountFormat.format(progress)}٪</b></div><span className="progress-track"><i style={{ width: progress + "%" }} /></span>{uploadPart.total > 1 && <div className="upload-chunk-strip" dir="ltr">{Array.from({ length: uploadPart.total }, (_, index) => <span key={index} className={index + 1 < uploadPart.current ? "is-done" : index + 1 === uploadPart.current ? "is-active" : ""}><i />{amountFormat.format(index + 1)}</span>)}</div>}</div>}
                   <label className="publish-toggle">
                     <input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} />
                     <span className="toggle-track" />
@@ -606,7 +624,7 @@ export function AdminConsole() {
                   </button>
                 </form>
                 <aside className="publish-aside">
-                  <div className="admin-surface preview-tip-card"><span className="tip-illustration"><Film size={25} /></span><span className="eyebrow">قابِ روایت</span><h3>تصویرها را زنده ببین</h3><p>فایل‌های ویدیویی مستقیم در صفحه پخش می‌شوند. مخاطب می‌تواند مکث کند و ۱۰ ثانیه جلو یا عقب برود.</p><div className="tip-rule" /><small><Clock3 size={14} /> بارگذاری ۱۰۰ مگابایت بسته به اینترنت چند دقیقه زمان می‌برد.</small></div>
+                  <div className="admin-surface preview-tip-card"><span className="tip-illustration"><Film size={25} /></span><span className="eyebrow">قابِ روایت</span><h3>تصویرها را زنده ببین</h3><p>فایل‌ها به قطعات حداکثر ۴۹ مگابایتی بارگذاری می‌شوند و برای پخش یا دریافت به شکل یک فایل پیوسته در دسترس قرار می‌گیرند. قالب‌های ناشناخته هم قابل دریافت‌اند.</p><div className="tip-rule" /><small><Clock3 size={14} /> زمان بارگذاری به حجم فایل و سرعت اینترنت بستگی دارد.</small></div>
                   <div className="publish-privacy"><Shield size={16} /><span>فقط مدیر می‌تواند فایل اضافه یا حذف کند. رسانه‌های منتشرشده برای پخش عمومی در دسترس هستند.</span></div>
                 </aside>
               </div>
