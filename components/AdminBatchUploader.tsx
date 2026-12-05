@@ -8,8 +8,8 @@ import type { ImageWatermarkSettings } from "@/lib/image-watermark";
 import { supabase } from "@/lib/supabase";
 import "./AdminBatchUploader.css";
 
-type ItemStatus = "queued" | "uploading" | "paused" | "done" | "error";
-type QueueItem = { id: string; file: File; target: MediaUploadTarget; status: ItemStatus; progress: number; error?: string };
+type ItemStatus = "queued" | "uploading" | "ready" | "paused" | "done" | "error";
+type QueueItem = { id: string; postId: string; file: File; target: MediaUploadTarget; uploadedUrl?: string; status: ItemStatus; progress: number; error?: string };
 type Draft = {
   items: QueueItem[];
   title: string;
@@ -142,7 +142,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       if (!alive || !draft) return;
       const recovered = draft.items.map((item) => ({
         ...item,
-        status: item.status === "done" ? "done" as const : "queued" as const,
+        postId: item.postId || makeId(),
+        status: item.status === "done" ? "done" as const : item.uploadedUrl ? "ready" as const : "queued" as const,
         progress: item.status === "done" ? 100 : 0,
       }));
       setItems(recovered);
@@ -172,12 +173,10 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
   }, [hydrated, persist]);
 
   const updateItem = useCallback((id: string, patch: Partial<QueueItem>) => {
-    setItems((current) => {
-      const next = current.map((item) => item.id === id ? { ...item, ...patch } : item);
-      itemsRef.current = next;
-      void writeDraft(makeDraft(next)).catch(() => setError("ذخیرهٔ وضعیت فایل انجام نشد."));
-      return next;
-    });
+    const next = itemsRef.current.map((item) => item.id === id ? { ...item, ...patch } : item);
+    itemsRef.current = next;
+    setItems(next);
+    void writeDraft(makeDraft(next)).catch(() => setError("ذخیرهٔ وضعیت فایل انجام نشد."));
   }, [makeDraft]);
 
   const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -195,7 +194,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
         rejected.push(file.name + " (بیشتر از ۱۵۰ مگابایت)");
         continue;
       }
-      accepted.push({ id: makeId(), file, target: createMediaUploadTarget(file, "posts"), status: "queued", progress: 0 });
+      accepted.push({ id: makeId(), postId: makeId(), file, target: createMediaUploadTarget(file, "posts"), status: "queued", progress: 0 });
     }
     const next = [...itemsRef.current, ...accepted];
     setItems(next);
@@ -268,7 +267,9 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     setRunning(true);
     try {
       await persist();
+      // Upload in the exact selection order. Persist each completed storage URL before moving on.
       for (const item of pending) {
+        if (item.uploadedUrl) continue;
         await waitUntilResumed();
         if (stopRef.current) break;
         setActiveId(item.id);
@@ -283,23 +284,11 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
             watermarkSettings: { ...settings, textEnabled },
             onUploadCreated: (controls) => {
               controlsRef.current = controls;
-              if (stopRef.current) void controls.cancel();
-              else if (pausedRef.current) void controls.pause();
+              if (stopRef.current) void controls.cancel().catch(() => undefined);
+              else if (pausedRef.current) void controls.pause().catch(() => undefined);
             },
           });
-          if (stopRef.current) break;
-          const { error: insertError } = await supabase.from("posts").insert({
-            author_id: userId,
-            title: title.trim(),
-            caption: caption.trim(),
-            location: location.trim(),
-            category,
-            media_type: "image",
-            media_url: mediaUrl,
-            published,
-          });
-          if (insertError) throw insertError;
-          updateItem(item.id, { status: "done", progress: 100, error: undefined });
+          updateItem(item.id, { uploadedUrl: mediaUrl, status: "ready", progress: 100, error: undefined });
         } catch (caught) {
           const reason = caught instanceof Error ? caught.message : "آپلود تصویر ناموفق بود.";
           if (reason === "UPLOAD_CANCELLED" || stopRef.current) {
@@ -313,11 +302,46 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           controlsRef.current = null;
         }
       }
+
+      if (!stopRef.current) {
+        // Publish in reverse insertion order so a newest-first feed displays the user's selection order.
+        const readyToPublish = [...itemsRef.current].filter((item) => item.status !== "done" && item.uploadedUrl).reverse();
+        for (const item of readyToPublish) {
+          await waitUntilResumed();
+          if (stopRef.current) break;
+          setActiveId(item.id);
+          try {
+            const { error: insertError } = await supabase.from("posts").insert({
+              id: item.postId,
+              author_id: userId,
+              title: title.trim(),
+              caption: caption.trim(),
+              location: location.trim(),
+              category,
+              media_type: "image",
+              media_url: item.uploadedUrl,
+              published,
+            });
+            if (insertError) {
+              // A refresh between insert and local checkpoint must never create a duplicate post.
+              const { data: existing, error: lookupError } = await supabase.from("posts").select("id").eq("id", item.postId).maybeSingle();
+              if (lookupError || !existing) throw insertError;
+            }
+            updateItem(item.id, { status: "done", progress: 100, error: undefined });
+          } catch (caught) {
+            const reason = caught instanceof Error ? caught.message : "ثبت روایت ناموفق بود.";
+            updateItem(item.id, { status: "error", error: reason });
+            setError("ثبت روایت «" + item.file.name + "» انجام نشد. فایل بارگذاری‌شده حفظ شده و فقط مرحلهٔ انتشار دوباره تلاش می‌شود.");
+            break;
+          }
+        }
+      }
+
       const latest = itemsRef.current;
       const completed = latest.filter((item) => item.status === "done").length;
       const remaining = latest.length - completed;
       if (!stopRef.current && remaining === 0) {
-        setMessage(format.format(completed) + " تصویر با موفقیت منتشر شد.");
+        setMessage(format.format(completed) + " تصویر با موفقیت و به ترتیب انتخاب‌شده منتشر شد.");
         await onComplete();
       } else if (stopRef.current) {
         setMessage("آپلود متوقف شد؛ فایل‌های تکمیل‌شده حفظ شده‌اند و بقیه در صف باقی مانده‌اند.");
@@ -355,7 +379,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
   };
 
   const retryFailed = () => {
-    const next = itemsRef.current.map((item) => item.status === "error" ? { ...item, status: "queued" as const, progress: 0, error: undefined } : item);
+    const next = itemsRef.current.map((item) => item.status === "error" ? { ...item, status: item.uploadedUrl ? "ready" as const : "queued" as const, progress: item.uploadedUrl ? 100 : 0, error: undefined } : item);
     setItems(next);
     void writeDraft(makeDraft(next));
     setError("");
@@ -373,7 +397,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
 
   const doneCount = items.filter((item) => item.status === "done").length;
   const totalBytes = items.reduce((sum, item) => sum + item.file.size, 0);
-  const totalProgress = items.length ? Math.round(items.reduce((sum, item) => sum + (item.status === "done" ? 100 : item.progress), 0) / items.length) : 0;
+  const totalProgress = items.length ? Math.round(items.reduce((sum, item) => sum + (item.status === "done" || item.status === "ready" ? 100 : item.progress), 0) / items.length) : 0;
   const activeItem = items.find((item) => item.id === activeId);
 
   return (
@@ -420,8 +444,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
         <div className="batch-file-list">
           {items.map((item, index) => <div className={"batch-file-row status-" + item.status} key={item.id}>
             <span className="batch-file-number">{format.format(index + 1)}</span><span className="batch-file-icon"><FileImage size={17} /></span>
-            <div className="batch-file-main"><b title={item.file.name}>{item.file.name}</b><small>{format.format(Math.ceil(item.file.size / (1024 * 1024)))} مگابایت · {item.status === "done" ? "منتشر شد" : item.status === "uploading" ? "در حال آپلود" : item.status === "error" ? "ناموفق" : "در صف"}</small>{item.status === "uploading" && <span className="batch-file-track"><i style={{ width: item.progress + "%" }} /></span>}{item.error && <small className="batch-file-error">{item.error}</small>}</div>
-            <strong className="batch-file-percent">{format.format(item.status === "done" ? 100 : item.progress)}٪</strong>
+            <div className="batch-file-main"><b title={item.file.name}>{item.file.name}</b><small>{format.format(Math.ceil(item.file.size / (1024 * 1024)))} مگابایت · {item.status === "done" ? "منتشر شد" : item.status === "ready" ? "آمادهٔ انتشار" : item.status === "uploading" ? "در حال آپلود" : item.status === "error" ? "ناموفق" : "در صف"}</small>{item.status === "uploading" && <span className="batch-file-track"><i style={{ width: item.progress + "%" }} /></span>}{item.error && <small className="batch-file-error">{item.error}</small>}</div>
+            <strong className="batch-file-percent">{format.format(item.status === "done" || item.status === "ready" ? 100 : item.progress)}٪</strong>
             {!running && item.status !== "done" && <button type="button" className="batch-remove" aria-label="حذف فایل از صف" onClick={() => { const next = itemsRef.current.filter((entry) => entry.id !== item.id); setItems(next); void writeDraft(makeDraft(next)); }}><X size={15} /></button>}
           </div>)}
         </div>
