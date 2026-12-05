@@ -10,7 +10,7 @@ import { getStoryMediaKind, getStoryMimeType, prepareStoryMediaParts, type Story
 import "./AdminBatchUploader.css";
 
 type ItemStatus = "queued" | "uploading" | "ready" | "paused" | "done" | "error";
-type QueueItem = { id: string; postId: string; file: File; target: MediaUploadTarget; partTargets?: MediaUploadTarget[]; uploadedParts?: StoryMediaPart[]; uploadedUrl?: string; status: ItemStatus; progress: number; error?: string };
+type QueueItem = { id: string; postId: string; file: File; target: MediaUploadTarget; partTargets?: MediaUploadTarget[]; uploadedParts?: StoryMediaPart[]; uploadedMimeType?: string; uploadedUrl?: string; status: ItemStatus; progress: number; error?: string };
 type Draft = {
   items: QueueItem[];
   title: string;
@@ -291,7 +291,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           if (!uploadedParts.length && item.uploadedUrl) {
             uploadedParts = [{ url: item.uploadedUrl, filename: item.file.name, mime_type: getStoryMimeType(item.file), size: item.file.size, index: 1, total: 1 }];
           }
-          updateItem(item.id, { partTargets, uploadedParts });
+          updateItem(item.id, { partTargets, uploadedParts, uploadedMimeType: sourceFile.type || getStoryMimeType(item.file) });
 
           const totalBytes = parts.reduce((sum, part) => sum + part.size, 0);
           let completedBytes = parts.reduce((sum, part, index) => sum + (uploadedParts[index] ? part.size : 0), 0);
