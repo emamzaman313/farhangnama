@@ -116,7 +116,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     textEnabled,
   }), [qrOpacity, textOpacity, watermarkText, textEnabled]);
 
-  const makeDraft = useCallback((nextItems = items): Draft => ({
+  const makeDraft = useCallback((nextItems = itemsRef.current): Draft => ({
     items: nextItems,
     title,
     caption,
@@ -128,13 +128,13 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     watermarkText,
     textOpacity,
     qrOpacity,
-  }), [items, title, caption, location, category, published, qrEnabled, textEnabled, watermarkText, textOpacity, qrOpacity]);
+  }), [title, caption, location, category, published, qrEnabled, textEnabled, watermarkText, textOpacity, qrOpacity]);
 
-  const persist = useCallback(async (nextItems = items) => {
+  const persist = useCallback(async (nextItems = itemsRef.current) => {
     const draft = makeDraft(nextItems);
     draftRef.current = draft;
     await writeDraft(draft);
-  }, [items, makeDraft]);
+  }, [makeDraft]);
 
   useEffect(() => {
     let alive = true;
@@ -212,15 +212,17 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     }
   };
 
+  const firstPreviewFile = items.find((item) => item.file.type.startsWith("image/"))?.file ?? null;
+
   useEffect(() => {
-    const first = items.find((item) => item.file.type.startsWith("image/"));
-    if (!first) {
+    if (!firstPreviewFile) {
       setPreviewUrl("");
+      setPreviewBusy(false);
       return;
     }
     let alive = true;
     let generatedUrl = "";
-    const originalUrl = URL.createObjectURL(first.file);
+    const originalUrl = URL.createObjectURL(firstPreviewFile);
     setPreviewBusy(true);
     const renderPreview = async () => {
       try {
@@ -228,7 +230,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           if (alive) setPreviewUrl(originalUrl);
           return;
         }
-        const output = await createWatermarkedImageFile(first.file, qrEnabled ? qrRef.current : null, {
+        const output = await createWatermarkedImageFile(firstPreviewFile, qrEnabled ? qrRef.current : null, {
           ...settings,
           textEnabled,
         });
@@ -246,7 +248,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       URL.revokeObjectURL(originalUrl);
       if (generatedUrl) URL.revokeObjectURL(generatedUrl);
     };
-  }, [items, qrEnabled, textEnabled, settings]);
+  }, [firstPreviewFile, qrEnabled, textEnabled, settings]);
 
   const waitUntilResumed = async () => {
     while (pausedRef.current && !stopRef.current) {
