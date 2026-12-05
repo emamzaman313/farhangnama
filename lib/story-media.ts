@@ -115,7 +115,9 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
         const data = await ffmpeg.readFile(outputs[index].name);
         const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
         largest = Math.max(largest, bytes.byteLength);
-        result.push(new File([bytes], file.name.replace(/\\.[^.]+$/, "") + "-part-" + String(index + 1).padStart(3, "0") + ".mp4", {
+        const outputBuffer = new Uint8Array(bytes.byteLength);
+        outputBuffer.set(bytes);
+        result.push(new File([outputBuffer.buffer], file.name.replace(/\\.[^.]+$/, "") + "-part-" + String(index + 1).padStart(3, "0") + ".mp4", {
           type: "video/mp4",
           lastModified: file.lastModified,
         }));
