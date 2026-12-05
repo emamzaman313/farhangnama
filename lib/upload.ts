@@ -308,11 +308,16 @@ export async function uploadMediaFileParts(
     const start = index * storyPartBytes;
     const end = Math.min(uploadFile.size, start + storyPartBytes);
     const partSize = end - start;
-    const partFile = new File(
-      [uploadFile.slice(start, end)],
-      "part-" + String(index + 1).padStart(4, "0") + ".bin",
-      { type: "application/octet-stream", lastModified: file.lastModified },
-    );
+    // Keep small uploads as the original File object. Creating an extra
+    // File wrapper for a single segment can trigger avoidable memory pressure
+    // in mobile browsers, especially for video files.
+    const partFile = totalParts === 1
+      ? uploadFile
+      : new File(
+          [uploadFile.slice(start, end)],
+          "part-" + String(index + 1).padStart(4, "0") + ".bin",
+          { type: "application/octet-stream", lastModified: file.lastModified },
+        );
     const path = "posts/" + uploadId + "/part-" + String(index + 1).padStart(4, "0") + ".bin";
 
     await uploadTusPart(partFile, path, projectUrl, publishableKey, sessionData.session.access_token, (sent) => {
