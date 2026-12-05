@@ -116,7 +116,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     textEnabled,
   }), [qrOpacity, textOpacity, watermarkText, textEnabled]);
 
-  const makeDraft = useCallback((nextItems = items): Draft => ({
+  const makeDraft = useCallback((nextItems = itemsRef.current): Draft => ({
     items: nextItems,
     title,
     caption,
@@ -128,13 +128,13 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     watermarkText,
     textOpacity,
     qrOpacity,
-  }), [items, title, caption, location, category, published, qrEnabled, textEnabled, watermarkText, textOpacity, qrOpacity]);
+  }), [title, caption, location, category, published, qrEnabled, textEnabled, watermarkText, textOpacity, qrOpacity]);
 
-  const persist = useCallback(async (nextItems = items) => {
+  const persist = useCallback(async (nextItems = itemsRef.current) => {
     const draft = makeDraft(nextItems);
     draftRef.current = draft;
     await writeDraft(draft);
-  }, [items, makeDraft]);
+  }, [makeDraft]);
 
   useEffect(() => {
     let alive = true;
@@ -176,7 +176,12 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     const next = itemsRef.current.map((item) => item.id === id ? { ...item, ...patch } : item);
     itemsRef.current = next;
     setItems(next);
-    void writeDraft(makeDraft(next)).catch(() => setError("ذخیرهٔ وضعیت فایل انجام نشد."));
+    // Progress events can fire many times per second; persist only meaningful checkpoints.
+    // The tus client separately stores its resumable upload URL between progress updates.
+    const shouldPersist = Object.keys(patch).some((key) => key !== "progress");
+    if (shouldPersist) {
+      void writeDraft(makeDraft(next)).catch(() => setError("ذخیرهٔ وضعیت فایل انجام نشد."));
+    }
   }, [makeDraft]);
 
   const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -207,15 +212,17 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     }
   };
 
+  const firstPreviewFile = items.find((item) => item.file.type.startsWith("image/"))?.file ?? null;
+
   useEffect(() => {
-    const first = items.find((item) => item.file.type.startsWith("image/"));
-    if (!first) {
+    if (!firstPreviewFile) {
       setPreviewUrl("");
+      setPreviewBusy(false);
       return;
     }
     let alive = true;
     let generatedUrl = "";
-    const originalUrl = URL.createObjectURL(first.file);
+    const originalUrl = URL.createObjectURL(firstPreviewFile);
     setPreviewBusy(true);
     const renderPreview = async () => {
       try {
@@ -223,7 +230,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           if (alive) setPreviewUrl(originalUrl);
           return;
         }
-        const output = await createWatermarkedImageFile(first.file, qrEnabled ? qrRef.current : null, {
+        const output = await createWatermarkedImageFile(firstPreviewFile, qrEnabled ? qrRef.current : null, {
           ...settings,
           textEnabled,
         });
@@ -241,7 +248,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       URL.revokeObjectURL(originalUrl);
       if (generatedUrl) URL.revokeObjectURL(generatedUrl);
     };
-  }, [items, qrEnabled, textEnabled, settings]);
+  }, [firstPreviewFile, qrEnabled, textEnabled, settings]);
 
   const waitUntilResumed = async () => {
     while (pausedRef.current && !stopRef.current) {
@@ -408,21 +415,21 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       </div>
 
       <div className="batch-meta-grid">
-        <label><span>عنوان مشترک روایت‌ها</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder="عنوانی برای همهٔ تصاویر" /></label>
-        <label><span>دسته‌بندی</span><select value={category} onChange={(e) => setCategory(e.target.value)}><option>گزارش تصویری</option><option>روایت محلی</option><option>تراکت فرهنگی</option><option>همراهی محله</option><option>برنامهٔ آموزشی</option></select></label>
-        <label><span>محل اجرا</span><input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={80} placeholder="محله یا شهر (اختیاری)" /></label>
-        <label className="batch-caption"><span>توضیح مشترک</span><textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={2} maxLength={600} placeholder="توضیحی که همراه هر تصویر منتشر می‌شود" /></label>
+        <label><span>عنوان مشترک روایت‌ها</span><input value={title} onChange={(e) => setTitle(e.target.value)} disabled={running} maxLength={100} placeholder="عنوانی برای همهٔ تصاویر" /></label>
+        <label><span>دسته‌بندی</span><select value={category} onChange={(e) => setCategory(e.target.value)} disabled={running}><option>گزارش تصویری</option><option>روایت محلی</option><option>تراکت فرهنگی</option><option>همراهی محله</option><option>برنامهٔ آموزشی</option></select></label>
+        <label><span>محل اجرا</span><input value={location} onChange={(e) => setLocation(e.target.value)} disabled={running} maxLength={80} placeholder="محله یا شهر (اختیاری)" /></label>
+        <label className="batch-caption"><span>توضیح مشترک</span><textarea value={caption} onChange={(e) => setCaption(e.target.value)} disabled={running} rows={2} maxLength={600} placeholder="توضیحی که همراه هر تصویر منتشر می‌شود" /></label>
       </div>
 
       <div className="batch-watermark">
         <div className="batch-subheading"><div><b>امضای تصویری و واترمارک</b><small>تنظیمات زیر روی تمام تصاویر صف اعمال می‌شود.</small></div><span>پیش‌نمایش زنده</span></div>
         <div className="batch-watermark-grid">
           <div className="batch-watermark-controls">
-            <label className="batch-check"><input type="checkbox" checked={qrEnabled} onChange={(e) => setQrEnabled(e.target.checked)} /><span><b>افزودن QR فرهنگ‌نما</b><small>کد قابل اسکن برای ورود به سایت</small></span></label>
-            <label className="batch-check"><input type="checkbox" checked={textEnabled} onChange={(e) => setTextEnabled(e.target.checked)} /><span><b>واترمارک تکرارشوندهٔ تمام‌صفحه</b><small>نوشته به‌صورت مورب سراسر عکس را می‌پوشاند.</small></span></label>
-            <label className="batch-field"><span>متن واترمارک</span><input value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} maxLength={48} placeholder="متن دلخواه مدیر" disabled={!textEnabled} /></label>
+            <label className="batch-check"><input type="checkbox" checked={qrEnabled} onChange={(e) => setQrEnabled(e.target.checked)} disabled={running} /><span><b>افزودن QR فرهنگ‌نما</b><small>کد قابل اسکن برای ورود به سایت</small></span></label>
+            <label className="batch-check"><input type="checkbox" checked={textEnabled} onChange={(e) => setTextEnabled(e.target.checked)} disabled={running} /><span><b>واترمارک تکرارشوندهٔ تمام‌صفحه</b><small>نوشته به‌صورت مورب سراسر عکس را می‌پوشاند.</small></span></label>
+            <label className="batch-field"><span>متن واترمارک</span><input value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} maxLength={48} placeholder="متن دلخواه مدیر" disabled={!textEnabled || running} /></label>
             <label className="batch-range"><span>شفافیت نوشته <b>{format.format(textOpacity)}٪</b></span><input type="range" min="5" max="45" value={textOpacity} onChange={(e) => setTextOpacity(Number(e.target.value))} disabled={!textEnabled} /></label>
-            <label className="batch-range"><span>شفافیت QR <b>{format.format(qrOpacity)}٪</b></span><input type="range" min="50" max="100" value={qrOpacity} onChange={(e) => setQrOpacity(Number(e.target.value))} disabled={!qrEnabled} /></label>
+            <label className="batch-range"><span>شفافیت QR <b>{format.format(qrOpacity)}٪</b></span><input type="range" min="50" max="100" value={qrOpacity} onChange={(e) => setQrOpacity(Number(e.target.value))} disabled={!qrEnabled || running} /></label>
           </div>
           <div className="batch-preview">
             {previewUrl ? <img src={previewUrl} alt="پیش‌نمایش زندهٔ واترمارک روی اولین تصویر صف" /> : <div className="batch-preview-empty"><ImagePlus size={25} /><span>برای دیدن پیش‌نمایش، تصویر انتخاب کن</span></div>}
@@ -435,8 +442,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
 
       <div className="batch-picker-row">
         <div><b>فایل‌های تصویری</b><small>JPG، PNG، WEBP و AVIF · حداکثر ۱۵۰ مگابایت برای هر فایل</small></div>
-        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={(event) => void addFiles(event)} />
-        <button type="button" className="batch-add-button" onClick={() => inputRef.current?.click()}><Plus size={16} /> افزودن فایل‌ها</button>
+        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={running} onChange={(event) => void addFiles(event)} />
+        <button type="button" className="batch-add-button" onClick={() => inputRef.current?.click()} disabled={running}><Plus size={16} /> افزودن فایل‌ها</button>
       </div>
 
       {items.length > 0 && <>
@@ -455,15 +462,15 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       {message && <div className="batch-message"><Check size={15} />{message}</div>}
       {error && <div className="batch-error"><CircleAlert size={15} />{error}<button type="button" onClick={() => setError("")} aria-label="بستن پیام"><X size={14} /></button></div>}
 
-      <label className="batch-publish-toggle"><input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} /><span><b>انتشار هم‌زمان در فید</b><small>با خاموش‌کردن، هر تصویر به‌صورت پیش‌نویس ذخیره می‌شود.</small></span></label>
+      <label className="batch-publish-toggle"><input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} disabled={running} /><span><b>انتشار هم‌زمان در فید</b><small>با خاموش‌کردن، هر تصویر به‌صورت پیش‌نویس ذخیره می‌شود.</small></span></label>
       <div className="batch-actions">
         {!running ? <button type="button" className="batch-start-button" onClick={() => void startUpload()} disabled={!items.some((item) => item.status !== "done") || !title.trim()}><Upload size={16} /> شروع آپلود</button> : paused ? <button type="button" className="batch-start-button" onClick={resumeUpload}><Play size={16} /> ادامهٔ آپلود</button> : <button type="button" className="batch-pause-button" onClick={() => void pauseUpload()}><Pause size={16} /> مکث</button>}
         {running && <button type="button" className="batch-stop-button" onClick={() => void stopUpload()}><Square size={14} /> توقف آپلود</button>}
         {!running && items.some((item) => item.status === "error") && <button type="button" className="batch-secondary-button" onClick={retryFailed}><RotateCcw size={15} /> تلاش دوباره</button>}
-        <button type="button" className="batch-secondary-button" onClick={() => inputRef.current?.click()} disabled={running && paused === false}><Plus size={15} /> افزودن فایل</button>
+        <button type="button" className="batch-secondary-button" onClick={() => inputRef.current?.click()} disabled={running}><Plus size={15} /> افزودن فایل</button>
         {!running && items.length > 0 && <button type="button" className="batch-clear-button" onClick={() => void clearQueue()}><Trash2 size={15} /> پاک‌کردن صف</button>}
       </div>
-      <p className="batch-resume-note"><ShieldCheck size={14} /> صف و فایل‌ها در حافظهٔ محلی مرورگر ذخیره می‌شوند. پس از خروج یا قطع اینترنت، با بازگشت به همین بخش می‌توانی ادامه بدهی؛ فایل‌های تکمیل‌شده دوباره منتشر نمی‌شوند.</p>
+      <p className="batch-resume-note"><ShieldCheck size={14} /> صف و فایل‌ها در همین مرورگر ذخیره می‌شوند. اگر مرورگر ذخیرهٔ نشانی آپلود را پشتیبانی کند، فایل نیمه‌کاره پس از قطع اینترنت یا بازگشت به سایت از همان نقطه ادامه می‌یابد؛ فایل‌های تکمیل‌شده دوباره منتشر نمی‌شوند.</p>
     </section>
   );
 }
