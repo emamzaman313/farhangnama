@@ -2,7 +2,7 @@ import * as tus from "tus-js-client";
 import { getWatermarkRect, type ImageWatermarkSettings } from "@/lib/image-watermark";
 import { supabase } from "@/lib/supabase";
 
-const maxBytes = 150 * 1024 * 1024;
+const maxBytes = 49_000_000;
 
 export type MediaUploadTarget = { objectPath: string; publicUrl: string };
 
@@ -147,7 +147,7 @@ export async function uploadMediaFile(
   if (uploadFile.type !== file.type) target = createMediaUploadTarget(uploadFile, folder);
   if (uploadFile.size > maxBytes) throw new Error("حجم عکس امضاشده از سقف ۱۵۰ مگابایت بیشتر است.");
   const objectPath = target.objectPath;
-  const endpoint = projectUrl.replace(/\/$/, "") + "/storage/v1/upload/resumable";
+  const projectRef = new URL(projectUrl).hostname.split(".")[0];\n  const endpoint = "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable";
 
   return new Promise<string>((resolve, reject) => {
     const upload = new tus.Upload(uploadFile, {
@@ -175,4 +175,133 @@ export async function uploadMediaFile(
     });
     upload.start();
   });
+}
+
+
+const storyPartBytes = 49_000_000;
+
+export type UploadedMediaPart = { path: string; size: number; index: number };
+export type MultipartMediaUpload = {
+  parts: UploadedMediaPart[];
+  size: number;
+  mimeType: string;
+  fileName: string;
+};
+
+export function createMediaUploadId() {
+  return crypto.randomUUID();
+}
+
+async function uploadTusPart(
+  file: File,
+  objectPath: string,
+  projectUrl: string,
+  publishableKey: string,
+  accessToken: string,
+  onProgress: (sent: number) => void,
+) {
+  const projectRef = new URL(projectUrl).hostname.split(".")[0];
+  const endpoint = "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable";
+
+  await new Promise<void>((resolve, reject) => {
+    const upload = new tus.Upload(file, {
+      endpoint,
+      retryDelays: [0, 1500, 3000, 6000, 12000],
+      chunkSize: 6 * 1024 * 1024,
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      headers: {
+        authorization: "Bearer " + accessToken,
+        apikey: publishableKey,
+        "x-upsert": "true",
+      },
+      metadata: {
+        bucketName: "media",
+        objectName: objectPath,
+        contentType: "application/octet-stream",
+        cacheControl: "3600",
+      },
+      onError: reject,
+      onProgress: (sent) => onProgress(sent),
+      onSuccess: () => resolve(),
+    });
+
+    void upload.findPreviousUploads().then((previousUploads) => {
+      if (previousUploads.length) upload.resumeFromPreviousUpload(previousUploads[0]);
+      upload.start();
+    }).catch(reject);
+  });
+}
+
+/**
+ * Stores a story's original bytes as independent objects below the Free-plan
+ * per-file limit. The read route presents these objects as one ranged file.
+ */
+export async function uploadMediaFileParts(
+  file: File,
+  uploadId: string,
+  onProgress: (percent: number, currentPart: number, totalParts: number) => void,
+  options?: {
+    qrCanvas?: HTMLCanvasElement | null;
+    watermarkEnabled?: boolean;
+    watermarkSettings?: ImageWatermarkSettings;
+  },
+): Promise<MultipartMediaUpload> {
+  if (!supabase) throw new Error("اتصال Supabase آماده نیست.");
+  if (!file.size) throw new Error("فایل انتخاب‌شده خالی است.");
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) throw new Error("برای آپلود باید وارد حساب مدیر شوی.");
+  const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!projectUrl || !publishableKey) throw new Error("متغیرهای Supabase تنظیم نشده‌اند.");
+
+  let uploadFile = file;
+  if (file.type.startsWith("image/") && options?.watermarkEnabled !== false) {
+    if (!options?.qrCanvas) throw new Error("کد امضای تصویر آماده نیست.");
+    uploadFile = await addImageSignature(file, options.qrCanvas, options.watermarkSettings || {
+      style: "soft-background",
+      position: "center",
+      sizePercent: 36,
+      qrOpacity: 100,
+      textOpacity: 20,
+      backgroundOpacity: 90,
+      qrColor: "#111713",
+      backgroundColor: "#fffdf6",
+      textColor: "#fffdf6",
+      textOutlineColor: "#17231d",
+    });
+  }
+
+  const totalParts = Math.ceil(uploadFile.size / storyPartBytes);
+  const parts: UploadedMediaPart[] = [];
+  let completedBytes = 0;
+
+  for (let index = 0; index < totalParts; index += 1) {
+    const start = index * storyPartBytes;
+    const end = Math.min(uploadFile.size, start + storyPartBytes);
+    const partSize = end - start;
+    const partFile = new File(
+      [uploadFile.slice(start, end)],
+      "part-" + String(index + 1).padStart(4, "0") + ".bin",
+      { type: "application/octet-stream", lastModified: file.lastModified },
+    );
+    const path = "posts/" + uploadId + "/part-" + String(index + 1).padStart(4, "0") + ".bin";
+
+    await uploadTusPart(partFile, path, projectUrl, publishableKey, sessionData.session.access_token, (sent) => {
+      const currentBytes = completedBytes + Math.min(sent, partSize);
+      onProgress(Math.min(100, Math.round((currentBytes / uploadFile.size) * 100)), index + 1, totalParts);
+    });
+
+    completedBytes += partSize;
+    parts.push({ path, size: partSize, index });
+    onProgress(Math.min(100, Math.round((completedBytes / uploadFile.size) * 100)), index + 1, totalParts);
+  }
+
+  return {
+    parts,
+    size: uploadFile.size,
+    mimeType: uploadFile.type || file.type || "application/octet-stream",
+    fileName: file.name,
+  };
 }
