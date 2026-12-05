@@ -256,6 +256,10 @@ export default function HomePage() {
                   saved={savedPostIds.includes(post.id)}
                   onToggleSaved={(item) => void toggleSaved(item)}
                   onViewed={rememberViewedStory}
+                  onDeleted={(postId) => {
+                    setPosts((current) => current.filter((item) => item.id !== postId));
+                    setSavedPostIds((current) => current.filter((id) => id !== postId));
+                  }}
                 />
               )) : (
                 <div className="feed-empty-card">
