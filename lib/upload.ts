@@ -114,7 +114,7 @@ export async function uploadMediaFile(
 ) {
   if (!supabase) throw new Error("اتصال Supabase آماده نیست.");
   const client = supabase;
-  if (file.size > maxBytes) throw new Error("حجم فایل از سقف ۱۵۰ مگابایت بیشتر است.");
+  if (file.size > maxBytes) throw new Error("برای این بخش، فایل تکی باید حداکثر ۴۹ مگابایت باشد.");
   const allowed =
     file.type.startsWith("image/") ||
     file.type.startsWith("video/") ||
@@ -145,9 +145,10 @@ export async function uploadMediaFile(
     });
   }
   if (uploadFile.type !== file.type) target = createMediaUploadTarget(uploadFile, folder);
-  if (uploadFile.size > maxBytes) throw new Error("حجم عکس امضاشده از سقف ۱۵۰ مگابایت بیشتر است.");
+  if (uploadFile.size > maxBytes) throw new Error("فایل آماده‌شده برای بارگذاری تکی باید حداکثر ۴۹ مگابایت باشد.");
   const objectPath = target.objectPath;
-  const projectRef = new URL(projectUrl).hostname.split(".")[0];\n  const endpoint = "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable";
+  const projectRef = new URL(projectUrl).hostname.split(".")[0];
+  const endpoint = "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable";
 
   return new Promise<string>((resolve, reject) => {
     const upload = new tus.Upload(uploadFile, {
@@ -257,7 +258,7 @@ export async function uploadMediaFileParts(
   if (!projectUrl || !publishableKey) throw new Error("متغیرهای Supabase تنظیم نشده‌اند.");
 
   let uploadFile = file;
-  if (file.type.startsWith("image/") && options?.watermarkEnabled !== false) {
+  if (["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) && options?.watermarkEnabled !== false) {
     if (!options?.qrCanvas) throw new Error("کد امضای تصویر آماده نیست.");
     uploadFile = await addImageSignature(file, options.qrCanvas, options.watermarkSettings || {
       style: "soft-background",
@@ -302,6 +303,6 @@ export async function uploadMediaFileParts(
     parts,
     size: uploadFile.size,
     mimeType: uploadFile.type || file.type || "application/octet-stream",
-    fileName: file.name,
+    fileName: uploadFile.name,
   };
 }
