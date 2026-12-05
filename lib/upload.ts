@@ -123,11 +123,8 @@ export async function uploadMediaFile(
   if (!supabase) throw new Error("اتصال Supabase آماده نیست.");
   const client = supabase;
   if (file.size > maxBytes) throw new Error("حجم فایل از سقف ۱۵۰ مگابایت بیشتر است.");
-  const allowed =
-    file.type.startsWith("image/") ||
-    file.type.startsWith("video/") ||
-    file.type.startsWith("audio/");
-  if (!allowed) throw new Error("این نوع فایل پشتیبانی نمی‌شود.");
+  // Story attachments intentionally accept arbitrary MIME types. Unknown formats
+  // are stored as application/octet-stream and presented as safe downloads.
 
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) throw new Error("برای آپلود باید وارد حساب مدیر شوی.");
