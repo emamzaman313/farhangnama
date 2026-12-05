@@ -209,7 +209,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     }
   };
 
-  const firstPreviewFile = items.find((item) => item.file.type.startsWith("image/"))?.file ?? null;
+  const firstPreviewFile = items.find((item) => getStoryMediaKind(item.file) === "image")?.file ?? null;
 
   useEffect(() => {
     if (!firstPreviewFile) {
