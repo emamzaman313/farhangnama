@@ -17,7 +17,7 @@ export function createMediaUploadTarget(file: File, folder: "posts" | "music" | 
   return { objectPath, publicUrl };
 }
 
-async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, settings: ImageWatermarkSettings) {
+export async function createWatermarkedImageFile(file: File, qrCanvas: HTMLCanvasElement | null, settings: ImageWatermarkSettings) {
   const bitmap = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
@@ -29,6 +29,8 @@ async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, settin
   const shortSide = Math.min(canvas.width, canvas.height);
   const diagonal = Math.hypot(canvas.width, canvas.height);
   const fontSize = Math.max(20, Math.min(96, Math.round(shortSide * 0.055)));
+  if (settings.textEnabled !== false) {
+  const watermarkText = settings.text?.trim() || "فرهنگ‌نما";
   context.save();
   context.translate(canvas.width / 2, canvas.height / 2);
   context.rotate(-Math.PI / 7);
@@ -46,13 +48,15 @@ async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, settin
   for (let y = -diagonal; y <= diagonal; y += fontSize * 3.2) {
     for (let x = -diagonal; x <= diagonal; x += fontSize * 8.5) {
       context.globalAlpha = settings.textOpacity / 100 * 0.38;
-      context.strokeText("فرهنگ‌نما", x, y);
+      context.strokeText(watermarkText, x, y);
       context.globalAlpha = settings.textOpacity / 100;
-      context.fillText("فرهنگ‌نما", x, y);
+      context.fillText(watermarkText, x, y);
     }
   }
   context.restore();
+  }
 
+  if (qrCanvas) {
   const qrRect = getWatermarkRect(canvas.width, canvas.height, settings.position, settings.sizePercent);
   const qrSize = qrRect.size;
   const qrCenterX = qrRect.x + qrSize / 2;
@@ -91,6 +95,7 @@ async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, settin
   context.globalAlpha = settings.qrOpacity / 100;
   context.drawImage(qrTintCanvas, -qrSize / 2, -qrSize / 2, qrSize, qrSize);
   context.restore();
+  }
   bitmap.close();
   const outputType = file.type === "image/avif" ? "image/png" : file.type;
   const blob = await new Promise<Blob>((resolve, reject) => {
@@ -101,6 +106,8 @@ async function addImageSignature(file: File, qrCanvas: HTMLCanvasElement, settin
   return new File([blob], name, { type: blob.type, lastModified: file.lastModified });
 }
 
+export type MediaUploadControls = { pause: () => Promise<void>; resume: () => void; cancel: () => Promise<void> };
+
 export async function uploadMediaFile(
   file: File,
   folder: "posts" | "music" | "avatars",
@@ -110,6 +117,7 @@ export async function uploadMediaFile(
     qrCanvas?: HTMLCanvasElement | null;
     watermarkEnabled?: boolean;
     watermarkSettings?: ImageWatermarkSettings;
+    onUploadCreated?: (controls: MediaUploadControls) => void;
   },
 ) {
   if (!supabase) throw new Error("اتصال Supabase آماده نیست.");
@@ -129,9 +137,9 @@ export async function uploadMediaFile(
 
   let target = options?.target || createMediaUploadTarget(file, folder);
   let uploadFile = file;
-  if (folder === "posts" && file.type.startsWith("image/") && options?.watermarkEnabled !== false) {
-    if (!options?.qrCanvas) throw new Error("کد امضای تصویر آماده نیست.");
-    uploadFile = await addImageSignature(file, options.qrCanvas, options.watermarkSettings || {
+  if (folder === "posts" && file.type.startsWith("image/") && (options?.watermarkEnabled !== false || options?.watermarkSettings?.textEnabled)) {
+    if (options?.watermarkEnabled !== false && !options?.qrCanvas) throw new Error("کد امضای تصویر آماده نیست.");
+    uploadFile = await createWatermarkedImageFile(file, options?.watermarkEnabled === false ? null : options?.qrCanvas || null, options.watermarkSettings || {
       style: "soft-background",
       position: "center",
       sizePercent: 36,
@@ -142,14 +150,20 @@ export async function uploadMediaFile(
       backgroundColor: "#fffdf6",
       textColor: "#fffdf6",
       textOutlineColor: "#17231d",
+      text: "فرهنگ‌نما",
+      textEnabled: true,
     });
   }
-  if (uploadFile.type !== file.type) target = createMediaUploadTarget(uploadFile, folder);
+  if (uploadFile.type !== file.type && !options?.target) target = createMediaUploadTarget(uploadFile, folder);
   if (uploadFile.size > maxBytes) throw new Error("حجم عکس امضاشده از سقف ۱۵۰ مگابایت بیشتر است.");
   const objectPath = target.objectPath;
   const endpoint = projectUrl.replace(/\/$/, "") + "/storage/v1/upload/resumable";
 
   return new Promise<string>((resolve, reject) => {
+    let settled = false;
+    let cancelled = false;
+    const fail = (error: Error) => { if (!settled) { settled = true; reject(error); } };
+    const finish = (url: string) => { if (!settled) { settled = true; resolve(url); } };
     const upload = new tus.Upload(uploadFile, {
       endpoint,
       retryDelays: [0, 1500, 3000, 6000, 12000],
@@ -165,13 +179,16 @@ export async function uploadMediaFile(
         contentType: uploadFile.type || "application/octet-stream",
         cacheControl: "3600",
       },
-      onError: (error) => reject(error),
+      onError: (error) => { if (!cancelled) fail(error); },
       onProgress: (bytesSent, bytesTotal) => {
         onProgress(Math.round((bytesSent / bytesTotal) * 100));
       },
-      onSuccess: () => {
-        resolve(target.publicUrl);
-      },
+      onSuccess: () => finish(target.publicUrl),
+    });
+    options?.onUploadCreated?.({
+      pause: () => upload.abort(false),
+      resume: () => { if (!settled && !cancelled) upload.start(); },
+      cancel: async () => { cancelled = true; await upload.abort(true); fail(new Error("UPLOAD_CANCELLED")); },
     });
     upload.start();
   });
