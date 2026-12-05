@@ -8,6 +8,8 @@ import {
   Check,
   Copy,
   Download,
+  FileText,
+  Headphones,
   Maximize,
   Menu,
   Heart,
@@ -225,6 +227,15 @@ export function PostCard({
 
   const downloadMedia = async () => {
     setMediaMenuOpen(false);
+    if (post.media_url.startsWith("/api/media/")) {
+      const anchor = document.createElement("a");
+      anchor.href = post.media_url + "?download=1";
+      anchor.rel = "noopener";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      return;
+    }
     try {
       const response = await fetch(post.media_url);
       if (!response.ok) throw new Error("Download failed");
@@ -261,7 +272,7 @@ export function PostCard({
     setMediaMenuOpen(false);
     try {
       await navigator.clipboard.writeText(post.media_url);
-      setMediaActionNotice("نشانی تصویر کپی شد.");
+      setMediaActionNotice("نشانی رسانه کپی شد.");
       window.setTimeout(() => setMediaActionNotice(""), 3000);
     } catch {
       setMediaActionNotice("کپی نشانی در این مرورگر در دسترس نیست.");
@@ -306,8 +317,8 @@ export function PostCard({
       <button className="story-menu-trigger" type="button" aria-label="ابزارهای تصویر" aria-haspopup="menu" aria-expanded={mediaMenuOpen} onClick={() => setMediaMenuOpen((open) => !open)}><Menu size={19} /></button>
       {mediaMenuOpen && <div className="story-media-menu-panel" role="menu" aria-label="ابزارهای تصویر">
         <button type="button" role="menuitem" onClick={() => void sharePost()}><Share2 size={16} /> هم‌رسانی روایت</button>
-        <button type="button" role="menuitem" onClick={() => void downloadMedia()}><Download size={16} /> دانلود {post.media_type === "video" ? "ویدیو" : "تصویر"}</button>
-        <button type="button" role="menuitem" onClick={() => void copyMediaLink()}><Copy size={16} /> کپی نشانی {post.media_type === "video" ? "رسانه" : "تصویر"}</button>
+        <button type="button" role="menuitem" onClick={() => void downloadMedia()}><Download size={16} /> دانلود {post.media_type === "video" ? "ویدیو" : post.media_type === "audio" ? "صوت" : post.media_type === "image" ? "تصویر" : "فایل"}</button>
+        <button type="button" role="menuitem" onClick={() => void copyMediaLink()}><Copy size={16} /> کپی نشانی رسانه</button>
         <button type="button" role="menuitem" onClick={() => void toggleFullscreen()}><Maximize size={16} /> نمایش تمام‌صفحه</button>
         <button type="button" role="menuitem" className={saved ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); onToggleSaved(post); }}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "برداشتن از ذخیره‌ها" : "ذخیره برای بعد"}</button>
         <button type="button" role="menuitem" className={disliked ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); void toggleReaction("dislike"); }} disabled={post.demo || reactionPending}><ThumbsDown size={16} /> {disliked ? "برداشتن نپسند" : "نپسندیدن"}{dislikes > 0 && <small>{Intl.NumberFormat("fa-IR").format(dislikes)}</small>}</button>
@@ -361,7 +372,7 @@ export function PostCard({
 
   return (
     <>
-      <article ref={storyCardRef} id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (portraitImageRatio ? " story-card-portrait" : "")} style={portraitCardWidth ? { width: portraitCardWidth } : undefined}>
+      <article ref={storyCardRef} id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (post.media_type === "audio" ? " story-card-audio" : "") + (post.media_type === "file" ? " story-card-file" : "") + (portraitImageRatio ? " story-card-portrait" : "")} style={portraitCardWidth ? { width: portraitCardWidth } : undefined}>
         {post.media_type === "image" && storyTopline}
         <div className={"story-media-wrap" + (post.media_type === "image" ? " story-image-wrap" : "")} style={portraitImageRatio ? { aspectRatio: portraitImageRatio } : undefined}>
           <div className="story-media-backdrop" />
@@ -380,20 +391,44 @@ export function PostCard({
               onLoadedMetadata={(event) => setVideoDuration(event.currentTarget.duration)}
               onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
             />
-          ) : !brokenImage ? (
-            <img className="story-media" src={post.media_url} alt={post.title} onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget;
-              setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
-            }} onError={() => setBrokenImage(true)} />
+          ) : post.media_type === "image" ? (
+            !brokenImage ? (
+              <img className="story-media" src={post.media_url} alt={post.title} onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
+              }} onError={() => setBrokenImage(true)} />
+            ) : (
+              <div className="story-art-fallback">
+                <span className="fallback-sun" />
+                <span className="fallback-line" />
+                <span className="fallback-caption">روایتِ یک کارِ خوب</span>
+              </div>
+            )
+          ) : post.media_type === "audio" ? (
+            <div className="story-file-stage story-audio-stage">
+              <span className="story-file-emblem"><Headphones size={38} /></span>
+              <span className="story-file-kind">رسانهٔ صوتی</span>
+              <h3>{post.title}</h3>
+              <p>{post.media_file_name || post.media_mime_type || "فایل صوتی"}</p>
+              <audio className="story-audio-player" controls preload="metadata" src={post.media_url}>
+                پخش صوت در این مرورگر پشتیبانی نمی‌شود.
+              </audio>
+              <small>{formatMediaSize(post.media_size)}</small>
+            </div>
           ) : (
-            <div className="story-art-fallback">
-              <span className="fallback-sun" />
-              <span className="fallback-line" />
-              <span className="fallback-caption">روایتِ یک کارِ خوب</span>
+            <div className="story-file-stage">
+              <span className="story-file-emblem"><FileText size={38} /></span>
+              <span className="story-file-kind">پیوست روایت</span>
+              <h3>{post.title}</h3>
+              <p className="story-file-name">{post.media_file_name || "فایل پیوست"}</p>
+              <small>{post.media_mime_type || "قالب ناشناخته"} · {formatMediaSize(post.media_size)}</small>
+              <a className="story-file-download" href={post.media_url + "?download=1"} rel="nofollow">
+                <Download size={16} /> دریافت فایل
+              </a>
             </div>
           )}
 
-          {post.media_type === "video" && storyTopline}
+          {(post.media_type === "video" || post.media_type === "audio" || post.media_type === "file") && storyTopline}
 
           {post.demo && post.media_type === "video" && <span className="preview-badge">پیش‌نمایشِ نمونه</span>}
 
@@ -412,7 +447,9 @@ export function PostCard({
         </div>
         {post.media_type === "image" && storyCaption(false)}
         {post.media_type === "image" && storyInteractions}
-        {mediaActionNotice && post.media_type === "image" && <span className="story-media-notice story-image-notice" role="status">{mediaActionNotice}</span>}
+        {(post.media_type === "audio" || post.media_type === "file") && storyInteractions}
+        {(post.media_type === "audio" || post.media_type === "file") && <div className="story-attachment-caption">{storyCaption(false)}</div>}
+        {mediaActionNotice && (post.media_type === "image" || post.media_type === "audio" || post.media_type === "file") && <span className="story-media-notice story-image-notice" role="status">{mediaActionNotice}</span>}
         <div className="story-card-footer">
           <div className="footer-community">
             <span className="tiny-avatar one">س</span><span className="tiny-avatar two">م</span><span className="tiny-avatar three">ر</span>
@@ -488,4 +525,11 @@ function blobExtension(mimeType: string) {
   if (mimeType.includes("avif")) return "avif";
   if (mimeType.startsWith("video/")) return mimeType.split("/")[1]?.split(";")[0] || "mp4";
   return "jpg";
+}
+
+
+function formatMediaSize(size?: number | null) {
+  if (!size || !Number.isFinite(size) || size <= 0) return "اندازه نامشخص";
+  if (size < 1024 * 1024) return Intl.NumberFormat("fa-IR").format(Math.ceil(size / 1024)) + " کیلوبایت";
+  return Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }).format(size / (1024 * 1024)) + " مگابایت";
 }
