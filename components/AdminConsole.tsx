@@ -535,7 +535,7 @@ export function AdminConsole() {
                     />
                     {mediaFile && previewUrl ? (
                       <div className="media-preview">
-                        {["video/mp4", "video/webm", "video/quicktime"].includes(mediaFile.type) ? <video src={previewUrl} muted playsInline /> : ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(mediaFile.type) ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="media-preview-generic"><FileImage size={34} /><b>{mediaFile.type || "قالب ناشناخته"}</b></span>}
+                        {["video/mp4", "video/webm", "video/quicktime"].includes(mediaFile.type) ? <video src={previewUrl} muted playsInline preload="metadata" /> : ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(mediaFile.type) ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="media-preview-generic"><FileImage size={34} /><b>{mediaFile.type || "قالب ناشناخته"}</b></span>}
                         <span className="preview-file-info">{mediaFile.name} · {amountFormat.format(Math.ceil(mediaFile.size / (1024 * 1024)))} مگابایت</span>
                         <span className="change-file-button"><Upload size={14} /> تعویض فایل</span>
                       </div>
