@@ -17,8 +17,6 @@
     "react-dom": "19.3.1",
     "tus-js-client": "4.3.1",
     "@ffmpeg/ffmpeg": "0.12.15",
-    "@ffmpeg/core": "0.12.10",
-    "@ffmpeg/util": "0.12.2",
     "fflate": "0.8.2"
   },
   "devDependencies": {
