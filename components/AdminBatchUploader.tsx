@@ -272,7 +272,6 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     try {
       await persist();
       for (const item of pending) {
-        if (item.uploadedUrl && item.uploadedParts?.length) continue;
         await waitUntilResumed();
         if (stopRef.current) break;
         setActiveId(item.id);
