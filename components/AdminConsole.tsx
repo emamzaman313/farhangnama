@@ -49,6 +49,7 @@ import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
 import { BrandMark } from "@/components/BrandMark";
 import { AdminActivityCenter } from "@/components/AdminActivityCenter";
 import { AdminBatchUploader } from "@/components/AdminBatchUploader";
+import { getStoryMediaKind } from "@/lib/story-media";
 
 type AdminTab = "overview" | "publish" | "comments" | "support" | "settings" | "organization";
 type CommentRow = {
@@ -252,7 +253,7 @@ export function AdminConsole() {
         caption: caption.trim(),
         location: location.trim(),
         category,
-        media_type: mediaFile.type.startsWith("video/") ? "video" : "image",
+        media_type: getStoryMediaKind(mediaFile),
         media_url: mediaUrl,
         published,
       });
@@ -502,7 +503,7 @@ export function AdminConsole() {
                   <label className={"media-drop" + (mediaFile ? " has-file" : "")}>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime"
+                      
                       onChange={(event: ChangeEvent<HTMLInputElement>) => {
                         const selected = event.target.files?.[0] || null;
                         setMediaFile(selected);
@@ -511,7 +512,7 @@ export function AdminConsole() {
                     />
                     {mediaFile && previewUrl ? (
                       <div className="media-preview">
-                        {mediaFile.type.startsWith("video/") ? <video src={previewUrl} muted playsInline /> : <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" />}
+                        {getStoryMediaKind(mediaFile) === "video" ? <video src={previewUrl} muted playsInline /> : getStoryMediaKind(mediaFile) === "image" ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="preview-file-generic">پیوست فایل · {mediaFile.type || "قالب ناشناخته"}</span>}
                         <span className="preview-file-info">{mediaFile.name} · {amountFormat.format(Math.ceil(mediaFile.size / (1024 * 1024)))} مگابایت</span>
                         <span className="change-file-button"><Upload size={14} /> تعویض فایل</span>
                       </div>
@@ -519,7 +520,7 @@ export function AdminConsole() {
                       <span className="drop-content">
                         <span className="drop-icon"><ImagePlus size={23} /></span>
                         <b>برای انتخاب فایل کلیک کن</b>
-                        <small>عکس یا ویدیو تا ۱۵۰ مگابایت · ویدیو با آپلود تکه‌ای</small>
+                        <small>هر نوع فایل با هر پسوند · برای چند فایل، از انتخاب‌گر دسته‌جمعی بالا استفاده کن</small>
                         <span className="format-pills"><i>JPG</i><i>PNG</i><i>MP4</i><i>WEBM</i><i>MOV</i></span>
                       </span>
                     )}
