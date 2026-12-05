@@ -2476,3 +2476,7 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
   .feed-toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) { .discover-result-card { transition: none; } }
+
+/* Admin-only destructive action in each publication menu. */
+.story-media-menu-panel button.story-menu-delete { margin-top: 4px; border-top: 1px solid rgba(255,255,255,.16); border-radius: 0 0 10px 10px; color: #ffb8ad; }
+.story-media-menu-panel button.story-menu-delete:hover,.story-media-menu-panel button.story-menu-delete:focus-visible { color: #fff; background: rgba(190,55,42,.28); }
