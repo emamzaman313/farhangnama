@@ -282,7 +282,12 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           let sourceFile = item.file;
           const kind = getStoryMediaKind(item.file);
           if (kind === "image" && (qrEnabled || textEnabled)) {
-            sourceFile = await createWatermarkedImageFile(item.file, qrEnabled ? qrRef.current : null, { ...settings, textEnabled });
+            try {
+              sourceFile = await createWatermarkedImageFile(item.file, qrEnabled ? qrRef.current : null, { ...settings, textEnabled });
+            } catch {
+              sourceFile = item.file;
+              setMessage("قالب تصویر «" + item.file.name + "» در این مرورگر واترمارک‌پذیر نبود؛ فایل اصلی بدون تغییر منتشر می‌شود.");
+            }
           }
           const parts = await prepareStoryMediaParts(sourceFile, (percent) => updateItem(item.id, { progress: Math.min(20, Math.round(percent * 0.2)) }));
           const existingTargets = item.partTargets || [];
