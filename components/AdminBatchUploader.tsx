@@ -464,7 +464,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
             <label className="batch-check"><input type="checkbox" checked={qrEnabled} onChange={(e) => setQrEnabled(e.target.checked)} disabled={running} /><span><b>افزودن QR فرهنگ‌نما</b><small>کد قابل اسکن برای ورود به سایت</small></span></label>
             <label className="batch-check"><input type="checkbox" checked={textEnabled} onChange={(e) => setTextEnabled(e.target.checked)} disabled={running} /><span><b>واترمارک تکرارشوندهٔ تمام‌صفحه</b><small>نوشته به‌صورت مورب سراسر عکس را می‌پوشاند.</small></span></label>
             <label className="batch-field"><span>متن واترمارک</span><input value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} maxLength={48} placeholder="متن دلخواه مدیر" disabled={!textEnabled || running} /></label>
-            <label className="batch-range"><span>شفافیت نوشته <b>{format.format(textOpacity)}٪</b></span><input type="range" min="5" max="45" value={textOpacity} onChange={(e) => setTextOpacity(Number(e.target.value))} disabled={!textEnabled} /></label>
+            <label className="batch-range"><span>شفافیت نوشته <b>{format.format(textOpacity)}٪</b></span><input type="range" min="5" max="45" value={textOpacity} onChange={(e) => setTextOpacity(Number(e.target.value))} disabled={!textEnabled || running} /></label>
             <label className="batch-range"><span>شفافیت QR <b>{format.format(qrOpacity)}٪</b></span><input type="range" min="50" max="100" value={qrOpacity} onChange={(e) => setQrOpacity(Number(e.target.value))} disabled={!qrEnabled || running} /></label>
           </div>
           <div className="batch-preview">
