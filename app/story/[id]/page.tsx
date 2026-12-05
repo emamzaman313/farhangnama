@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const story = await getStory(id);
   if (!story) return { title: "روایت پیدا نشد | فرهنگ‌نما", robots: { index: false, follow: false } };
   const description = story.caption.trim().slice(0, 220) || `روایت فرهنگی «${story.title}» در فرهنگ‌نما`;
-  const image = story.thumbnail_url || (story.media_type === "image" ? story.media_url : undefined);
+  const image = story.thumbnail_url || (story.media_type === "image" && (story.media_parts?.length || 0) <= 1 ? story.media_url : undefined);
   return {
     title: `${story.title} | فرهنگ‌نما`,
     description,
