@@ -64,31 +64,50 @@ function readVideoDuration(file: File): Promise<number> {
   });
 }
 
-async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: number) => void): Promise<File[]> {
-  const ffmpegModuleUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js";
-  const ffmpegModule = await import(/* webpackIgnore: true */ ffmpegModuleUrl) as typeof import("@ffmpeg/ffmpeg");
-  const ffmpeg = new ffmpegModule.FFmpeg();
-  const toBlobURL = async (url: string, mimeType: string) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("دریافت موتور پردازش رسانه ناموفق بود.");
-    return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: mimeType }));
-  };
-  try {
-    const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
-    await ffmpeg.load({
-      coreURL: await toBlobURL(coreBase + "/ffmpeg-core.js", "text/javascript"),
-      wasmURL: await toBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm"),
-    });
-    const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
-    const inputName = "story-input." + extension;
-    await ffmpeg.writeFile(inputName, new Uint8Array(await file.arrayBuffer()));
+type FFmpegModule = typeof import("@ffmpeg/ffmpeg");
+type FFmpegInstance = InstanceType<FFmpegModule["FFmpeg"]>;
+let ffmpegInstancePromise: Promise<FFmpegInstance> | null = null;
 
-    let duration = 0;
-    ffmpeg.on("log", ({ message }) => {
-      const match = message.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
-      if (match) duration = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+async function getFFmpegInstance(): Promise<FFmpegInstance> {
+  if (!ffmpegInstancePromise) {
+    ffmpegInstancePromise = (async () => {
+      const moduleUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js";
+      const ffmpegModule = await import(/* webpackIgnore: true */ moduleUrl) as FFmpegModule;
+      const ffmpeg = new ffmpegModule.FFmpeg();
+      const toBlobURL = async (url: string, mimeType: string) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("دریافت موتور پردازش رسانه ناموفق بود.");
+        return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: mimeType }));
+      };
+      const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
+      await ffmpeg.load({
+        coreURL: await toBlobURL(coreBase + "/ffmpeg-core.js", "text/javascript"),
+        wasmURL: await toBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm"),
+      });
+      return ffmpeg;
+    })().catch((error) => {
+      ffmpegInstancePromise = null;
+      throw error;
     });
-    // Asking FFmpeg to inspect the input also supports containers the browser cannot preview.
+  }
+  return ffmpegInstancePromise;
+}
+
+async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: number) => void): Promise<File[]> {
+  const ffmpeg = await getFFmpegInstance();
+  const prefix = "story-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
+  const inputName = prefix + "-input." + extension;
+  const outputPattern = prefix + "-part-%04d.mp4";
+  let duration = 0;
+  const onLog = ({ message }: { message: string }) => {
+    const match = message.match(/Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)/);
+    if (match) duration = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+  };
+  ffmpeg.on("log", onLog);
+  try {
+    await ffmpeg.writeFile(inputName, new Uint8Array(await file.arrayBuffer()));
+    // Inspect with FFmpeg first; this supports containers that the browser cannot preview.
     await ffmpeg.exec(["-i", inputName]);
     if (!duration) duration = await readVideoDuration(file);
     if (!Number.isFinite(duration) || duration <= 0) throw new Error("مدت ویدیو قابل تشخیص نیست.");
@@ -97,8 +116,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
     let result: File[] = [];
     for (let attempt = 0; attempt < 7; attempt += 1) {
       const entries = await ffmpeg.listDir("/");
-      await Promise.all(entries.filter((entry) => /^story-part-\d+\.mp4$/.test(entry.name)).map((entry) => ffmpeg.deleteFile(entry.name)));
-      const outputPattern = "story-part-%04d.mp4";
+      await Promise.all(entries.filter((entry) => entry.name.startsWith(prefix + "-part-")).map((entry) => ffmpeg.deleteFile(entry.name)));
       const code = await ffmpeg.exec([
         "-i", inputName,
         "-map", "0:v:0?",
@@ -118,7 +136,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
       ]);
       if (code !== 0) throw new Error("تبدیل ویدیو به بخش‌های مستقل قابل پخش ناموفق بود.");
       const outputs = (await ffmpeg.listDir("/"))
-        .filter((entry) => /^story-part-\d+\.mp4$/.test(entry.name))
+        .filter((entry) => entry.name.startsWith(prefix + "-part-") && entry.name.endsWith(".mp4"))
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       if (!outputs.length) throw new Error("هیچ بخش قابل پخشی از ویدیو ساخته نشد.");
       result = [];
@@ -129,7 +147,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
         largest = Math.max(largest, bytes.byteLength);
         const outputBuffer = new Uint8Array(bytes.byteLength);
         outputBuffer.set(bytes);
-        result.push(new File([outputBuffer.buffer], file.name.replace(/\.[^.]+$/, "") + "-part-" + String(index + 1).padStart(3, "0") + ".mp4", {
+        result.push(new File([outputBuffer.buffer], file.name.replace(/\\.[^.]+$/, "") + "-part-" + String(index + 1).padStart(3, "0") + ".mp4", {
           type: "video/mp4",
           lastModified: file.lastModified,
         }));
@@ -149,7 +167,13 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
     if (message.includes("۴۹ مگابایت") || message.includes("ویدیو") || message.includes("مدت")) throw error;
     throw new Error("آماده‌سازی ویدیو انجام نشد. مرورگر یا اتصال اینترنت امکان پردازش این قالب را فراهم نکرد.");
   } finally {
-    await ffmpeg.terminate();
+    ffmpeg.off("log", onLog);
+    try {
+      const entries = await ffmpeg.listDir("/");
+      await Promise.all(entries.filter((entry) => entry.name === inputName || entry.name.startsWith(prefix + "-part-")).map((entry) => ffmpeg.deleteFile(entry.name)));
+    } catch {
+      // The next segmentation run uses a unique file prefix and remains isolated.
+    }
   }
 }
 
