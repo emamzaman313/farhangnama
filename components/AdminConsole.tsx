@@ -237,6 +237,7 @@ export function AdminConsole() {
     setProgress(0);
     setUploadPart({ current: 0, total: 0 });
     const postId = mediaUploadId || createMediaUploadId();
+    setMediaUploadId(postId);
     try {
       const uploaded = await uploadMediaFileParts(mediaFile, postId, (percent, currentPart, totalParts) => {
         setProgress(percent);
@@ -246,11 +247,12 @@ export function AdminConsole() {
         watermarkEnabled,
         watermarkSettings: imageWatermarkSettings,
       });
-      const mediaType = uploaded.mimeType.startsWith("image/")
+      const mimeType = uploaded.mimeType.toLowerCase().split(";")[0].trim();
+      const mediaType = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(mimeType)
         ? "image"
-        : uploaded.mimeType.startsWith("video/")
+        : ["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)
           ? "video"
-          : uploaded.mimeType.startsWith("audio/")
+          : ["audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav"].includes(mimeType)
             ? "audio"
             : "file";
       const { error: insertError } = await supabase.from("posts").insert({
