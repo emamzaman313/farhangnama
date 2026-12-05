@@ -81,7 +81,7 @@ export function PostCard({
   const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
   const [mediaActionNotice, setMediaActionNotice] = useState("");
   const mediaMenuRef = useRef<HTMLDivElement>(null);
-  const mediaParts = post.media_parts?.length ? post.media_parts : [{ url: post.media_url, filename: post.media_filename || post.title, mime_type: post.media_mime_type || "", size: 0, index: 1, total: 1 }];
+  const mediaParts = post.media_parts?.length ? post.media_parts : [{ url: post.media_url, filename: post.media_file_name || post.title, mime_type: post.media_mime_type || "", size: 0, index: 1, total: 1 }];
   const activeMediaPart = mediaParts[Math.min(activePartIndex, mediaParts.length - 1)];
   const hasMultipleVideoParts = post.media_type === "video" && mediaParts.length > 1;
 
@@ -301,7 +301,7 @@ export function PostCard({
       const blobUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
-      anchor.download = post.media_filename || (post.title.trim() || "farhangnama") + "." + blobExtension(blob.type);
+      anchor.download = post.media_file_name || (post.title.trim() || "farhangnama") + "." + blobExtension(blob.type);
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -470,14 +470,14 @@ export function PostCard({
           ) : post.media_type === "audio" ? (
             <div className="story-file-card story-audio-card">
               <span className="story-file-icon"><Volume2 size={32} /></span>
-              <strong>{post.media_filename || post.title}</strong>
+              <strong>{post.media_file_name || post.title}</strong>
               <small>فایل صوتی · {mediaParts.length > 1 ? formatNumber(mediaParts.length) + " بخش" : "پخش مستقیم"}</small>
               {mediaPartsLoading ? <span>در حال آماده‌سازی صدا…</span> : assembledMediaUrl || mediaParts.length === 1 ? <audio controls preload="metadata" src={assembledMediaUrl || post.media_url} /> : <span>{mediaPartsError}</span>}
             </div>
           ) : (
             <div className="story-file-card">
               <span className="story-file-icon"><Download size={32} /></span>
-              <strong>{post.media_filename || post.title}</strong>
+              <strong>{post.media_file_name || post.title}</strong>
               <small>{post.media_mime_type || "فایل پیوست"} · {formatNumber(mediaParts.length)} بخش</small>
               <button type="button" onClick={() => void downloadMedia()} disabled={mediaPartsLoading}><Download size={16} /> دریافت فایل کامل</button>
               {mediaPartsLoading && <span>در حال آماده‌سازی فایل…</span>}
