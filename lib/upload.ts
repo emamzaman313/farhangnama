@@ -9,7 +9,7 @@ export type MediaUploadTarget = { objectPath: string; publicUrl: string };
 export function createMediaUploadTarget(file: File, folder: "posts" | "music" | "avatars"): MediaUploadTarget {
   const originalExtension = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() : undefined;
   const extension = folder === "posts" && file.type.startsWith("image/")
-    ? file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/avif" ? "png" : "jpg"
+    ? file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/avif" ? "png" : file.type === "image/jpeg" ? "jpg" : originalExtension
     : originalExtension;
   const objectPath = folder + "/" + crypto.randomUUID() + (extension ? "." + extension : "");
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -123,11 +123,8 @@ export async function uploadMediaFile(
   if (!supabase) throw new Error("اتصال Supabase آماده نیست.");
   const client = supabase;
   if (file.size > maxBytes) throw new Error("حجم فایل از سقف ۱۵۰ مگابایت بیشتر است.");
-  const allowed =
-    file.type.startsWith("image/") ||
-    file.type.startsWith("video/") ||
-    file.type.startsWith("audio/");
-  if (!allowed) throw new Error("این نوع فایل پشتیبانی نمی‌شود.");
+  // Story attachments intentionally accept arbitrary MIME types. Unknown formats
+  // are stored as application/octet-stream and presented as safe downloads.
 
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) throw new Error("برای آپلود باید وارد حساب مدیر شوی.");

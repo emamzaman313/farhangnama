@@ -33,6 +33,7 @@ import { supabase } from "@/lib/supabase";
 import type { CulturalPost } from "@/lib/types";
 
 const localDate = new Intl.DateTimeFormat("fa-IR", { month: "long", day: "numeric" });
+const formatNumber = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
 
 export function PostCard({
   post,
@@ -64,6 +65,11 @@ export function PostCard({
   const [muted, setMuted] = useState(false);
   const [videoTime, setVideoTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
+  const [activePartIndex, setActivePartIndex] = useState(0);
+  const [assembledMediaUrl, setAssembledMediaUrl] = useState("");
+  const [mediaPartsLoading, setMediaPartsLoading] = useState(false);
+  const [mediaPartsError, setMediaPartsError] = useState("");
+  const autoplayNextPartRef = useRef(false);
   const [brokenImage, setBrokenImage] = useState(false);
   const [portraitImageRatio, setPortraitImageRatio] = useState<number | null>(null);
   const [portraitCardWidth, setPortraitCardWidth] = useState<number | null>(null);
@@ -75,6 +81,47 @@ export function PostCard({
   const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
   const [mediaActionNotice, setMediaActionNotice] = useState("");
   const mediaMenuRef = useRef<HTMLDivElement>(null);
+  const mediaParts = post.media_parts?.length ? post.media_parts : [{ url: post.media_url, filename: post.media_file_name || post.title, mime_type: post.media_mime_type || "", size: 0, index: 1, total: 1 }];
+  const activeMediaPart = mediaParts[Math.min(activePartIndex, mediaParts.length - 1)];
+  const hasMultipleVideoParts = post.media_type === "video" && mediaParts.length > 1;
+
+  useEffect(() => {
+    setActivePartIndex(0);
+    setPlaying(false);
+    setVideoTime(0);
+    setVideoDuration(0);
+    autoplayNextPartRef.current = false;
+  }, [post.id]);
+
+  useEffect(() => {
+    if (post.media_type === "video" || mediaParts.length <= 1 || (post.media_type !== "image" && post.media_type !== "audio")) return;
+    let alive = true;
+    let objectUrl = "";
+    setMediaPartsLoading(true);
+    setMediaPartsError("");
+    void (async () => {
+      try {
+        const blobs: Blob[] = [];
+        for (const part of mediaParts) {
+          const response = await fetch(part.url);
+          if (!response.ok) throw new Error("بازیابی بخش رسانه ناموفق بود.");
+          blobs.push(await response.blob());
+        }
+        const blob = new Blob(blobs, { type: post.media_mime_type || mediaParts[0]?.mime_type || "application/octet-stream" });
+        objectUrl = URL.createObjectURL(blob);
+        if (alive) setAssembledMediaUrl(objectUrl);
+      } catch {
+        if (alive) setMediaPartsError("بارگذاری همهٔ بخش‌های فایل ممکن نشد؛ اتصال را بررسی کن.");
+      } finally {
+        if (alive) setMediaPartsLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setAssembledMediaUrl("");
+    };
+  }, [post.id, post.media_type, post.media_mime_type, post.media_parts]);
 
   useEffect(() => {
     const article = document.getElementById("story-" + post.id);
@@ -226,14 +273,40 @@ export function PostCard({
   const downloadMedia = async () => {
     setMediaMenuOpen(false);
     try {
-      const response = await fetch(post.media_url);
-      if (!response.ok) throw new Error("Download failed");
-      const blob = await response.blob();
+      if (post.media_type === "video" && mediaParts.length > 1) {
+        const archive: Record<string, Uint8Array> = {};
+        for (const part of mediaParts) {
+          const response = await fetch(part.url);
+          if (!response.ok) throw new Error("Download failed");
+          archive[part.filename || (post.title + "-part-" + part.index + ".mp4")] = new Uint8Array(await response.arrayBuffer());
+        }
+        const { zipSync } = await import("fflate");
+        const zipped = zipSync(archive, { level: 1 });
+        const zipBytes = new Uint8Array(zipped.byteLength);
+        zipBytes.set(zipped);
+        const blobUrl = URL.createObjectURL(new Blob([zipBytes.buffer], { type: "application/zip" }));
+        const anchor = document.createElement("a");
+        anchor.href = blobUrl;
+        anchor.download = (post.media_file_name || post.title || "farhangnama") + "-parts.zip";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+        setMediaActionNotice("همهٔ بخش‌های ویدیو در یک فایل ZIP آمادهٔ دریافت شدند.");
+        window.setTimeout(() => setMediaActionNotice(""), 4500);
+        return;
+      }
+      const blobs: Blob[] = [];
+      for (const part of mediaParts) {
+        const response = await fetch(part.url);
+        if (!response.ok) throw new Error("Download failed");
+        blobs.push(await response.blob());
+      }
+      const blob = new Blob(blobs, { type: post.media_mime_type || mediaParts[0]?.mime_type || "application/octet-stream" });
       const blobUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
-      const extension = blobExtension(blob.type || response.headers.get("content-type") || "");
-      anchor.download = (post.title.trim() || "farhangnama") + "." + extension;
+      anchor.download = post.media_file_name || (post.title.trim() || "farhangnama") + "." + blobExtension(blob.type);
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -307,7 +380,7 @@ export function PostCard({
       {mediaMenuOpen && <div className="story-media-menu-panel" role="menu" aria-label="ابزارهای تصویر">
         <button type="button" role="menuitem" onClick={() => void sharePost()}><Share2 size={16} /> هم‌رسانی روایت</button>
         <button type="button" role="menuitem" onClick={() => void downloadMedia()}><Download size={16} /> دانلود {post.media_type === "video" ? "ویدیو" : "تصویر"}</button>
-        <button type="button" role="menuitem" onClick={() => void copyMediaLink()}><Copy size={16} /> کپی نشانی {post.media_type === "video" ? "رسانه" : "تصویر"}</button>
+        <button type="button" role="menuitem" onClick={() => void copyMediaLink()}><Copy size={16} /> کپی نشانی رسانه</button>
         <button type="button" role="menuitem" onClick={() => void toggleFullscreen()}><Maximize size={16} /> نمایش تمام‌صفحه</button>
         <button type="button" role="menuitem" className={saved ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); onToggleSaved(post); }}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "برداشتن از ذخیره‌ها" : "ذخیره برای بعد"}</button>
         <button type="button" role="menuitem" className={disliked ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); void toggleReaction("dislike"); }} disabled={post.demo || reactionPending}><ThumbsDown size={16} /> {disliked ? "برداشتن نپسند" : "نپسندیدن"}{dislikes > 0 && <small>{Intl.NumberFormat("fa-IR").format(dislikes)}</small>}</button>
@@ -362,38 +435,68 @@ export function PostCard({
   return (
     <>
       <article ref={storyCardRef} id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (portraitImageRatio ? " story-card-portrait" : "")} style={portraitCardWidth ? { width: portraitCardWidth } : undefined}>
-        {post.media_type === "image" && storyTopline}
+        {post.media_type !== "video" && storyTopline}
         <div className={"story-media-wrap" + (post.media_type === "image" ? " story-image-wrap" : "")} style={portraitImageRatio ? { aspectRatio: portraitImageRatio } : undefined}>
           <div className="story-media-backdrop" />
           {post.media_type === "video" ? (
-            <video
-              ref={videoRef}
-              className="story-media"
-              src={post.media_url}
-              poster={post.thumbnail_url || undefined}
-              preload="metadata"
-              playsInline
-              muted={muted}
-              onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
-              onEnded={() => setPlaying(false)}
-              onLoadedMetadata={(event) => setVideoDuration(event.currentTarget.duration)}
-              onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
-            />
-          ) : !brokenImage ? (
-            <img className="story-media" src={post.media_url} alt={post.title} onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget;
-              setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
-            }} onError={() => setBrokenImage(true)} />
+            <div className="story-video-segment-stage" key={activePartIndex}>
+              <video
+                ref={videoRef}
+                className="story-media story-segment-slide"
+                src={activeMediaPart.url}
+                poster={post.thumbnail_url || undefined}
+                preload="metadata"
+                playsInline
+                muted={muted}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => {
+                  if (activePartIndex < mediaParts.length - 1) {
+                    autoplayNextPartRef.current = true;
+                    setActivePartIndex((current) => current + 1);
+                  } else setPlaying(false);
+                }}
+                onCanPlay={(event) => {
+                  if (!autoplayNextPartRef.current) return;
+                  autoplayNextPartRef.current = false;
+                  void event.currentTarget.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+                }}
+                onLoadedMetadata={(event) => { setVideoDuration(event.currentTarget.duration); setVideoTime(0); }}
+                onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
+              />
+            </div>
+          ) : post.media_type === "image" ? (
+            mediaPartsLoading ? <div className="story-file-loading">در حال آماده‌سازی تصویر کامل…</div> : !brokenImage && !mediaPartsError ? (
+              <img className="story-media" src={assembledMediaUrl || post.media_url} alt={post.title} onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
+              }} onError={() => setBrokenImage(true)} />
+            ) : <div className="story-art-fallback"><span className="fallback-sun" /><span className="fallback-line" /><span className="fallback-caption">{mediaPartsError || "پیش‌نمایش تصویر در دسترس نیست"}</span></div>
+          ) : post.media_type === "audio" ? (
+            <div className="story-file-card story-audio-card">
+              <span className="story-file-icon"><Volume2 size={32} /></span>
+              <strong>{post.media_file_name || post.title}</strong>
+              <small>فایل صوتی · {mediaParts.length > 1 ? formatNumber(mediaParts.length) + " بخش" : "پخش مستقیم"}</small>
+              {mediaPartsLoading ? <span>در حال آماده‌سازی صدا…</span> : assembledMediaUrl || mediaParts.length === 1 ? <audio controls preload="metadata" src={assembledMediaUrl || post.media_url} /> : <span>{mediaPartsError}</span>}
+            </div>
           ) : (
-            <div className="story-art-fallback">
-              <span className="fallback-sun" />
-              <span className="fallback-line" />
-              <span className="fallback-caption">روایتِ یک کارِ خوب</span>
+            <div className="story-file-card">
+              <span className="story-file-icon"><Download size={32} /></span>
+              <strong>{post.media_file_name || post.title}</strong>
+              <small>{post.media_mime_type || "فایل پیوست"} · {formatNumber(mediaParts.length)} بخش</small>
+              <button type="button" onClick={() => void downloadMedia()} disabled={mediaPartsLoading}><Download size={16} /> دریافت فایل کامل</button>
+              {mediaPartsLoading && <span>در حال آماده‌سازی فایل…</span>}
+              {mediaPartsError && <span>{mediaPartsError}</span>}
             </div>
           )}
 
           {post.media_type === "video" && storyTopline}
+          {hasMultipleVideoParts && <div className="story-segment-indicator" dir="ltr">
+            <div className="story-segment-bars">{mediaParts.map((part, index) => <button key={part.url} type="button" aria-label={"رفتن به بخش " + (index + 1)} className={index === activePartIndex ? "is-active" : index < activePartIndex ? "is-done" : ""} onClick={() => { autoplayNextPartRef.current = false; setActivePartIndex(index); setPlaying(false); }} />)}</div>
+            <span>بخش {formatNumber(activePartIndex + 1)} از {formatNumber(mediaParts.length)} · هر بخش حداکثر ۴۹ مگابایت</span>
+            <div className="story-segment-arrows"><button type="button" disabled={activePartIndex === 0} onClick={() => { setActivePartIndex((v) => Math.max(0, v - 1)); setPlaying(false); }} aria-label="بخش قبلی"><ArrowRight size={14}/></button><button type="button" disabled={activePartIndex === mediaParts.length - 1} onClick={() => { setActivePartIndex((v) => Math.min(mediaParts.length - 1, v + 1)); setPlaying(false); }} aria-label="بخش بعدی"><ArrowLeft size={14}/></button></div>
+          </div>}
+
 
           {post.demo && post.media_type === "video" && <span className="preview-badge">پیش‌نمایشِ نمونه</span>}
 
@@ -410,9 +513,9 @@ export function PostCard({
           {post.media_type === "video" && storyCaption(true)}
           {post.media_type === "video" && <span className="story-index">{String(post.demo ? "۰" + (post.id === "sample-one" ? "۱" : post.id === "sample-two" ? "۲" : "۳") : "۰۱")}</span>}
         </div>
-        {post.media_type === "image" && storyCaption(false)}
-        {post.media_type === "image" && storyInteractions}
-        {mediaActionNotice && post.media_type === "image" && <span className="story-media-notice story-image-notice" role="status">{mediaActionNotice}</span>}
+        {post.media_type !== "video" && storyCaption(false)}
+        {post.media_type !== "video" && storyInteractions}
+        {mediaActionNotice && post.media_type !== "video" && <span className="story-media-notice story-image-notice" role="status">{mediaActionNotice}</span>}
         <div className="story-card-footer">
           <div className="footer-community">
             <span className="tiny-avatar one">س</span><span className="tiny-avatar two">م</span><span className="tiny-avatar three">ر</span>

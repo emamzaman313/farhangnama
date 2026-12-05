@@ -18,8 +18,12 @@ export type CulturalPost = {
   caption: string;
   category: string;
   location: string;
-  media_type: "image" | "video";
+  media_type: "image" | "video" | "audio" | "file";
   media_url: string;
+  media_parts?: { url: string; filename: string; mime_type: string; size: number; index: number; total: number }[];
+  media_file_name?: string | null;
+  media_mime_type?: string | null;
+  media_size?: number | null;
   thumbnail_url: string | null;
   created_at: string;
   published?: boolean;

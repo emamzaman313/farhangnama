@@ -9,7 +9,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabase";
 import type { CulturalPost } from "@/lib/types";
 
-type RelatedStory = Pick<CulturalPost, "id" | "title" | "category" | "location" | "media_type" | "media_url" | "thumbnail_url" | "created_at">;
+type RelatedStory = Pick<CulturalPost, "id" | "title" | "category" | "location" | "media_type" | "media_url" | "media_parts" | "media_file_name" | "media_mime_type" | "thumbnail_url" | "created_at">;
 
 export function StoryPageClient({ story, related }: { story: CulturalPost; related: RelatedStory[] }) {
   const { user } = useSession();
@@ -45,6 +45,6 @@ export function StoryPageClient({ story, related }: { story: CulturalPost; relat
       <PostCard post={story} onRequestSignIn={() => { window.location.href = "/login?mode=signup"; }} onDonate={openHome} onCommentSubmitted={() => window.location.reload()} saved={saved} onToggleSaved={() => void toggleSaved()} onViewed={() => undefined}/>
     </section>
     <div className="story-back-link"><Link className="button button-outline" href={`/?story=${encodeURIComponent(story.id)}#feed`}>بازگشت به فید روایت‌ها <ArrowRight size={15}/></Link></div>
-    {related.length > 0 && <section className="related-stories"><div className="related-stories-heading"><span>ادامهٔ گشت‌وگذار</span><h2>روایت‌های هم‌موضوع</h2><p>چند روایت دیگر از دستهٔ «{story.category}»</p></div><div className="related-stories-grid">{related.map((item)=><Link className="related-story-card" href={`/story/${item.id}`} key={item.id}>{item.thumbnail_url || item.media_type === "image" ? <img src={item.thumbnail_url || item.media_url} alt="" loading="lazy"/> : <span className="related-story-placeholder"><BookOpenText size={20}/></span>}<span className="related-story-copy"><small>{item.location || item.category}</small><strong>{item.title}</strong></span></Link>)}</div></section>}
+    {related.length > 0 && <section className="related-stories"><div className="related-stories-heading"><span>ادامهٔ گشت‌وگذار</span><h2>روایت‌های هم‌موضوع</h2><p>چند روایت دیگر از دستهٔ «{story.category}»</p></div><div className="related-stories-grid">{related.map((item)=><Link className="related-story-card" href={`/story/${item.id}`} key={item.id}>{item.thumbnail_url || (item.media_type === "image" && (item.media_parts?.length || 0) <= 1) ? <img src={item.thumbnail_url || item.media_url} alt="" loading="lazy"/> : <span className="related-story-placeholder"><BookOpenText size={20}/></span>}<span className="related-story-copy"><small>{item.location || item.category}</small><strong>{item.title}</strong></span></Link>)}</div></section>}
   </div></main>;
 }

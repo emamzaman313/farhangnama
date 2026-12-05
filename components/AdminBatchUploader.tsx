@@ -6,10 +6,11 @@ import { Check, CircleAlert, FileImage, ImagePlus, LoaderCircle, Pause, Play, Pl
 import { createMediaUploadTarget, createWatermarkedImageFile, uploadMediaFile, type MediaUploadControls, type MediaUploadTarget } from "@/lib/upload";
 import type { ImageWatermarkSettings } from "@/lib/image-watermark";
 import { supabase } from "@/lib/supabase";
+import { getStoryMediaKind, getStoryMimeType, prepareStoryMediaParts, type StoryMediaPart } from "@/lib/story-media";
 import "./AdminBatchUploader.css";
 
 type ItemStatus = "queued" | "uploading" | "ready" | "paused" | "done" | "error";
-type QueueItem = { id: string; postId: string; file: File; target: MediaUploadTarget; uploadedUrl?: string; status: ItemStatus; progress: number; error?: string };
+type QueueItem = { id: string; postId: string; file: File; target: MediaUploadTarget; partTargets?: MediaUploadTarget[]; uploadedParts?: StoryMediaPart[]; uploadedMimeType?: string; uploadedUrl?: string; status: ItemStatus; progress: number; error?: string };
 type Draft = {
   items: QueueItem[];
   title: string;
@@ -26,7 +27,6 @@ type Draft = {
 
 const DRAFT_KEY = "active-story-batch";
 const DB_NAME = "farhangnama-admin-media";
-const MAX_FILE_SIZE = 150 * 1024 * 1024;
 const format = new Intl.NumberFormat("fa-IR");
 
 function openDraftDb(): Promise<IDBDatabase> {
@@ -143,6 +143,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       const recovered = draft.items.map((item) => ({
         ...item,
         postId: item.postId || makeId(),
+        uploadedParts: item.uploadedParts || (item.uploadedUrl ? [{ url: item.uploadedUrl, filename: item.file.name, mime_type: getStoryMimeType(item.file), size: item.file.size, index: 1, total: 1 }] : []),
         status: item.status === "done" ? "done" as const : item.uploadedUrl ? "ready" as const : "queued" as const,
         progress: item.status === "done" ? 100 : 0,
       }));
@@ -191,12 +192,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     const accepted: QueueItem[] = [];
     const rejected: string[] = [];
     for (const file of selected) {
-      if (!file.type.startsWith("image/") || !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) {
-        rejected.push(file.name + " (نوع پشتیبانی‌نشده)");
-        continue;
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        rejected.push(file.name + " (بیشتر از ۱۵۰ مگابایت)");
+      if (!file.name || file.size <= 0) {
+        rejected.push((file.name || "فایل بدون نام") + " (فایل خالی یا نامعتبر)");
         continue;
       }
       accepted.push({ id: makeId(), postId: makeId(), file, target: createMediaUploadTarget(file, "posts"), status: "queued", progress: 0 });
@@ -205,14 +202,14 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     setItems(next);
     try {
       await writeDraft(makeDraft(next));
-      setMessage(accepted.length ? format.format(accepted.length) + " تصویر به صف اضافه شد و ترتیب انتخاب حفظ شد." : "");
+      setMessage(accepted.length ? format.format(accepted.length) + " فایل به صف اضافه شد و ترتیب انتخاب حفظ شد." : "");
       setError(rejected.length ? "این فایل‌ها اضافه نشدند: " + rejected.slice(0, 3).join("، ") : "");
     } catch {
       setError("فایل‌ها انتخاب شدند، اما ذخیرهٔ پایدار صف ممکن نشد. فضای ذخیره‌سازی مرورگر را بررسی کن.");
     }
   };
 
-  const firstPreviewFile = items.find((item) => item.file.type.startsWith("image/"))?.file ?? null;
+  const firstPreviewFile = items.find((item) => getStoryMediaKind(item.file) === "image")?.file ?? null;
 
   useEffect(() => {
     if (!firstPreviewFile) {
@@ -263,7 +260,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     }
     const pending = itemsRef.current.filter((item) => item.status !== "done");
     if (!pending.length) {
-      setMessage("همهٔ تصاویر این صف قبلاً منتشر شده‌اند.");
+      setMessage("همهٔ فایل‌های این صف قبلاً منتشر شده‌اند.");
       return;
     }
     setError("");
@@ -274,36 +271,70 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     setRunning(true);
     try {
       await persist();
-      // Upload in the exact selection order. Persist each completed storage URL before moving on.
       for (const item of pending) {
-        if (item.uploadedUrl) continue;
+        // Preserve uploads completed by the previous single-object queue implementation.
+        if (item.uploadedUrl && !item.partTargets?.length && item.uploadedParts?.length === 1) continue;
         await waitUntilResumed();
         if (stopRef.current) break;
         setActiveId(item.id);
         updateItem(item.id, { status: "uploading", progress: 0, error: undefined });
         try {
-          const mediaUrl = await uploadMediaFile(item.file, "posts", (percent) => {
-            updateItem(item.id, { progress: percent });
-          }, {
-            target: item.target,
-            qrCanvas: qrEnabled ? qrRef.current : null,
-            watermarkEnabled: qrEnabled,
-            watermarkSettings: { ...settings, textEnabled },
-            onUploadCreated: (controls) => {
-              controlsRef.current = controls;
-              if (stopRef.current) void controls.cancel().catch(() => undefined);
-              else if (pausedRef.current) void controls.pause().catch(() => undefined);
-            },
-          });
-          updateItem(item.id, { uploadedUrl: mediaUrl, status: "ready", progress: 100, error: undefined });
+          let sourceFile = item.file;
+          const kind = getStoryMediaKind(item.file);
+          if (kind === "image" && (qrEnabled || textEnabled)) {
+            try {
+              sourceFile = await createWatermarkedImageFile(item.file, qrEnabled ? qrRef.current : null, { ...settings, textEnabled });
+            } catch {
+              sourceFile = item.file;
+              setMessage("قالب تصویر «" + item.file.name + "» در این مرورگر واترمارک‌پذیر نبود؛ فایل اصلی بدون تغییر منتشر می‌شود.");
+            }
+          }
+          const parts = await prepareStoryMediaParts(sourceFile, (percent) => updateItem(item.id, { progress: Math.min(20, Math.round(percent * 0.2)) }));
+          const existingTargets = item.partTargets || [];
+          const partTargets = existingTargets.length === parts.length ? existingTargets : parts.map((part) => createMediaUploadTarget(part, "posts"));
+          let uploadedParts = [...(item.uploadedParts || [])];
+          if (!uploadedParts.length && item.uploadedUrl) {
+            uploadedParts = [{ url: item.uploadedUrl, filename: item.file.name, mime_type: getStoryMimeType(item.file), size: item.file.size, index: 1, total: 1 }];
+          }
+          updateItem(item.id, { partTargets, uploadedParts, uploadedMimeType: sourceFile.type || getStoryMimeType(item.file) });
+
+          const totalBytes = parts.reduce((sum, part) => sum + part.size, 0);
+          let completedBytes = parts.reduce((sum, part, index) => sum + (uploadedParts[index] ? part.size : 0), 0);
+          for (let index = 0; index < parts.length; index += 1) {
+            if (uploadedParts[index]) continue;
+            await waitUntilResumed();
+            if (stopRef.current) break;
+            const part = parts[index];
+            const mediaUrl = await uploadMediaFile(part, "posts", (percent) => {
+              const overall = Math.round(((completedBytes + part.size * percent / 100) / Math.max(1, totalBytes)) * 100);
+              updateItem(item.id, { progress: overall });
+            }, {
+              target: partTargets[index],
+              watermarkEnabled: false,
+              onUploadCreated: (controls) => {
+                controlsRef.current = controls;
+                if (stopRef.current) void controls.cancel().catch(() => undefined);
+                else if (pausedRef.current) void controls.pause().catch(() => undefined);
+              },
+            });
+            uploadedParts[index] = { url: mediaUrl, filename: part.name, mime_type: part.type || "application/octet-stream", size: part.size, index: index + 1, total: parts.length };
+            completedBytes += part.size;
+            updateItem(item.id, { uploadedParts: [...uploadedParts], uploadedUrl: uploadedParts[0]?.url, progress: Math.round(completedBytes / Math.max(1, totalBytes) * 100) });
+          }
+          if (stopRef.current) {
+            updateItem(item.id, { status: "queued" });
+            break;
+          }
+          if (uploadedParts.length !== parts.length || uploadedParts.some((part) => !part)) throw new Error("همهٔ بخش‌های فایل هنوز بارگذاری نشده‌اند.");
+          updateItem(item.id, { uploadedParts, uploadedUrl: uploadedParts[0]?.url, status: "ready", progress: 100, error: undefined });
         } catch (caught) {
-          const reason = caught instanceof Error ? caught.message : "آپلود تصویر ناموفق بود.";
+          const reason = caught instanceof Error ? caught.message : "آپلود فایل ناموفق بود.";
           if (reason === "UPLOAD_CANCELLED" || stopRef.current) {
-            updateItem(item.id, { status: "queued", progress: 0 });
+            updateItem(item.id, { status: "queued" });
             break;
           }
           updateItem(item.id, { status: "error", error: reason });
-          setError("آپلود «" + item.file.name + "» متوقف شد. می‌توانی دوباره تلاش کنی؛ فایل‌های موفق تکرار نمی‌شوند.");
+          setError("آپلود «" + item.file.name + "» متوقف شد. بخش‌های موفق نگه داشته شدند و فقط بخش‌های باقی‌مانده دوباره ارسال می‌شوند.");
           break;
         } finally {
           controlsRef.current = null;
@@ -311,13 +342,21 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       }
 
       if (!stopRef.current) {
-        // Publish in reverse insertion order so a newest-first feed displays the user's selection order.
-        const readyToPublish = [...itemsRef.current].filter((item) => item.status !== "done" && item.uploadedUrl).reverse();
+        const readyToPublish = [...itemsRef.current].filter((item) => item.status === "ready" && (item.uploadedParts?.length || item.uploadedUrl)).reverse();
         for (const item of readyToPublish) {
           await waitUntilResumed();
           if (stopRef.current) break;
           setActiveId(item.id);
           try {
+            const parts = item.uploadedParts?.length ? item.uploadedParts : [{
+              url: item.uploadedUrl!,
+              filename: item.file.name,
+              mime_type: getStoryMimeType(item.file),
+              size: item.file.size,
+              index: 1,
+              total: 1,
+            }];
+            const mediaType = getStoryMediaKind(item.file);
             const { error: insertError } = await supabase.from("posts").insert({
               id: item.postId,
               author_id: userId,
@@ -325,12 +364,15 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
               caption: caption.trim(),
               location: location.trim(),
               category,
-              media_type: "image",
-              media_url: item.uploadedUrl,
+              media_type: mediaType,
+              media_url: parts[0].url,
+              media_parts: parts,
+              media_file_name: item.file.name,
+              media_size: parts.reduce((sum, part) => sum + part.size, 0),
+              media_mime_type: item.uploadedMimeType || getStoryMimeType(item.file),
               published,
             });
             if (insertError) {
-              // A refresh between insert and local checkpoint must never create a duplicate post.
               const { data: existing, error: lookupError } = await supabase.from("posts").select("id").eq("id", item.postId).maybeSingle();
               if (lookupError || !existing) throw insertError;
             }
@@ -338,7 +380,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           } catch (caught) {
             const reason = caught instanceof Error ? caught.message : "ثبت روایت ناموفق بود.";
             updateItem(item.id, { status: "error", error: reason });
-            setError("ثبت روایت «" + item.file.name + "» انجام نشد. فایل بارگذاری‌شده حفظ شده و فقط مرحلهٔ انتشار دوباره تلاش می‌شود.");
+            setError("ثبت روایت «" + item.file.name + "» انجام نشد. بخش‌های بارگذاری‌شده حفظ شده‌اند و فقط مرحلهٔ انتشار دوباره تلاش می‌شود.");
             break;
           }
         }
@@ -348,12 +390,12 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       const completed = latest.filter((item) => item.status === "done").length;
       const remaining = latest.length - completed;
       if (!stopRef.current && remaining === 0) {
-        setMessage(format.format(completed) + " تصویر با موفقیت و به ترتیب انتخاب‌شده منتشر شد.");
+        setMessage(format.format(completed) + " فایل با موفقیت منتشر شد.");
         await onComplete();
       } else if (stopRef.current) {
-        setMessage("آپلود متوقف شد؛ فایل‌های تکمیل‌شده حفظ شده‌اند و بقیه در صف باقی مانده‌اند.");
+        setMessage("آپلود متوقف شد؛ بخش‌های تکمیل‌شده حفظ شده‌اند و بقیه در صف باقی مانده‌اند.");
       } else if (!error) {
-        setMessage(format.format(completed) + " از " + format.format(latest.length) + " تصویر منتشر شد.");
+        setMessage(format.format(completed) + " از " + format.format(latest.length) + " فایل منتشر شد.");
       }
     } catch {
       setError("ذخیرهٔ وضعیت صف یا شروع آپلود انجام نشد.");
@@ -365,7 +407,6 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       controlsRef.current = null;
     }
   };
-
   const pauseUpload = async () => {
     pausedRef.current = true;
     setPaused(true);
@@ -410,8 +451,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
   return (
     <section className="admin-batch-uploader admin-surface" aria-label="آپلود دسته‌جمعی روایت‌ها">
       <div className="batch-heading">
-        <div><span className="batch-kicker"><ShieldCheck size={14} /> استودیوی انتشار رسانه</span><h2>انتشار دسته‌جمعی روایت‌ها</h2><p>چندین تصویر را یک‌جا انتخاب کن؛ همه با تنظیمات یکسان و به همان ترتیب منتشر می‌شوند.</p></div>
-        <span className="batch-count"><b>{format.format(items.length)}</b><small>تصویر در صف</small></span>
+        <div><span className="batch-kicker"><ShieldCheck size={14} /> استودیوی انتشار رسانه</span><h2>انتشار دسته‌جمعی روایت‌ها</h2><p>هر نوع فایل را یک‌جا انتخاب کن؛ فایل‌های بزرگ خودکار به بخش‌های حداکثر ۴۹ مگابایتی تقسیم می‌شوند.</p></div>
+        <span className="batch-count"><b>{format.format(items.length)}</b><small>فایل در صف</small></span>
       </div>
 
       <div className="batch-meta-grid">
@@ -428,7 +469,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
             <label className="batch-check"><input type="checkbox" checked={qrEnabled} onChange={(e) => setQrEnabled(e.target.checked)} disabled={running} /><span><b>افزودن QR فرهنگ‌نما</b><small>کد قابل اسکن برای ورود به سایت</small></span></label>
             <label className="batch-check"><input type="checkbox" checked={textEnabled} onChange={(e) => setTextEnabled(e.target.checked)} disabled={running} /><span><b>واترمارک تکرارشوندهٔ تمام‌صفحه</b><small>نوشته به‌صورت مورب سراسر عکس را می‌پوشاند.</small></span></label>
             <label className="batch-field"><span>متن واترمارک</span><input value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} maxLength={48} placeholder="متن دلخواه مدیر" disabled={!textEnabled || running} /></label>
-            <label className="batch-range"><span>شفافیت نوشته <b>{format.format(textOpacity)}٪</b></span><input type="range" min="5" max="45" value={textOpacity} onChange={(e) => setTextOpacity(Number(e.target.value))} disabled={!textEnabled} /></label>
+            <label className="batch-range"><span>شفافیت نوشته <b>{format.format(textOpacity)}٪</b></span><input type="range" min="5" max="45" value={textOpacity} onChange={(e) => setTextOpacity(Number(e.target.value))} disabled={!textEnabled || running} /></label>
             <label className="batch-range"><span>شفافیت QR <b>{format.format(qrOpacity)}٪</b></span><input type="range" min="50" max="100" value={qrOpacity} onChange={(e) => setQrOpacity(Number(e.target.value))} disabled={!qrEnabled || running} /></label>
           </div>
           <div className="batch-preview">
@@ -441,13 +482,13 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       </div>
 
       <div className="batch-picker-row">
-        <div><b>فایل‌های تصویری</b><small>JPG، PNG، WEBP و AVIF · حداکثر ۱۵۰ مگابایت برای هر فایل</small></div>
-        <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled={running} onChange={(event) => void addFiles(event)} />
+        <div><b>فایل‌های روایت</b><small>همهٔ پسوندها · تقسیم خودکار فایل‌های بزرگ به بخش‌های ۴۹ مگابایتی</small></div>
+        <input ref={inputRef} type="file"  multiple disabled={running} onChange={(event) => void addFiles(event)} />
         <button type="button" className="batch-add-button" onClick={() => inputRef.current?.click()} disabled={running}><Plus size={16} /> افزودن فایل‌ها</button>
       </div>
 
       {items.length > 0 && <>
-        <div className="batch-progress-summary"><div><b>{format.format(doneCount)} از {format.format(items.length)} تصویر تکمیل شده</b><strong>{format.format(totalProgress)}٪</strong></div><span><i style={{ width: totalProgress + "%" }} /></span><small>حجم کل صف: {format.format(Math.ceil(totalBytes / (1024 * 1024)))} مگابایت</small></div>
+        <div className="batch-progress-summary"><div><b>{format.format(doneCount)} از {format.format(items.length)} فایل تکمیل شده</b><strong>{format.format(totalProgress)}٪</strong></div><span><i style={{ width: totalProgress + "%" }} /></span><small>حجم کل صف: {format.format(Math.ceil(totalBytes / (1024 * 1024)))} مگابایت</small></div>
         <div className="batch-file-list">
           {items.map((item, index) => <div className={"batch-file-row status-" + item.status} key={item.id}>
             <span className="batch-file-number">{format.format(index + 1)}</span><span className="batch-file-icon"><FileImage size={17} /></span>
