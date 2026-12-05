@@ -27,7 +27,6 @@ type Draft = {
 
 const DRAFT_KEY = "active-story-batch";
 const DB_NAME = "farhangnama-admin-media";
-const MAX_FILE_SIZE = 150 * 1024 * 1024;
 const format = new Intl.NumberFormat("fa-IR");
 
 function openDraftDb(): Promise<IDBDatabase> {
@@ -144,6 +143,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       const recovered = draft.items.map((item) => ({
         ...item,
         postId: item.postId || makeId(),
+        uploadedParts: item.uploadedParts || (item.uploadedUrl ? [{ url: item.uploadedUrl, filename: item.file.name, mime_type: getStoryMimeType(item.file), size: item.file.size, index: 1, total: 1 }] : []),
         status: item.status === "done" ? "done" as const : item.uploadedUrl ? "ready" as const : "queued" as const,
         progress: item.status === "done" ? 100 : 0,
       }));
@@ -272,6 +272,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     try {
       await persist();
       for (const item of pending) {
+        // Preserve uploads completed by the previous single-object queue implementation.
+        if (item.uploadedUrl && !item.partTargets?.length && item.uploadedParts?.length === 1) continue;
         await waitUntilResumed();
         if (stopRef.current) break;
         setActiveId(item.id);
@@ -335,7 +337,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       }
 
       if (!stopRef.current) {
-        const readyToPublish = [...itemsRef.current].filter((item) => item.status !== "done" && (item.uploadedParts?.length || item.uploadedUrl)).reverse();
+        const readyToPublish = [...itemsRef.current].filter((item) => item.status === "ready" && (item.uploadedParts?.length || item.uploadedUrl)).reverse();
         for (const item of readyToPublish) {
           await waitUntilResumed();
           if (stopRef.current) break;
