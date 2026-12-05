@@ -26,7 +26,7 @@ export function getStoryMimeType(file: File) {
 
 export function getStoryMediaKind(file: File): StoryMediaKind {
   const mime = getStoryMimeType(file);
-  if (mime.startsWith("image/")) return /image\\/(heic|heif|tiff)/i.test(mime) ? "file" : "image";
+  if (mime.startsWith("image/")) return /image\/(heic|heif|tiff)/i.test(mime) ? "file" : "image";
   if (mime.startsWith("video/")) return "video";
   if (mime.startsWith("audio/")) return "audio";
   return "file";
@@ -82,7 +82,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
 
     let duration = 0;
     ffmpeg.on("log", ({ message }) => {
-      const match = message.match(/Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)/);
+      const match = message.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
       if (match) duration = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
     });
     // Asking FFmpeg to inspect the input also supports containers the browser cannot preview.
@@ -94,7 +94,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
     let result: File[] = [];
     for (let attempt = 0; attempt < 7; attempt += 1) {
       const entries = await ffmpeg.listDir("/");
-      await Promise.all(entries.filter((entry) => /^story-part-\\d+\\.mp4$/.test(entry.name)).map((entry) => ffmpeg.deleteFile(entry.name)));
+      await Promise.all(entries.filter((entry) => /^story-part-\d+\.mp4$/.test(entry.name)).map((entry) => ffmpeg.deleteFile(entry.name)));
       const outputPattern = "story-part-%04d.mp4";
       const code = await ffmpeg.exec([
         "-i", inputName,
@@ -115,7 +115,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
       ]);
       if (code !== 0) throw new Error("تبدیل ویدیو به بخش‌های مستقل قابل پخش ناموفق بود.");
       const outputs = (await ffmpeg.listDir("/"))
-        .filter((entry) => /^story-part-\\d+\\.mp4$/.test(entry.name))
+        .filter((entry) => /^story-part-\d+\.mp4$/.test(entry.name))
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       if (!outputs.length) throw new Error("هیچ بخش قابل پخشی از ویدیو ساخته نشد.");
       result = [];
@@ -126,7 +126,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
         largest = Math.max(largest, bytes.byteLength);
         const outputBuffer = new Uint8Array(bytes.byteLength);
         outputBuffer.set(bytes);
-        result.push(new File([outputBuffer.buffer], file.name.replace(/\\.[^.]+$/, "") + "-part-" + String(index + 1).padStart(3, "0") + ".mp4", {
+        result.push(new File([outputBuffer.buffer], file.name.replace(/\.[^.]+$/, "") + "-part-" + String(index + 1).padStart(3, "0") + ".mp4", {
           type: "video/mp4",
           lastModified: file.lastModified,
         }));
