@@ -363,8 +363,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
               media_url: parts[0].url,
               media_parts: parts,
               media_file_name: item.file.name,
-              media_size: item.file.size,
-              media_mime_type: getStoryMimeType(item.file),
+              media_size: parts.reduce((sum, part) => sum + part.size, 0),
+              media_mime_type: item.uploadedMimeType || getStoryMimeType(item.file),
               published,
             });
             if (insertError) {
