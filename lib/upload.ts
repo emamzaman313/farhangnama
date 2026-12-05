@@ -190,6 +190,8 @@ export async function uploadMediaFile(
         contentType: uploadFile.type || "application/octet-stream",
         cacheControl: "3600",
       },
+      storeFingerprintForResuming: true,
+      removeFingerprintOnSuccess: true,
       onError: (error) => { if (!cancelled) fail(error); },
       onProgress: (bytesSent, bytesTotal) => {
         onProgress(Math.round((bytesSent / bytesTotal) * 100));
@@ -217,9 +219,15 @@ export async function uploadMediaFile(
     // This continues an interrupted transfer instead of restarting it from byte zero.
     void (async () => {
       try {
-        const previousUploads = await upload.findPreviousUploads();
-        const previous = previousUploads.find((entry) => entry.metadata?.objectName === objectPath);
-        if (previous) upload.resumeFromPreviousUpload(previous);
+        if (tus.canStoreURLs) {
+          try {
+            const previousUploads = await upload.findPreviousUploads();
+            const previous = previousUploads.find((entry) => entry.metadata?.objectName === objectPath);
+            if (previous) upload.resumeFromPreviousUpload(previous);
+          } catch {
+            // Storage restrictions must not prevent a normal upload; resume is best-effort.
+          }
+        }
         prepared = true;
         if (!paused && !cancelled && !settled) upload.start();
       } catch (caught) {
