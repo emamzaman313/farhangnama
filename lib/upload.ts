@@ -9,7 +9,7 @@ export type MediaUploadTarget = { objectPath: string; publicUrl: string };
 export function createMediaUploadTarget(file: File, folder: "posts" | "music" | "avatars"): MediaUploadTarget {
   const originalExtension = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() : undefined;
   const extension = folder === "posts" && file.type.startsWith("image/")
-    ? file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/avif" ? "avif" : "jpg"
+    ? file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/avif" ? "png" : "jpg"
     : originalExtension;
   const objectPath = folder + "/" + crypto.randomUUID() + (extension ? "." + extension : "");
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -154,7 +154,16 @@ export async function uploadMediaFile(
       textEnabled: true,
     });
   }
-  if (uploadFile.type !== file.type && !options?.target) target = createMediaUploadTarget(uploadFile, folder);
+  if (uploadFile.type !== file.type) {
+    if (options?.target && target.objectPath.toLowerCase().endsWith(".avif") && uploadFile.type === "image/png") {
+      target = {
+        objectPath: target.objectPath.replace(/\.avif$/i, ".png"),
+        publicUrl: target.publicUrl.replace(/\.avif$/i, ".png"),
+      };
+    } else if (!options?.target) {
+      target = createMediaUploadTarget(uploadFile, folder);
+    }
+  }
   if (uploadFile.size > maxBytes) throw new Error("حجم عکس امضاشده از سقف ۱۵۰ مگابایت بیشتر است.");
   const objectPath = target.objectPath;
   const endpoint = projectUrl.replace(/\/$/, "") + "/storage/v1/upload/resumable";
@@ -162,6 +171,8 @@ export async function uploadMediaFile(
   return new Promise<string>((resolve, reject) => {
     let settled = false;
     let cancelled = false;
+    let paused = false;
+    let prepared = false;
     const fail = (error: Error) => { if (!settled) { settled = true; reject(error); } };
     const finish = (url: string) => { if (!settled) { settled = true; resolve(url); } };
     const upload = new tus.Upload(uploadFile, {
@@ -185,11 +196,35 @@ export async function uploadMediaFile(
       },
       onSuccess: () => finish(target.publicUrl),
     });
+
     options?.onUploadCreated?.({
-      pause: () => upload.abort(false),
-      resume: () => { if (!settled && !cancelled) upload.start(); },
-      cancel: async () => { cancelled = true; await upload.abort(true); fail(new Error("UPLOAD_CANCELLED")); },
+      pause: async () => {
+        paused = true;
+        await upload.abort(false);
+      },
+      resume: () => {
+        paused = false;
+        if (prepared && !settled && !cancelled) upload.start();
+      },
+      cancel: async () => {
+        cancelled = true;
+        await upload.abort(true);
+        fail(new Error("UPLOAD_CANCELLED"));
+      },
     });
-    upload.start();
+
+    // Reuse tus-js-client's persisted upload URL for this exact storage object.
+    // This continues an interrupted transfer instead of restarting it from byte zero.
+    void (async () => {
+      try {
+        const previousUploads = await upload.findPreviousUploads();
+        const previous = previousUploads.find((entry) => entry.metadata?.objectName === objectPath);
+        if (previous) upload.resumeFromPreviousUpload(previous);
+        prepared = true;
+        if (!paused && !cancelled && !settled) upload.start();
+      } catch (caught) {
+        fail(caught instanceof Error ? caught : new Error("آماده‌سازی ادامهٔ آپلود ناموفق بود."));
+      }
+    })();
   });
 }
