@@ -7,7 +7,7 @@ import type { CulturalPost } from "@/lib/types";
 
 type Props = { params: Promise<{ id: string }> };
 
-const storyFields = "id,title,caption,category,location,media_type,media_url,media_parts,media_filename,media_mime_type,thumbnail_url,created_at,comments(id,content,created_at,user_id,profiles(display_name,avatar_url)),post_reactions(user_id,reaction_type)";
+const storyFields = "id,title,caption,category,location,media_type,media_url,media_parts,media_file_name,media_mime_type,thumbnail_url,created_at,comments(id,content,created_at,user_id,profiles(display_name,avatar_url)),post_reactions(user_id,reaction_type)";
 
 const getStory = cache(async (id: string): Promise<CulturalPost | null> => {
   const client = createPublicServerClient();
@@ -51,7 +51,7 @@ export default async function StoryPage({ params }: Props) {
 
   const client = createPublicServerClient();
   const { data: relatedRows } = story.category && client
-    ? await client.from("posts").select("id,title,category,location,media_type,media_url,media_parts,media_filename,media_mime_type,thumbnail_url,created_at").eq("published", true).eq("category", story.category).neq("id", story.id).order("created_at", { ascending: false }).limit(3)
+    ? await client.from("posts").select("id,title,category,location,media_type,media_url,media_parts,media_file_name,media_mime_type,thumbnail_url,created_at").eq("published", true).eq("category", story.category).neq("id", story.id).order("created_at", { ascending: false }).limit(3)
     : { data: [] };
   const related = (relatedRows || []) as unknown as RelatedStory[];
   const jsonLd = {
@@ -67,4 +67,4 @@ export default async function StoryPage({ params }: Props) {
   </>;
 }
 
-type RelatedStory = Pick<CulturalPost, "id" | "title" | "category" | "location" | "media_type" | "media_url" | "media_parts" | "media_filename" | "media_mime_type" | "thumbnail_url" | "created_at">;
+type RelatedStory = Pick<CulturalPost, "id" | "title" | "category" | "location" | "media_type" | "media_url" | "media_parts" | "media_file_name" | "media_mime_type" | "thumbnail_url" | "created_at">;
