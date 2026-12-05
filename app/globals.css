@@ -2605,3 +2605,37 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
 @media (prefers-reduced-motion: reduce) {
   .upload-chunk-strip span, .upload-chunk-strip span i, .story-file-download { transition: none; }
 }
+
+.story-card-audio .story-interactions, .story-card-file .story-interactions {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex: 0 0 auto;
+  flex-direction: row;
+  justify-content: center;
+  gap: 25px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.story-card-audio .story-action, .story-card-file .story-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  filter: none;
+}
+.story-card-audio .story-action-icon, .story-card-file .story-action-icon {
+  width: 34px;
+  height: 34px;
+  color: var(--ink-soft);
+  border-color: var(--line);
+  background: var(--surface-2);
+  backdrop-filter: none;
+}
+.story-card-audio .story-action small, .story-card-file .story-action small {
+  color: var(--ink-soft);
+  font-size: 9px;
+  text-shadow: none;
+}
+.story-card-audio .story-action.is-liked, .story-card-file .story-action.is-liked { color: #d95950; }
