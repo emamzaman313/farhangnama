@@ -618,6 +618,28 @@ html[data-theme="dark"] .hero-visual-glow { background: radial-gradient(circle, 
 .story-media-backdrop { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 71% 20%, rgba(255, 204, 120, .75), transparent 20%), linear-gradient(150deg, #96b8a1 0, #7a9884 40%, #574d43 100%); }
 .story-media { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 video.story-media { background: #1a2b27; }
+.story-video-segment-stage { position:absolute; inset:0; overflow:hidden; background:#14231f; }
+.story-video-segment-stage .story-media { position:absolute; inset:0; }
+.story-segment-slide { animation:story-segment-swap .72s cubic-bezier(.2,.82,.22,1) both; }
+@keyframes story-segment-swap { from { opacity:.48; transform:translateX(-34px) scale(.985); filter:blur(3px); } to { opacity:1; transform:translateX(0) scale(1); filter:blur(0); } }
+.story-segment-indicator { position:absolute; z-index:5; top:68px; left:14px; right:14px; display:grid; gap:7px; padding:9px 11px; color:#fff; border:1px solid rgba(255,255,255,.2); border-radius:14px; background:rgba(13,27,23,.54); backdrop-filter:blur(14px); box-shadow:0 8px 26px rgba(0,0,0,.16); }
+.story-segment-indicator > span { font-size:9px; text-align:center; color:rgba(255,255,255,.86); }
+.story-segment-bars { display:flex; gap:4px; width:100%; }
+.story-segment-bars button { flex:1 1 0; min-width:0; height:4px; padding:0; border:0; border-radius:20px; background:rgba(255,255,255,.3); cursor:pointer; transition:background .25s ease, transform .25s ease; }
+.story-segment-bars button.is-done { background:#b9e5c7; }
+.story-segment-bars button.is-active { background:#fff; transform:scaleY(1.65); box-shadow:0 0 12px rgba(255,255,255,.4); }
+.story-segment-arrows { position:absolute; top:50%; left:7px; right:7px; display:flex; justify-content:space-between; transform:translateY(-50%); pointer-events:none; }
+.story-segment-arrows button { display:grid; place-items:center; width:25px; height:25px; padding:0; color:#fff; border:1px solid rgba(255,255,255,.24); border-radius:9px; background:rgba(255,255,255,.12); cursor:pointer; pointer-events:auto; }
+.story-segment-arrows button:disabled { opacity:.22; cursor:not-allowed; }
+.story-file-card { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:13px; padding:30px; color:#fff; text-align:center; background:radial-gradient(circle at 50% 20%,rgba(91,150,122,.35),transparent 42%),linear-gradient(145deg,#172e27,#0e1c19 72%); }
+.story-file-icon { display:grid; place-items:center; width:76px; height:76px; color:#e4c98d; border:1px solid rgba(228,201,141,.32); border-radius:25px; background:rgba(255,255,255,.08); box-shadow:0 12px 40px rgba(0,0,0,.2); }
+.story-file-card strong { max-width:100%; overflow-wrap:anywhere; font-size:14px; }
+.story-file-card small,.story-file-card > span:not(.story-file-icon) { color:rgba(255,255,255,.72); font-size:10px; }
+.story-file-card audio { width:min(100%,360px); }
+.story-file-card button { display:flex; align-items:center; gap:8px; padding:10px 16px; color:#14251e; border:0; border-radius:12px; background:#e4c98d; font:inherit; font-size:11px; font-weight:800; cursor:pointer; }
+.story-file-card button:disabled { opacity:.55; cursor:wait; }
+.story-file-loading { position:absolute; inset:0; z-index:2; display:grid; place-items:center; padding:20px; color:#fff; background:#172e27; text-align:center; }
+@media (prefers-reduced-motion:reduce) { .story-segment-slide { animation:none; } .story-segment-bars button { transition:none; } }
 .story-topline { position: absolute; z-index: 2; top: 16px; right: 16px; left: 16px; display: flex; align-items: center; justify-content: space-between; }
 .story-brand-chip { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 12px; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 14px; background: rgba(19, 35, 29, .48); backdrop-filter: blur(12px); }
 .story-avatar { display: grid; place-items: center; width: 31px; height: 31px; color: #284e41; border-radius: 11px; background: #d4e6d1; font-size: 12px; font-weight: 800; }
