@@ -270,8 +270,11 @@ export function PostCard({
 
   const copyMediaLink = async () => {
     setMediaMenuOpen(false);
+    const mediaUrl = post.media_url.startsWith("/")
+      ? window.location.origin + post.media_url
+      : post.media_url;
     try {
-      await navigator.clipboard.writeText(post.media_url);
+      await navigator.clipboard.writeText(mediaUrl);
       setMediaActionNotice("نشانی رسانه کپی شد.");
       window.setTimeout(() => setMediaActionNotice(""), 3000);
     } catch {
