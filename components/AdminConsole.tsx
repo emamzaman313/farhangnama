@@ -159,7 +159,9 @@ export function AdminConsole() {
   }, [loadData]);
 
   useEffect(() => {
-    if (!mediaFile) {
+    // Only create local object URLs for still images. Video previews can
+    // allocate decoder buffers on mobile before the upload even starts.
+    if (!mediaFile || !mediaFile.type.startsWith("image/")) {
       setPreviewUrl("");
       return;
     }
@@ -533,9 +535,9 @@ export function AdminConsole() {
                         setUploadPart({ current: 0, total: 0 });
                       }}
                     />
-                    {mediaFile && previewUrl ? (
+                    {mediaFile ? (
                       <div className="media-preview">
-                        {["video/mp4", "video/webm", "video/quicktime"].includes(mediaFile.type) ? <video src={previewUrl} muted playsInline preload="metadata" /> : ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"].includes(mediaFile.type) ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="media-preview-generic"><FileImage size={34} /><b>{mediaFile.type || "قالب ناشناخته"}</b></span>}
+                        {previewUrl ? <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" /> : <span className="media-preview-generic">{mediaFile.type.startsWith("video/") ? <Video size={34} /> : mediaFile.type.startsWith("audio/") ? <AudioLines size={34} /> : <FileImage size={34} />}<b>{mediaFile.type || "قالب ناشناخته"}</b></span>}
                         <span className="preview-file-info">{mediaFile.name} · {amountFormat.format(Math.ceil(mediaFile.size / (1024 * 1024)))} مگابایت</span>
                         <span className="change-file-button"><Upload size={14} /> تعویض فایل</span>
                       </div>
@@ -543,7 +545,7 @@ export function AdminConsole() {
                       <span className="drop-content">
                         <span className="drop-icon"><ImagePlus size={23} /></span>
                         <b>برای انتخاب فایل کلیک کن</b>
-                        <small>همهٔ پسوندها برای بارگذاری پذیرفته می‌شوند؛ فایل‌های بزرگ خودکار به قطعات حداکثر ۴۹ مگابایتی تقسیم می‌شوند.</small>
+                        <small>همهٔ پسوندها برای بارگذاری پذیرفته می‌شوند؛ فایل‌های بزرگ خودکار به قطعات حداکثر ۴۹ مگابایتی تقسیم می‌شوند. برای جلوگیری از فشار حافظه، ویدئو پیش از آپلود رمزگشایی و پیش‌نمایش نمی‌شود.</small>
                         <span className="format-pills"><i>تصویر</i><i>ویدیو</i><i>صوت</i><i>PDF</i><i>ZIP</i><i>سایر قالب‌ها</i></span>
                       </span>
                     )}
