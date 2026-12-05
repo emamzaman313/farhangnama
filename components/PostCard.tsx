@@ -375,7 +375,7 @@ export function PostCard({
       {mediaMenuOpen && <div className="story-media-menu-panel" role="menu" aria-label="ابزارهای تصویر">
         <button type="button" role="menuitem" onClick={() => void sharePost()}><Share2 size={16} /> هم‌رسانی روایت</button>
         <button type="button" role="menuitem" onClick={() => void downloadMedia()}><Download size={16} /> دانلود {post.media_type === "video" ? "ویدیو" : "تصویر"}</button>
-        <button type="button" role="menuitem" onClick={() => void copyMediaLink()}><Copy size={16} /> کپی نشانی {post.media_type === "video" ? "رسانه" : "تصویر"}</button>
+        <button type="button" role="menuitem" onClick={() => void copyMediaLink()}><Copy size={16} /> کپی نشانی رسانه</button>
         <button type="button" role="menuitem" onClick={() => void toggleFullscreen()}><Maximize size={16} /> نمایش تمام‌صفحه</button>
         <button type="button" role="menuitem" className={saved ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); onToggleSaved(post); }}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "برداشتن از ذخیره‌ها" : "ذخیره برای بعد"}</button>
         <button type="button" role="menuitem" className={disliked ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); void toggleReaction("dislike"); }} disabled={post.demo || reactionPending}><ThumbsDown size={16} /> {disliked ? "برداشتن نپسند" : "نپسندیدن"}{dislikes > 0 && <small>{Intl.NumberFormat("fa-IR").format(dislikes)}</small>}</button>
