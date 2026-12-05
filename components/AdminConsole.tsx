@@ -368,10 +368,19 @@ export function AdminConsole() {
 
   const deletePost = async (id: string) => {
     if (!supabase) return;
+    const post = posts.find((item) => item.id === id);
+    const objectPaths = post?.media_parts?.map((part) => part.path) || [];
+    if (objectPaths.length) {
+      const { error: storageError } = await supabase.storage.from("media").remove(objectPaths);
+      if (storageError) {
+        setError("حذف فایل‌های پیوست انجام نشد؛ روایت برای جلوگیری از باقی‌ماندن فایل یتیم حذف نشد.");
+        return;
+      }
+    }
     const { error: deleteError } = await supabase.from("posts").delete().eq("id", id);
     if (deleteError) setError("حذف روایت انجام نشد.");
     else {
-      setNotice("روایت حذف شد.");
+      setNotice("روایت و قطعات رسانهٔ آن حذف شدند.");
       await loadData();
     }
   };
