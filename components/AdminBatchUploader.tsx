@@ -176,7 +176,12 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     const next = itemsRef.current.map((item) => item.id === id ? { ...item, ...patch } : item);
     itemsRef.current = next;
     setItems(next);
-    void writeDraft(makeDraft(next)).catch(() => setError("ذخیرهٔ وضعیت فایل انجام نشد."));
+    // Progress events can fire many times per second; persist only meaningful checkpoints.
+    // The tus client separately stores its resumable upload URL between progress updates.
+    const shouldPersist = Object.keys(patch).some((key) => key !== "progress");
+    if (shouldPersist) {
+      void writeDraft(makeDraft(next)).catch(() => setError("ذخیرهٔ وضعیت فایل انجام نشد."));
+    }
   }, [makeDraft]);
 
   const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -463,7 +468,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
         <button type="button" className="batch-secondary-button" onClick={() => inputRef.current?.click()} disabled={running}><Plus size={15} /> افزودن فایل</button>
         {!running && items.length > 0 && <button type="button" className="batch-clear-button" onClick={() => void clearQueue()}><Trash2 size={15} /> پاک‌کردن صف</button>}
       </div>
-      <p className="batch-resume-note"><ShieldCheck size={14} /> صف و فایل‌ها در حافظهٔ محلی مرورگر ذخیره می‌شوند. پس از خروج یا قطع اینترنت، با بازگشت به همین بخش می‌توانی ادامه بدهی؛ فایل‌های تکمیل‌شده دوباره منتشر نمی‌شوند.</p>
+      <p className="batch-resume-note"><ShieldCheck size={14} /> صف و فایل‌ها در همین مرورگر ذخیره می‌شوند. اگر مرورگر ذخیرهٔ نشانی آپلود را پشتیبانی کند، فایل نیمه‌کاره پس از قطع اینترنت یا بازگشت به سایت از همان نقطه ادامه می‌یابد؛ فایل‌های تکمیل‌شده دوباره منتشر نمی‌شوند.</p>
     </section>
   );
 }
