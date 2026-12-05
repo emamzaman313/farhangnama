@@ -54,7 +54,7 @@ export default function HomePage() {
     const [postResult, settingResult] = await Promise.all([
       supabase
         .from("posts")
-        .select("id, title, caption, category, location, media_type, media_url, thumbnail_url, created_at, comments(id, content, created_at, user_id, profiles(display_name, avatar_url)), post_reactions(user_id, reaction_type)")
+        .select("id, title, caption, category, location, media_type, media_url, media_parts, media_filename, media_mime_type, thumbnail_url, created_at, comments(id, content, created_at, user_id, profiles(display_name, avatar_url)), post_reactions(user_id, reaction_type)")
         .eq("published", true)
         .order("created_at", { ascending: false }),
       supabase
