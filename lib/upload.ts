@@ -179,6 +179,24 @@ export async function uploadMediaFile(
 }
 
 
+function normalizeMediaUploadError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const normalized = message.toLowerCase();
+
+  if (
+    /quotaexceeded|quota exceeded|not enough memory|insufficient memory|out of memory|no space left|not enough storage|insufficient storage|memory allocation/.test(normalized)
+  ) {
+    return new Error("مرورگر برای آماده‌سازی فایل حافظهٔ موقت کافی ندارد. پیش‌نمایش ویدئو را سبک‌تر کرده‌ایم؛ برنامه‌های سنگین و زبانه‌های اضافی را ببند و دوباره تلاش کن. فایل اصلی حذف نمی‌شود.");
+  }
+  if (/413|payload too large|entity too large|file size limit/.test(normalized)) {
+    return new Error("یکی از بخش‌های فایل از سقف مجاز فضای ذخیره‌سازی بزرگ‌تر است. دوباره تلاش کن؛ فایل به قطعات کوچک‌تر تقسیم می‌شود.");
+  }
+  if (/401|403|unauthorized|forbidden/.test(normalized)) {
+    return new Error("اجازهٔ بارگذاری فایل تأیید نشد. یک‌بار از حساب مدیر خارج شو و دوباره وارد شو.");
+  }
+  return error instanceof Error ? error : new Error(message || "بارگذاری رسانه انجام نشد.");
+}
+
 const storyPartBytes = 49_000_000;
 
 export type UploadedMediaPart = { path: string; size: number; index: number };
@@ -222,7 +240,7 @@ async function uploadTusPart(
         contentType: "application/octet-stream",
         cacheControl: "3600",
       },
-      onError: reject,
+      onError: (error) => reject(normalizeMediaUploadError(error)),
       onProgress: (sent) => onProgress(sent),
       onSuccess: () => resolve(),
     });
@@ -230,7 +248,15 @@ async function uploadTusPart(
     void upload.findPreviousUploads().then((previousUploads) => {
       if (previousUploads.length) upload.resumeFromPreviousUpload(previousUploads[0]);
       upload.start();
-    }).catch(reject);
+    }).catch(() => {
+      // Some mobile browsers block or exhaust local URL storage. A fresh TUS
+      // session still supports chunked transfer and automatic network retries.
+      try {
+        upload.start();
+      } catch (error) {
+        reject(normalizeMediaUploadError(error));
+      }
+    });
   });
 }
 
