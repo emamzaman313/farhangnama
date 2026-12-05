@@ -26,7 +26,7 @@ export function getStoryMimeType(file: File) {
 
 export function getStoryMediaKind(file: File): StoryMediaKind {
   const mime = getStoryMimeType(file);
-  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("image/")) return /image\\/(heic|heif|tiff)/i.test(mime) ? "file" : "image";
   if (mime.startsWith("video/")) return "video";
   if (mime.startsWith("audio/")) return "audio";
   return "file";
@@ -65,25 +65,34 @@ function readVideoDuration(file: File): Promise<number> {
 }
 
 async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: number) => void): Promise<File[]> {
+  const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
+    import("@ffmpeg/ffmpeg"),
+    import("@ffmpeg/util"),
+  ]);
+  const ffmpeg = new FFmpeg();
   try {
-    const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
-      import("@ffmpeg/ffmpeg"),
-      import("@ffmpeg/util"),
-    ]);
-    const ffmpeg = new FFmpeg();
     const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd";
     await ffmpeg.load({
       coreURL: await toBlobURL(coreBase + "/ffmpeg-core.js", "text/javascript"),
       wasmURL: await toBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm"),
     });
-    const duration = await readVideoDuration(file);
     const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
     const inputName = "story-input." + extension;
     await ffmpeg.writeFile(inputName, new Uint8Array(await file.arrayBuffer()));
 
+    let duration = 0;
+    ffmpeg.on("log", ({ message }) => {
+      const match = message.match(/Duration:\\s*(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)/);
+      if (match) duration = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+    });
+    // Asking FFmpeg to inspect the input also supports containers the browser cannot preview.
+    await ffmpeg.exec(["-i", inputName]);
+    if (!duration) duration = await readVideoDuration(file);
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error("مدت ویدیو قابل تشخیص نیست.");
+
     let segmentSeconds = Math.max(1, duration * (STORY_PART_BYTES * 0.82 / file.size));
     let result: File[] = [];
-    for (let attempt = 0; attempt < 6; attempt += 1) {
+    for (let attempt = 0; attempt < 7; attempt += 1) {
       const entries = await ffmpeg.listDir("/");
       await Promise.all(entries.filter((entry) => /^story-part-\\d+\\.mp4$/.test(entry.name)).map((entry) => ffmpeg.deleteFile(entry.name)));
       const outputPattern = "story-part-%04d.mp4";
@@ -92,10 +101,10 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
         "-map", "0:v:0?",
         "-map", "0:a:0?",
         "-c:v", "libx264",
-        "-preset", "ultrafast",
-        "-crf", "24",
+        "-preset", "veryfast",
+        "-crf", "21",
         "-c:a", "aac",
-        "-b:a", "128k",
+        "-b:a", "160k",
         "-force_key_frames", "expr:gte(t,n_forced*" + segmentSeconds.toFixed(3) + ")",
         "-f", "segment",
         "-segment_time", segmentSeconds.toFixed(3),
@@ -104,7 +113,7 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
         "-segment_format_options", "movflags=+faststart",
         outputPattern,
       ]);
-      if (code !== 0) throw new Error("تبدیل ویدیو به بخش‌های قابل پخش ناموفق بود.");
+      if (code !== 0) throw new Error("تبدیل ویدیو به بخش‌های مستقل قابل پخش ناموفق بود.");
       const outputs = (await ffmpeg.listDir("/"))
         .filter((entry) => /^story-part-\\d+\\.mp4$/.test(entry.name))
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
@@ -128,14 +137,16 @@ async function splitVideoIntoPlayableParts(file: File, onProgress?: (percent: nu
       segmentSeconds *= Math.max(0.35, (STORY_PART_BYTES / largest) * 0.88);
     }
     if (!result.length || result.some((part) => part.size > STORY_PART_BYTES)) {
-      throw new Error("این ویدیو با حفظ کیفیت و محدودیت ۴۹ مگابایت قابل قطعه‌بندی مطمئن نیست؛ فایل را با کیفیت یا حجم کمتر خروجی بگیر.");
+      throw new Error("این ویدیو با حفظ محدودیت ۴۹ مگابایت قابل قطعه‌بندی مطمئن نیست؛ فایل را با کیفیت یا حجم کمتر خروجی بگیر.");
     }
-    await ffmpeg.terminate();
+    onProgress?.(100);
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (message.includes("۴۹ مگابایت") || message.includes("ویدیو")) throw error;
-    throw new Error("آماده‌سازی ویدیو برای پخش پیوسته انجام نشد. اتصال اینترنت برای دریافت موتور پردازش ویدیو را بررسی کن.");
+    if (message.includes("۴۹ مگابایت") || message.includes("ویدیو") || message.includes("مدت")) throw error;
+    throw new Error("آماده‌سازی ویدیو انجام نشد. مرورگر یا اتصال اینترنت امکان پردازش این قالب را فراهم نکرد.");
+  } finally {
+    await ffmpeg.terminate();
   }
 }
 
