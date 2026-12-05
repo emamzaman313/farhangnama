@@ -7,7 +7,7 @@ import type { CulturalPost } from "@/lib/types";
 
 type Props = { params: Promise<{ id: string }> };
 
-const storyFields = "id,title,caption,category,location,media_type,media_url,thumbnail_url,created_at,comments(id,content,created_at,user_id,profiles(display_name,avatar_url)),post_reactions(user_id,reaction_type)";
+const storyFields = "id,title,caption,category,location,media_type,media_url,thumbnail_url,media_file_name,media_size,media_mime_type,created_at,comments(id,content,created_at,user_id,profiles(display_name,avatar_url)),post_reactions(user_id,reaction_type)";
 
 const getStory = cache(async (id: string): Promise<CulturalPost | null> => {
   const client = createPublicServerClient();
