@@ -2454,3 +2454,154 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
   .feed-toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) { .discover-result-card { transition: none; } }
+
+
+/* Multipart story uploads and safe generic attachments. */
+.media-preview-generic {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 9px;
+  min-height: 190px;
+  color: var(--green);
+  background: var(--surface-2);
+}
+.media-preview-generic b { max-width: 90%; overflow-wrap: anywhere; color: var(--ink-soft); font-size: 11px; }
+.upload-chunk-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  margin-top: 11px;
+  padding: 3px 1px 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--green) 35%, transparent) transparent;
+}
+.upload-chunk-strip span {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 34px;
+  padding: 5px 7px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 9px;
+  transition: color .45s ease, border-color .45s ease, background .45s ease, transform .55s cubic-bezier(.2,.8,.2,1);
+}
+.upload-chunk-strip span i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+  transition: background .45s ease, box-shadow .45s ease;
+}
+.upload-chunk-strip span.is-done {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
+  background: var(--green-pale);
+}
+.upload-chunk-strip span.is-done i { background: var(--green); }
+.upload-chunk-strip span.is-active {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--green) 64%, var(--line));
+  background: color-mix(in srgb, var(--green-pale) 74%, var(--surface));
+  transform: translateY(-2px);
+}
+.upload-chunk-strip span.is-active i {
+  background: var(--green);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 15%, transparent);
+}
+
+.story-file-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 340px;
+  padding: 85px 24px 30px;
+  color: #f8f6ed;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 25%, rgba(196, 159, 92, .23), transparent 34%),
+    linear-gradient(145deg, #132c2c 0%, #1c3e3a 52%, #102522 100%);
+}
+.story-file-emblem {
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  color: #efd39c;
+  border: 1px solid rgba(239, 211, 156, .35);
+  border-radius: 28px;
+  background: rgba(239, 211, 156, .09);
+  box-shadow: 0 16px 45px rgba(0,0,0,.18), inset 0 1px rgba(255,255,255,.1);
+}
+.story-file-kind {
+  color: #d7bd86;
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+.story-file-stage h3 {
+  max-width: min(100%, 430px);
+  margin: 0;
+  color: #fff;
+  font-size: clamp(18px, 3vw, 25px);
+  overflow-wrap: anywhere;
+}
+.story-file-stage p, .story-file-stage small {
+  max-width: min(100%, 440px);
+  margin: 0;
+  color: rgba(255,255,255,.72);
+  font-size: 10px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.story-file-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 12px 19px;
+  color: #1d302b;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f1d8a4, #c8a86c);
+  box-shadow: 0 8px 25px rgba(0,0,0,.18);
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform .45s cubic-bezier(.2,.8,.2,1), box-shadow .45s ease;
+}
+.story-file-download:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 13px 30px rgba(0,0,0,.25);
+}
+.story-card-audio .story-audio-stage { min-height: 340px; }
+.story-audio-player {
+  width: min(100%, 390px);
+  margin-top: 13px;
+  accent-color: #d9b979;
+}
+.story-card-audio .story-card-footer, .story-card-file .story-card-footer { background: var(--surface); }
+.story-attachment-caption .story-caption {
+  position: static;
+  inset: auto;
+  padding: 15px 20px 10px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.story-attachment-caption .story-caption p { color: var(--ink-soft); }
+.story-card-audio .story-media-wrap, .story-card-file .story-media-wrap { background: #15302d; }
+.story-card-audio .story-media-backdrop, .story-card-file .story-media-backdrop { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .upload-chunk-strip span, .upload-chunk-strip span i, .story-file-download { transition: none; }
+}
