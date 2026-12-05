@@ -22,6 +22,7 @@ import {
   SkipForward,
   Sparkles,
   ThumbsDown,
+  Trash2,
   Volume2,
   VolumeX,
   X,
@@ -43,6 +44,7 @@ export function PostCard({
   saved,
   onToggleSaved,
   onViewed,
+  onDeleted,
 }: {
   post: CulturalPost;
   onRequestSignIn: () => void;
@@ -51,9 +53,10 @@ export function PostCard({
   saved: boolean;
   onToggleSaved: (post: CulturalPost) => void;
   onViewed: (postId: string) => void;
+  onDeleted: (postId: string) => void;
 }) {
   const router = useRouter();
-  const { user, profile } = useSession();
+  const { user, profile, role } = useSession();
   const videoRef = useRef<HTMLVideoElement>(null);
   const storyCardRef = useRef<HTMLElement>(null);
   const [liked, setLiked] = useState(false);
@@ -80,6 +83,8 @@ export function PostCard({
   const [commentError, setCommentError] = useState("");
   const [mediaMenuOpen, setMediaMenuOpen] = useState(false);
   const [mediaActionNotice, setMediaActionNotice] = useState("");
+  const [deletingPost, setDeletingPost] = useState(false);
+  const isAdmin = role === "admin";
   const mediaMenuRef = useRef<HTMLDivElement>(null);
   const mediaParts = post.media_parts?.length ? post.media_parts : [{ url: post.media_url, filename: post.media_file_name || post.title, mime_type: post.media_mime_type || "", size: 0, index: 1, total: 1 }];
   const activeMediaPart = mediaParts[Math.min(activePartIndex, mediaParts.length - 1)];
@@ -196,6 +201,59 @@ export function PostCard({
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [mediaMenuOpen]);
+
+  const deletePost = async () => {
+    if (!isAdmin || !supabase || post.demo || deletingPost) return;
+    const confirmed = window.confirm("این انتشار به‌همراه نظرها و پسندهای وابسته حذف شود؟ این کار بازگشت‌پذیر نیست.");
+    if (!confirmed) return;
+
+    setDeletingPost(true);
+    setMediaMenuOpen(false);
+    setMediaActionNotice("");
+    try {
+      // The database RLS policy independently verifies the admin role.
+      const { error } = await supabase.from("posts").delete().eq("id", post.id);
+      if (error) throw error;
+
+      // Remove only media objects whose URLs belong to this post in the public media bucket.
+      const mediaUrls = [
+        post.media_url,
+        post.thumbnail_url,
+        ...(post.media_parts || []).map((part) => part.url),
+      ].filter((url): url is string => Boolean(url));
+      const storagePaths = Array.from(new Set(mediaUrls.flatMap((rawUrl) => {
+        try {
+          const pathname = new URL(rawUrl).pathname;
+          const marker = "/object/public/media/";
+          const signedMarker = "/object/sign/media/";
+          const markerIndex = pathname.indexOf(marker);
+          const signedIndex = pathname.indexOf(signedMarker);
+          const index = markerIndex >= 0 ? markerIndex + marker.length : signedIndex >= 0 ? signedIndex + signedMarker.length : -1;
+          if (index < 0) return [];
+          const path = decodeURIComponent(pathname.slice(index)).replace(/^\/+|\/+$/g, "");
+          return path ? [path] : [];
+        } catch {
+          return [];
+        }
+      })));
+
+      if (storagePaths.length) {
+        const { error: storageError } = await supabase.storage.from("media").remove(storagePaths);
+        if (storageError) {
+          console.error("Post deleted but media cleanup failed:", storageError);
+          setMediaActionNotice("انتشار حذف شد؛ پاک‌سازی یک یا چند فایل رسانه‌ای کامل نشد.");
+          window.setTimeout(() => setMediaActionNotice(""), 6000);
+        }
+      }
+      onDeleted(post.id);
+    } catch (error) {
+      console.error("Post deletion failed:", error);
+      setMediaActionNotice("حذف انتشار انجام نشد. دسترسی مدیر و اتصال را بررسی کن.");
+      window.setTimeout(() => setMediaActionNotice(""), 5000);
+    } finally {
+      setDeletingPost(false);
+    }
+  };
 
   const toggleReaction = async (type: "like" | "dislike") => {
     if (!user) {
@@ -384,6 +442,7 @@ export function PostCard({
         <button type="button" role="menuitem" onClick={() => void toggleFullscreen()}><Maximize size={16} /> نمایش تمام‌صفحه</button>
         <button type="button" role="menuitem" className={saved ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); onToggleSaved(post); }}><Bookmark size={16} fill={saved ? "currentColor" : "none"} /> {saved ? "برداشتن از ذخیره‌ها" : "ذخیره برای بعد"}</button>
         <button type="button" role="menuitem" className={disliked ? "is-selected" : ""} onClick={() => { setMediaMenuOpen(false); void toggleReaction("dislike"); }} disabled={post.demo || reactionPending}><ThumbsDown size={16} /> {disliked ? "برداشتن نپسند" : "نپسندیدن"}{dislikes > 0 && <small>{Intl.NumberFormat("fa-IR").format(dislikes)}</small>}</button>
+        {isAdmin && !post.demo && <button type="button" role="menuitem" className="story-menu-delete" onClick={() => void deletePost()} disabled={deletingPost}><Trash2 size={16} /> {deletingPost ? "در حال حذف…" : "حذف این انتشار"}</button>}
       </div>}
     </div>
   </div>;
