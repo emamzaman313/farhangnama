@@ -274,20 +274,25 @@ export function PostCard({
     setMediaMenuOpen(false);
     try {
       if (post.media_type === "video" && mediaParts.length > 1) {
+        const archive: Record<string, Uint8Array> = {};
         for (const part of mediaParts) {
           const response = await fetch(part.url);
           if (!response.ok) throw new Error("Download failed");
-          const blobUrl = URL.createObjectURL(await response.blob());
-          const anchor = document.createElement("a");
-          anchor.href = blobUrl;
-          anchor.download = part.filename || (post.title + "-part-" + part.index + ".mp4");
-          document.body.appendChild(anchor);
-          anchor.click();
-          anchor.remove();
-          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-          await new Promise((resolve) => window.setTimeout(resolve, 250));
+          archive[part.filename || (post.title + "-part-" + part.index + ".mp4")] = new Uint8Array(await response.arrayBuffer());
         }
-        setMediaActionNotice("بخش‌های ویدیو جداگانه برای دریافت آماده شدند.");
+        const { zipSync } = await import("fflate");
+        const zipped = zipSync(archive, { level: 1 });
+        const zipBytes = new Uint8Array(zipped.byteLength);
+        zipBytes.set(zipped);
+        const blobUrl = URL.createObjectURL(new Blob([zipBytes.buffer], { type: "application/zip" }));
+        const anchor = document.createElement("a");
+        anchor.href = blobUrl;
+        anchor.download = (post.media_file_name || post.title || "farhangnama") + "-parts.zip";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+        setMediaActionNotice("همهٔ بخش‌های ویدیو در یک فایل ZIP آمادهٔ دریافت شدند.");
         window.setTimeout(() => setMediaActionNotice(""), 4500);
         return;
       }
