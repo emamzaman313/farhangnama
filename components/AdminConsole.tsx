@@ -486,6 +486,136 @@ export function AdminConsole() {
             <section className="admin-publish">
               <div className="admin-section-heading"><div><span className="eyebrow">ثبت از گوشی یا رایانه</span><h1>روایت تازه را به جمع بسپار</h1><p>عکس یا ویدیو را انتخاب کن؛ انتشار فوری یا نگه‌داری به‌صورت پیش‌نویس دست خودت است.</p></div></div>
               <AdminBatchUploader userId={user.id} onComplete={loadData} />
+              <details className="batch-legacy-details">
+                <summary>انتشار تک‌فایلی و ویدیو · حفظ ابزارهای قبلی</summary>
+                <p>برای انتشار ویدیو یا استفاده از تنظیمات پیشرفتهٔ قبلی واترمارک، این بخش را باز کن.</p>
+              <div className="publish-layout">
+                <form className="admin-surface publish-form" onSubmit={(event) => void publishPost(event)}>
+                  <div className="form-title-row"><span className="step-dot">۰۱</span><div><b>اطلاعات روایت</b><small>چند خط برای معرفی این کار</small></div></div>
+                  <label className="field"><span>عنوان روایت</span><input className="plain-input" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={100} placeholder="مثلاً یک عصر قصه‌خوانی در محله" /></label>
+                  <label className="field"><span>توضیح کوتاه</span><textarea className="plain-input" rows={4} value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={600} placeholder="از این کار فرهنگی بگو؛ چه شد و چه کسانی همراه بودند؟" /></label>
+                  <div className="admin-field-grid">
+                    <label className="field"><span>دسته‌بندی</span><select className="plain-input" value={category} onChange={(event) => setCategory(event.target.value)}><option>گزارش تصویری</option><option>روایت محلی</option><option>تراکت فرهنگی</option><option>همراهی محله</option><option>برنامهٔ آموزشی</option></select></label>
+                    <label className="field"><span>محل اجرا</span><input className="plain-input" value={location} onChange={(event) => setLocation(event.target.value)} maxLength={80} placeholder="محله یا شهر" /></label>
+                  </div>
+                  <div className="upload-divider"><span className="step-dot">۰۲</span><div><b>رسانهٔ روایت</b><small>در فید مثل تصویر یا ویدیو پخش می‌شود</small></div></div>
+                  <label className={"media-drop" + (mediaFile ? " has-file" : "")}>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime"
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                        const selected = event.target.files?.[0] || null;
+                        setMediaFile(selected);
+                        setMediaUploadTarget(selected?.type.startsWith("image/") ? createMediaUploadTarget(selected, "posts") : null);
+                      }}
+                    />
+                    {mediaFile && previewUrl ? (
+                      <div className="media-preview">
+                        {mediaFile.type.startsWith("video/") ? <video src={previewUrl} muted playsInline /> : <img src={previewUrl} alt="پیش‌نمایش انتخاب‌شده" />}
+                        <span className="preview-file-info">{mediaFile.name} · {amountFormat.format(Math.ceil(mediaFile.size / (1024 * 1024)))} مگابایت</span>
+                        <span className="change-file-button"><Upload size={14} /> تعویض فایل</span>
+                      </div>
+                    ) : (
+                      <span className="drop-content">
+                        <span className="drop-icon"><ImagePlus size={23} /></span>
+                        <b>برای انتخاب فایل کلیک کن</b>
+                        <small>عکس یا ویدیو تا ۱۵۰ مگابایت · ویدیو با آپلود تکه‌ای</small>
+                        <span className="format-pills"><i>JPG</i><i>PNG</i><i>MP4</i><i>WEBM</i><i>MOV</i></span>
+                      </span>
+                    )}
+                  </label>
+                  {mediaFile?.type.startsWith("image/") && <fieldset className="image-watermark-options" disabled={uploading}>
+                    <legend>امضای تصویر</legend>
+                    <label className="image-watermark-toggle">
+                      <input type="checkbox" checked={watermarkEnabled} onChange={(event) => setWatermarkEnabled(event.target.checked)} />
+                      <span><b>افزودن واترمارک فرهنگ‌نما</b><small>نام فرهنگ‌نما روی تصویر می‌آید و QR به نشانی سایت وصل می‌شود.</small></span>
+                    </label>
+                    {watermarkEnabled && <div className="image-watermark-styles">
+                      <label className={"image-watermark-style" + (watermarkStyle === "transparent" ? " is-selected" : "")}>
+                        <input type="radio" name="image-watermark-style" value="transparent" checked={watermarkStyle === "transparent"} onChange={() => setWatermarkStyle("transparent")} />
+                        <span><b>QR شفاف</b><small>بدون زمینه؛ اسکن آن به روشنایی و جزئیات عکس بستگی دارد.</small></span>
+                      </label>
+                      <label className={"image-watermark-style" + (watermarkStyle === "soft-background" ? " is-selected" : "")}>
+                        <input type="radio" name="image-watermark-style" value="soft-background" checked={watermarkStyle === "soft-background"} onChange={() => setWatermarkStyle("soft-background")} />
+                        <span><b>QR با زمینهٔ روشن کم‌رنگ</b><small>زمینهٔ نیمه‌شفاف، خوانایی اسکن را بهتر می‌کند.</small></span>
+                      </label>
+                    </div>}
+                    {watermarkEnabled && <div className="watermark-editor">
+                      <section className="watermark-position-control">
+                        <div className="watermark-control-heading"><b>جای QR روی عکس</b><small>جایگاه پیشنهادی: {recommendedWatermarkPosition || "در حال تحلیل"}</small></div>
+                        <div className="watermark-position-grid" role="group" aria-label="جای QR روی عکس">
+                          {imageWatermarkPositions.map((position) => <button
+                            key={position.value}
+                            type="button"
+                            className={"watermark-position-button" + (watermarkPosition === position.value ? " is-selected" : "") + (watermarkRecommendation?.position === position.value ? " is-recommended" : "")}
+                            aria-label={position.label}
+                            aria-pressed={watermarkPosition === position.value}
+                            title={position.label + (watermarkRecommendation?.position === position.value ? " · پیشنهاد هوشمند" : "")}
+                            onClick={() => setWatermarkPosition(position.value)}
+                          ><span className="watermark-position-dot" /></button>)}
+                        </div>
+                      </section>
+                      <div className="watermark-range-grid">
+                        <label className="watermark-range-control">
+                          <span><b>اندازهٔ QR</b><strong>{amountFormat.format(watermarkSizePercent)}٪</strong></span>
+                          <input type="range" min="18" max="55" step="1" value={watermarkSizePercent} onChange={(event) => setWatermarkSizePercent(Number(event.target.value))} />
+                          <small>درصدی از ضلع کوتاه تصویر</small>
+                        </label>
+                        <label className="watermark-range-control">
+                          <span><b>شفافیت QR</b><strong>{amountFormat.format(watermarkQrOpacity)}٪</strong></span>
+                          <input type="range" min="50" max="100" step="1" value={watermarkQrOpacity} onChange={(event) => setWatermarkQrOpacity(Number(event.target.value))} />
+                          <small>مقدار بالاتر، اسکن آسان‌تر</small>
+                        </label>
+                        <label className="watermark-range-control">
+                          <span><b>شفافیت نوشته</b><strong>{amountFormat.format(watermarkTextOpacity)}٪</strong></span>
+                          <input type="range" min="5" max="38" step="1" value={watermarkTextOpacity} onChange={(event) => setWatermarkTextOpacity(Number(event.target.value))} />
+                          <small>نام فرهنگ‌نما در سراسر تصویر</small>
+                        </label>
+                        {watermarkStyle === "soft-background" && <label className="watermark-range-control">
+                          <span><b>زمینهٔ QR</b><strong>{amountFormat.format(watermarkBackgroundOpacity)}٪</strong></span>
+                          <input type="range" min="55" max="100" step="1" value={watermarkBackgroundOpacity} onChange={(event) => setWatermarkBackgroundOpacity(Number(event.target.value))} />
+                          <small>زمینهٔ پررنگ‌تر، کنتراست QR را بیشتر می‌کند</small>
+                        </label>}
+                      </div>
+                      <label className="image-watermark-toggle watermark-auto-contrast">
+                        <input type="checkbox" checked={watermarkAutoContrast} onChange={(event) => setWatermarkAutoContrast(event.target.checked)} />
+                        <span><b>تغییر خودکار رنگ برای کنتراست بهتر</b><small>روشنایی و جزئیات محل QR و کل عکس بررسی می‌شود.</small></span>
+                      </label>
+                      {watermarkAutoContrast ? <div className="watermark-contrast-note">
+                        <span className="watermark-color-chip" style={{ background: adaptiveWatermarkColors.qrColor }} />
+                        <span>رنگ QR: {adaptiveWatermarkColors.qrContrast} · جزئیات این بخش: {selectedWatermarkRegion ? detailLevelLabel(selectedWatermarkRegion.detail) : "در حال تحلیل"}</span>
+                        {watermarkStyle === "soft-background" && <span className="watermark-color-chip" style={{ background: adaptiveWatermarkColors.backgroundColor }} title="رنگ زمینهٔ QR" />}
+                      </div> : <div className="watermark-color-controls">
+                        <label>رنگ QR<input type="color" value={manualQrColor} onChange={(event) => setManualQrColor(event.target.value)} /></label>
+                        <label>رنگ نوشته<input type="color" value={manualTextColor} onChange={(event) => setManualTextColor(event.target.value)} /></label>
+                        <label>خط دور نوشته<input type="color" value={manualTextOutlineColor} onChange={(event) => setManualTextOutlineColor(event.target.value)} /></label>
+                        {watermarkStyle === "soft-background" && <label>رنگ زمینه<input type="color" value={manualBackgroundColor} onChange={(event) => setManualBackgroundColor(event.target.value)} /></label>}
+                      </div>}
+                      <div className="watermark-recommendation">
+                        <div><b>پیشنهاد ویژهٔ همین عکس</b><small>{watermarkAnalysis ? `روشنایی QR ${selectedWatermarkRegion?.brightness ?? 0} از ۲۵۵ · جزئیات کلی ${detailLevelLabel(watermarkAnalysis.detail)}` : watermarkAnalyzing ? "در حال بررسی روشنایی و جزئیات عکس…" : "تحلیل عکس در دسترس نیست؛ مقدارهای فعلی حفظ می‌شوند."}</small></div>
+                        {watermarkRecommendation && <p>جایگاه {recommendedWatermarkPosition} · اندازه {amountFormat.format(watermarkRecommendation.sizePercent)}٪ · QR {amountFormat.format(watermarkRecommendation.qrOpacity)}٪ · نوشته {amountFormat.format(watermarkRecommendation.textOpacity)}٪</p>}
+                        {watermarkRecommendation && <button type="button" className="button button-outline" onClick={applyWatermarkRecommendation}>اعمال پیشنهاد هوشمند</button>}
+                        {watermarkRecommendation && (watermarkSizePercent < watermarkRecommendation.sizePercent - 4 || watermarkQrOpacity < watermarkRecommendation.qrOpacity - 6 || (watermarkStyle === "soft-background" && watermarkBackgroundOpacity < watermarkRecommendation.backgroundOpacity - 6)) && <small className="watermark-scan-warning">اندازه یا شفافیت فعلی از مقدار پیشنهادی کمتر است و اسکن ممکن است دشوارتر شود.</small>}
+                      </div>
+                    </div>}
+                  </fieldset>}
+                  {mediaUploadTarget && watermarkEnabled && <span className="signature-qr-source" aria-hidden="true"><QRCodeCanvas ref={qrCodeRef} value="https://farhangnama.vercel.app" size={256} level="M" bgColor="transparent" fgColor="#111111" /></span>}
+                  {uploading && <div className="upload-progress"><div><span>در حال بارگذاریِ امن</span><b>{amountFormat.format(progress)}٪</b></div><span className="progress-track"><i style={{ width: progress + "%" }} /></span></div>}
+                  <label className="publish-toggle">
+                    <input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} />
+                    <span className="toggle-track" />
+                    <span><b>هم‌زمان در فید منتشر شود</b><small>با خاموش کردن، روایت فقط پیش‌نویس می‌ماند.</small></span>
+                  </label>
+                  <button className="button button-primary full-button" type="submit" disabled={uploading || (watermarkEnabled && watermarkAnalyzing) || !mediaFile || !title.trim()}>
+                    {uploading ? <><LoaderCircle className="spin" size={16} /> در حال بارگذاری</> : <>{published ? <Send size={16} /> : <Save size={16} />}{published ? "انتشار روایت" : "ذخیرهٔ پیش‌نویس"}<ArrowLeft size={16} /></>}
+                  </button>
+                </form>
+                <aside className="publish-aside">
+                  <div className="admin-surface preview-tip-card"><span className="tip-illustration"><Film size={25} /></span><span className="eyebrow">قابِ روایت</span><h3>تصویرها را زنده ببین</h3><p>فایل‌های ویدیویی مستقیم در صفحه پخش می‌شوند. مخاطب می‌تواند مکث کند و ۱۰ ثانیه جلو یا عقب برود.</p><div className="tip-rule" /><small><Clock3 size={14} /> بارگذاری ۱۰۰ مگابایت بسته به اینترنت چند دقیقه زمان می‌برد.</small></div>
+                  <div className="publish-privacy"><Shield size={16} /><span>فقط مدیر می‌تواند فایل اضافه یا حذف کند. رسانه‌های منتشرشده برای پخش عمومی در دسترس هستند.</span></div>
+                </aside>
+              </div>
+              </details>
               <div className="admin-surface all-posts-card">
                 <div className="surface-heading"><div><span className="eyebrow">مدیریت محتوا</span><h2>همهٔ روایت‌ها <small>{amountFormat.format(posts.length)}</small></h2></div><button type="button" className="icon-button" onClick={() => void loadData()} aria-label="تازه‌سازی"><LoaderCircle size={17} /></button></div>
                 {posts.map((post) => (
