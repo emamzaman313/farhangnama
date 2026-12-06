@@ -8,6 +8,7 @@ import type { ImageWatermarkSettings } from "@/lib/image-watermark";
 import { supabase } from "@/lib/supabase";
 import { getStoryMediaKind, getStoryMimeType, prepareStoryMediaParts, type StoryMediaPart } from "@/lib/story-media";
 import "./AdminBatchUploader.css";
+import "./AdminBatchMotion.css";
 
 type ItemStatus = "queued" | "uploading" | "ready" | "paused" | "done" | "error";
 type QueueItem = { id: string; postId: string; file: File; target: MediaUploadTarget; partTargets?: MediaUploadTarget[]; uploadedParts?: StoryMediaPart[]; uploadedMimeType?: string; uploadedUrl?: string; status: ItemStatus; progress: number; error?: string };
