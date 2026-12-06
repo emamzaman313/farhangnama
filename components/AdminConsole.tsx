@@ -86,6 +86,7 @@ export function AdminConsole() {
   const [posts, setPosts] = useState<CulturalPost[]>([]);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [supportRequests, setSupportRequests] = useState<SupportRequest[]>([]);
+  const [receiptUrls, setReceiptUrls] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<SiteSettings>(blankSettings);
   const [stats, setStats] = useState({ posts: 0, comments: 0, supports: 0 });
   const [pendingCount, setPendingCount] = useState(0);
@@ -139,7 +140,7 @@ export function AdminConsole() {
       await Promise.all([
         supabase.from("posts").select("*").order("created_at", { ascending: false }).limit(100),
         supabase.from("comments").select("id, post_id, content, visible, created_at, profiles(display_name), posts(title)").order("created_at", { ascending: false }).limit(100),
-        supabase.from("support_requests").select("id, amount_toman, donor_name, message, transfer_reference, payment_status, created_at, items_snapshot, campaign_id, profiles(display_name)").order("created_at", { ascending: false }).limit(100),
+        supabase.from("support_requests").select("id, amount_toman, donor_name, message, transfer_reference, payment_status, created_at, items_snapshot, campaign_id, receipt_path, receipt_uploaded_at, profiles(display_name)").order("created_at", { ascending: false }).limit(100),
         supabase.from("site_settings").select("bank_name, card_holder, card_number, iban, donation_message, music_url, music_title, music_enabled").eq("id", 1).maybeSingle(),
         supabase.from("posts").select("*", { count: "exact", head: true }),
         supabase.from("comments").select("*", { count: "exact", head: true }),
@@ -148,7 +149,15 @@ export function AdminConsole() {
       ]);
     if (postResult.data) setPosts(postResult.data as CulturalPost[]);
     if (commentResult.data) setComments(commentResult.data as unknown as CommentRow[]);
-    if (supportResult.data) setSupportRequests(supportResult.data as unknown as SupportRequest[]);
+    if (supportResult.data) {
+      const rows = supportResult.data as unknown as SupportRequest[];
+      setSupportRequests(rows);
+      const signed = await Promise.all(rows.filter((row) => row.receipt_path).map(async (row) => {
+        const { data } = await supabase.storage.from("payment-receipts").createSignedUrl(row.receipt_path as string, 3600);
+        return [row.id, data?.signedUrl || ""] as const;
+      }));
+      setReceiptUrls(Object.fromEntries(signed));
+    }
     if (settingResult.data) setSettings(settingResult.data as SiteSettings);
     setStats({ posts: postCount.count || 0, comments: commentCount.count || 0, supports: supportCount.count || 0 });
     setPendingCount(pendingResult.count || 0);
@@ -660,6 +669,24 @@ export function AdminConsole() {
           {tab === "support" && (
             <section className="admin-support">
               <div className="admin-section-heading"><div><span className="eyebrow">شفافیتِ همراهی</span><h1>درخواست‌های حمایت</h1><p>هر درخواست را با تراکنش بانکی تطبیق بده و وضعیتش را روشن کن.</p></div><span className="support-honesty"><Shield size={16} /> تا تأیید مدیر، پرداخت قطعی نیست.</span></div>
+              <section className="admin-receipt-review">
+                <div className="admin-receipt-review-head"><span className="admin-receipt-review-icon"><FileImage size={20} /></span><div><small>صف خصوصی واریزی‌ها</small><h2>فیش‌های ارسالی برای بررسی</h2><p>فقط فیش‌هایی که همراهان فرستاده‌اند؛ فایل‌ها عمومی نیستند.</p></div><b>{amountFormat.format(supportRequests.filter((row) => row.receipt_path).length)}</b></div>
+                {supportRequests.some((row) => row.receipt_path) ? (
+                  <div className="admin-receipt-review-list">
+                    {supportRequests.filter((row) => row.receipt_path).map((request) => (
+                      <article className="admin-receipt-review-row" key={request.id}>
+                        <span className={"request-status-dot " + request.payment_status} />
+                        <div className="admin-receipt-review-person"><b>{request.donor_name || request.profiles?.display_name || "حامی ناشناس"}</b><small>{new Date(request.receipt_uploaded_at || request.created_at).toLocaleString("fa-IR")}</small></div>
+                        <strong>{amountFormat.format(request.amount_toman)} <small>تومان</small></strong>
+                        {receiptUrls[request.id] ? <a href={receiptUrls[request.id]} target="_blank" rel="noreferrer" className="admin-receipt-open"><FileImage size={15} /> مشاهدهٔ فیش</a> : <span className="admin-receipt-wait">آماده‌سازی فیش…</span>}
+                        <select className="status-select" value={request.payment_status} onChange={(event) => void updateRequestStatus(request.id, event.target.value as SupportRequest["payment_status"])}>
+                          <option value="awaiting_transfer">در انتظار انتقال</option><option value="under_review">در حال بررسی</option><option value="confirmed">تأیید شد</option><option value="rejected">رد شد</option>
+                        </select>
+                      </article>
+                    ))}
+                  </div>
+                ) : <div className="admin-receipt-empty"><FileImage size={22} /><b>هنوز فیشی ارسال نشده است</b><small>پس از ارسال اولین فیش، اینجا برای بررسی نمایش داده می‌شود.</small></div>}
+              </section>
               <div className="admin-surface support-table-wrap">
                 {supportRequests.length ? supportRequests.map((request) => (
                   <article className="support-request-row" key={request.id}>
@@ -686,8 +713,7 @@ export function AdminConsole() {
                   <label className="field"><span>نام بانک</span><input className="plain-input" value={settings.bank_name} onChange={(event) => updateSetting("bank_name", event.target.value)} placeholder="مثلاً بانک ملی" /></label>
                   <label className="field"><span>نام صاحب حساب</span><input className="plain-input" value={settings.card_holder} onChange={(event) => updateSetting("card_holder", event.target.value)} placeholder="نام مطابق کارت بانکی" /></label>
                   <label className="field"><span>شماره کارت</span><input className="plain-input card-input" inputMode="numeric" dir="ltr" value={settings.card_number} onChange={(event) => updateSetting("card_number", event.target.value.replace(/[^\d\s]/g, "").slice(0, 23))} placeholder="0000 0000 0000 0000" maxLength={23} /></label>
-                  <label className="field"><span>شماره شبا <small>اختیاری</small></span><input className="plain-input card-input" dir="ltr" value={settings.iban} onChange={(event) => updateSetting("iban", event.target.value.toUpperCase())} placeholder="IR00 0000 0000 0000 0000 0000 00" /></label>
-                  <label className="field"><span>پیام همراهی</span><textarea className="plain-input" rows={3} maxLength={220} value={settings.donation_message} onChange={(event) => updateSetting("donation_message", event.target.value)} placeholder="به کاربران بگو حمایتشان کجا اثر می‌گذارد." /></label>
+                  <p className="admin-bank-simple-note">همین سه مورد کافی است؛ شماره کارت و نام صاحب آن به شکل یک کارت زیبا در صفحهٔ حمایت نمایش داده می‌شود.</p>
                   <button className="button button-primary full-button" type="submit" disabled={savingSettings}>{savingSettings ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />} ذخیرهٔ اطلاعات پرداخت <ArrowLeft size={16} /></button>
                 </form>
                 <div className="music-settings-stack">
