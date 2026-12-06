@@ -18,6 +18,58 @@ export function createMediaUploadTarget(file: File, folder: "posts" | "music" | 
 }
 
 /**
+ * Read pixel dimensions from common image headers without decoding the image.
+ * Supplying exact proportional resize dimensions lets the browser downsample
+ * during decode instead of first allocating a full-resolution bitmap.
+ */
+async function readEncodedImageDimensions(file: File): Promise<{ width: number; height: number } | null> {
+  const bytes = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+  const length = bytes.byteLength;
+  const u8 = (index: number) => index < length ? bytes.getUint8(index) : 0;
+
+  // PNG
+  if (length >= 24 && u8(0) === 0x89 && u8(1) === 0x50 && u8(2) === 0x4e && u8(3) === 0x47) {
+    return { width: bytes.getUint32(16), height: bytes.getUint32(20) };
+  }
+  // GIF
+  if (length >= 10 && u8(0) === 0x47 && u8(1) === 0x49 && u8(2) === 0x46) {
+    return { width: u8(6) | (u8(7) << 8), height: u8(8) | (u8(9) << 8) };
+  }
+  // BMP
+  if (length >= 26 && u8(0) === 0x42 && u8(1) === 0x4d) {
+    return { width: Math.abs(bytes.getInt32(18, true)), height: Math.abs(bytes.getInt32(22, true)) };
+  }
+  // WebP extended header (VP8X)
+  if (length >= 30 && u8(0) === 0x52 && u8(1) === 0x49 && u8(2) === 0x46 && u8(3) === 0x46 &&
+      u8(12) === 0x56 && u8(13) === 0x50 && u8(14) === 0x38 && u8(15) === 0x58) {
+    const width = 1 + u8(24) + (u8(25) << 8) + (u8(26) << 16);
+    const height = 1 + u8(27) + (u8(28) << 8) + (u8(29) << 16);
+    return { width, height };
+  }
+  // JPEG SOF markers
+  if (length >= 4 && u8(0) === 0xff && u8(1) === 0xd8) {
+    let offset = 2;
+    while (offset + 9 < length) {
+      if (u8(offset) !== 0xff) { offset += 1; continue; }
+      while (u8(offset) === 0xff) offset += 1;
+      const marker = u8(offset);
+      offset += 1;
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      const segmentLength = (u8(offset) << 8) | u8(offset + 1);
+      if (segmentLength < 2) break;
+      if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
+        return {
+          height: (u8(offset + 3) << 8) | u8(offset + 4),
+          width: (u8(offset + 5) << 8) | u8(offset + 6),
+        };
+      }
+      offset += segmentLength;
+    }
+  }
+  return null;
+}
+
+/**
  * Create a watermarked image without allocating a full-resolution canvas.
  * Mobile browsers can run out of memory when several 12–50 MP photos are
  * decoded and copied into multiple RGBA canvases. Decode to a bounded bitmap
@@ -34,18 +86,27 @@ export async function createWatermarkedImageFile(
   let qrTintCanvas: HTMLCanvasElement | null = null;
 
   try {
-    // resizeMode=contain keeps the original aspect ratio while capping both axes.
-    // This avoids allocating a full-size decoded bitmap on browsers supporting
-    // ImageBitmap resize options (including current Android Chrome).
-    try {
-      bitmap = await createImageBitmap(file, {
-        resizeWidth: maxDimension,
-        resizeHeight: maxDimension,
-        resizeQuality: "high",
-        resizeMode: "contain",
-      });
-    } catch {
-      // Older browsers may not implement resize options; keep a compatible path.
+    // Header dimensions allow proportional downsampling during decode for the
+    // common camera formats, avoiding a huge full-resolution RGBA bitmap.
+    const encodedDimensions = await readEncodedImageDimensions(file).catch(() => null);
+    if (encodedDimensions && encodedDimensions.width > 0 && encodedDimensions.height > 0) {
+      const scale = Math.min(1, maxDimension / Math.max(encodedDimensions.width, encodedDimensions.height));
+      const targetWidth = Math.max(1, Math.round(encodedDimensions.width * scale));
+      const targetHeight = Math.max(1, Math.round(encodedDimensions.height * scale));
+      if (scale < 1) {
+        try {
+          bitmap = await createImageBitmap(file, {
+            resizeWidth: targetWidth,
+            resizeHeight: targetHeight,
+            resizeQuality: "high",
+          });
+        } catch {
+          bitmap = await createImageBitmap(file);
+        }
+      } else {
+        bitmap = await createImageBitmap(file);
+      }
+    } else {
       bitmap = await createImageBitmap(file);
     }
 
@@ -107,17 +168,6 @@ export async function createWatermarkedImageFile(
       qrTintContext.fillRect(0, 0, qrTintCanvas.width, qrTintCanvas.height);
 
       const padding = Math.max(6, qrSize * 0.035);
-      if (settings.style === "transparent") {
-        context.save();
-        context.translate(qrCenterX, qrCenterY);
-        context.rotate(-Math.PI / 12);
-        context.beginPath();
-        context.rect(-qrSize / 2 - padding, -qrSize / 2 - padding, qrSize + padding * 2, qrSize + padding * 2);
-        context.clip();
-        context.setTransform(1, 0, 0, 1, 0, 0);
-        context.drawImage(canvas, 0, 0);
-        context.restore();
-      }
       context.save();
       context.translate(qrCenterX, qrCenterY);
       context.rotate(-Math.PI / 12);
