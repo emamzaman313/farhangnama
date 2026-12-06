@@ -129,7 +129,26 @@ function AuthFormContent() {
           token: signupCode.trim(),
           type: "signup",
         });
-        if (verifyError) throw verifyError;
+        if (verifyError) {
+          const verifyMessage = (verifyError.message + " " + ("code" in verifyError ? String(verifyError.code) : "")).toLowerCase();
+          // Some mailbox security scanners consume confirmation links before the user opens the email.
+          // If that already confirmed the account, authenticate with the password the user supplied at signup.
+          if ((verifyMessage.includes("otp_expired") || verifyMessage.includes("token has expired") || verifyMessage.includes("invalid")) && password.length >= 8) {
+            const { error: passwordError } = await supabase.auth.signInWithPassword({
+              email: email.trim().toLowerCase(),
+              password,
+            });
+            if (!passwordError) {
+              setOtpVisualState("verified");
+              await new Promise((resolve) => window.setTimeout(resolve, 900));
+              try { window.localStorage.removeItem("farhangnama-auth-draft"); } catch { /* storage unavailable */ }
+              router.replace("/");
+              router.refresh();
+              return;
+            }
+          }
+          throw verifyError;
+        }
         setOtpVisualState("verified");
         await new Promise((resolve) => window.setTimeout(resolve, 1250));
         try { window.localStorage.removeItem("farhangnama-auth-draft"); } catch { /* storage unavailable */ }
@@ -186,7 +205,13 @@ function AuthFormContent() {
       }
     } catch (caught) {
       setOtpVisualState("idle");
-      setError(getAuthErrorMessage(caught, mode));
+      const authDetails = caught && typeof caught === "object" ? caught as { message?: unknown; code?: unknown } : {};
+      const authFailure = (String(authDetails.code || "") + " " + String(authDetails.message || "")).toLowerCase();
+      if (mode === "signup" && signupCodeSent && (authFailure.includes("otp_expired") || authFailure.includes("token has expired"))) {
+        setError("سرور کد را منقضی یا مصرف‌شده تشخیص داد. ممکن است سامانهٔ امنیتی ایمیل پیوند تأیید را پیش از تو باز کرده باشد. دکمهٔ «بررسی وضعیت» را بزن؛ اگر حساب هنوز تأیید نشده بود، کد تازه درخواست کن.");
+      } else {
+        setError(getAuthErrorMessage(caught, mode));
+      }
     } finally {
       setBusy(false);
     }
@@ -249,7 +274,25 @@ function AuthFormContent() {
         router.refresh();
         return;
       }
-      setNotice("هنوز نشست تأییدشده‌ای در این مرورگر پیدا نشد. پیوند تأیید را در همین مرورگر باز کن؛ اگر ایمیل کد دارد، کد هشت‌رقمی را در کادر وارد کن.");
+      // If an email security scanner already consumed the confirmation link,
+      // the account may be confirmed even though this browser has no session yet.
+      if (password.length >= 8) {
+        const { error: passwordError } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        if (!passwordError) {
+          router.replace("/");
+          router.refresh();
+          return;
+        }
+        const passwordMessage = (passwordError.message + " " + ("code" in passwordError ? String(passwordError.code) : "")).toLowerCase();
+        if (passwordMessage.includes("email_not_confirmed") || passwordMessage.includes("email not confirmed")) {
+          setNotice("حساب هنوز تأیید نشده است. اگر کد را درست وارد کرده‌ای اما سرور آن را منقضی می‌داند، ممکن است سامانهٔ امنیتی ایمیل پیوند تأیید را پیش از تو باز کرده باشد. آخرین کد را دوباره درخواست کن و فقط کد را وارد کن.");
+          return;
+        }
+      }
+      setNotice("هنوز نشست تأییدشده‌ای در این مرورگر پیدا نشد. اگر پیوند تأیید را باز کرده‌ای، دوباره بررسی کن؛ در غیر این صورت آخرین کد ایمیل را وارد کن.");
     } catch (caught) {
       setError(getAuthErrorMessage(caught, "signup"));
     } finally {
