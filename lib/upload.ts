@@ -17,95 +17,138 @@ export function createMediaUploadTarget(file: File, folder: "posts" | "music" | 
   return { objectPath, publicUrl };
 }
 
-export async function createWatermarkedImageFile(file: File, qrCanvas: HTMLCanvasElement | null, settings: ImageWatermarkSettings) {
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("ساخت امضای تصویر در این مرورگر ممکن نشد.");
-  context.drawImage(bitmap, 0, 0);
+/**
+ * Create a watermarked image without allocating a full-resolution canvas.
+ * Mobile browsers can run out of memory when several 12–50 MP photos are
+ * decoded and copied into multiple RGBA canvases. Decode to a bounded bitmap
+ * first, then release every graphics resource as soon as it is no longer used.
+ */
+export async function createWatermarkedImageFile(
+  file: File,
+  qrCanvas: HTMLCanvasElement | null,
+  settings: ImageWatermarkSettings,
+  maxDimension = 2560,
+) {
+  let bitmap: ImageBitmap | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+  let qrTintCanvas: HTMLCanvasElement | null = null;
 
-  const shortSide = Math.min(canvas.width, canvas.height);
-  const diagonal = Math.hypot(canvas.width, canvas.height);
-  const fontSize = Math.max(20, Math.min(96, Math.round(shortSide * 0.055)));
-  if (settings.textEnabled !== false) {
-  const watermarkText = settings.text?.trim() || "فرهنگ‌نما";
-  context.save();
-  context.translate(canvas.width / 2, canvas.height / 2);
-  context.rotate(-Math.PI / 7);
-  context.font = "700 " + fontSize + "px sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.direction = "rtl";
-  context.fillStyle = settings.textColor;
-  context.strokeStyle = settings.textOutlineColor;
-  context.lineWidth = Math.max(1, fontSize * 0.035);
-  context.shadowColor = "rgba(12, 30, 23, 0.32)";
-  context.shadowBlur = Math.max(2, fontSize * 0.08);
-  context.shadowOffsetY = Math.max(1, fontSize * 0.025);
-  context.globalAlpha = settings.textOpacity / 100;
-  for (let y = -diagonal; y <= diagonal; y += fontSize * 3.2) {
-    for (let x = -diagonal; x <= diagonal; x += fontSize * 8.5) {
-      context.globalAlpha = settings.textOpacity / 100 * 0.38;
-      context.strokeText(watermarkText, x, y);
-      context.globalAlpha = settings.textOpacity / 100;
-      context.fillText(watermarkText, x, y);
+  try {
+    // resizeMode=contain keeps the original aspect ratio while capping both axes.
+    // This avoids allocating a full-size decoded bitmap on browsers supporting
+    // ImageBitmap resize options (including current Android Chrome).
+    try {
+      bitmap = await createImageBitmap(file, {
+        resizeWidth: maxDimension,
+        resizeHeight: maxDimension,
+        resizeQuality: "high",
+        resizeMode: "contain",
+      });
+    } catch {
+      // Older browsers may not implement resize options; keep a compatible path.
+      bitmap = await createImageBitmap(file);
     }
-  }
-  context.restore();
-  }
 
-  if (qrCanvas) {
-  const qrRect = getWatermarkRect(canvas.width, canvas.height, settings.position, settings.sizePercent);
-  const qrSize = qrRect.size;
-  const qrCenterX = qrRect.x + qrSize / 2;
-  const qrCenterY = qrRect.y + qrSize / 2;
-  const qrTintCanvas = document.createElement("canvas");
-  qrTintCanvas.width = qrCanvas.width;
-  qrTintCanvas.height = qrCanvas.height;
-  const qrTintContext = qrTintCanvas.getContext("2d");
-  if (!qrTintContext) throw new Error("رنگ‌آمیزی کد امضای تصویر ممکن نشد.");
-  qrTintContext.drawImage(qrCanvas, 0, 0);
-  qrTintContext.globalCompositeOperation = "source-in";
-  qrTintContext.fillStyle = settings.qrColor;
-  qrTintContext.fillRect(0, 0, qrTintCanvas.width, qrTintCanvas.height);
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("ساخت امضای تصویر در این مرورگر ممکن نشد.");
+    context.drawImage(bitmap, 0, 0, width, height);
+    // The canvas now owns the pixels; release the decoded source before overlays.
+    bitmap.close();
+    bitmap = null;
 
-  const padding = Math.max(6, qrSize * 0.035);
-  if (settings.style === "transparent") {
-    context.save();
-    context.translate(qrCenterX, qrCenterY);
-    context.rotate(-Math.PI / 12);
-    context.beginPath();
-    context.rect(-qrSize / 2 - padding, -qrSize / 2 - padding, qrSize + padding * 2, qrSize + padding * 2);
-    context.clip();
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.drawImage(bitmap, 0, 0);
-    context.restore();
+    const shortSide = Math.min(width, height);
+    const diagonal = Math.hypot(width, height);
+    const fontSize = Math.max(16, Math.min(96, Math.round(shortSide * 0.055)));
+    if (settings.textEnabled !== false) {
+      const watermarkText = settings.text?.trim() || "فرهنگ‌نما";
+      context.save();
+      context.translate(width / 2, height / 2);
+      context.rotate(-Math.PI / 7);
+      context.font = "700 " + fontSize + "px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.direction = "rtl";
+      context.fillStyle = settings.textColor;
+      context.strokeStyle = settings.textOutlineColor;
+      context.lineWidth = Math.max(1, fontSize * 0.035);
+      context.shadowColor = "rgba(12, 30, 23, 0.32)";
+      context.shadowBlur = Math.max(2, fontSize * 0.08);
+      context.shadowOffsetY = Math.max(1, fontSize * 0.025);
+      for (let y = -diagonal; y <= diagonal; y += fontSize * 3.2) {
+        for (let x = -diagonal; x <= diagonal; x += fontSize * 8.5) {
+          context.globalAlpha = settings.textOpacity / 100 * 0.38;
+          context.strokeText(watermarkText, x, y);
+          context.globalAlpha = settings.textOpacity / 100;
+          context.fillText(watermarkText, x, y);
+        }
+      }
+      context.restore();
+    }
+
+    if (qrCanvas) {
+      const qrRect = getWatermarkRect(width, height, settings.position, settings.sizePercent);
+      const qrSize = qrRect.size;
+      const qrCenterX = qrRect.x + qrSize / 2;
+      const qrCenterY = qrRect.y + qrSize / 2;
+      qrTintCanvas = document.createElement("canvas");
+      qrTintCanvas.width = qrCanvas.width;
+      qrTintCanvas.height = qrCanvas.height;
+      const qrTintContext = qrTintCanvas.getContext("2d");
+      if (!qrTintContext) throw new Error("رنگ‌آمیزی کد امضای تصویر ممکن نشد.");
+      qrTintContext.drawImage(qrCanvas, 0, 0);
+      qrTintContext.globalCompositeOperation = "source-in";
+      qrTintContext.fillStyle = settings.qrColor;
+      qrTintContext.fillRect(0, 0, qrTintCanvas.width, qrTintCanvas.height);
+
+      const padding = Math.max(6, qrSize * 0.035);
+      if (settings.style === "transparent") {
+        context.save();
+        context.translate(qrCenterX, qrCenterY);
+        context.rotate(-Math.PI / 12);
+        context.beginPath();
+        context.rect(-qrSize / 2 - padding, -qrSize / 2 - padding, qrSize + padding * 2, qrSize + padding * 2);
+        context.clip();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.drawImage(canvas, 0, 0);
+        context.restore();
+      }
+      context.save();
+      context.translate(qrCenterX, qrCenterY);
+      context.rotate(-Math.PI / 12);
+      context.imageSmoothingEnabled = false;
+      if (settings.style === "soft-background") {
+        context.globalAlpha = settings.backgroundOpacity / 100;
+        context.fillStyle = settings.backgroundColor;
+        context.fillRect(-qrSize / 2 - padding, -qrSize / 2 - padding, qrSize + padding * 2, qrSize + padding * 2);
+      }
+      context.globalAlpha = settings.qrOpacity / 100;
+      context.drawImage(qrTintCanvas, -qrSize / 2, -qrSize / 2, qrSize, qrSize);
+      context.restore();
+    }
+
+    const outputType = file.type === "image/avif" ? "image/png" : file.type || "image/jpeg";
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas!.toBlob(
+        (result) => result ? resolve(result) : reject(new Error("ذخیرهٔ امضای تصویر ناموفق بود.")),
+        outputType,
+        0.92,
+      );
+    });
+    const suffix = blob.type === "image/png" ? ".png" : blob.type === "image/webp" ? ".webp" : ".jpg";
+    const name = file.name.replace(/\.[^.]+$/, "") + suffix;
+    return new File([blob], name, { type: blob.type, lastModified: file.lastModified });
+  } finally {
+    bitmap?.close();
+    if (qrTintCanvas) { qrTintCanvas.width = 0; qrTintCanvas.height = 0; }
+    if (canvas) { canvas.width = 0; canvas.height = 0; }
   }
-  context.save();
-  context.translate(qrCenterX, qrCenterY);
-  context.rotate(-Math.PI / 12);
-  context.imageSmoothingEnabled = false;
-  if (settings.style === "soft-background") {
-    context.globalAlpha = settings.backgroundOpacity / 100;
-    context.fillStyle = settings.backgroundColor;
-    context.fillRect(-qrSize / 2 - padding, -qrSize / 2 - padding, qrSize + padding * 2, qrSize + padding * 2);
-  }
-  context.globalAlpha = settings.qrOpacity / 100;
-  context.drawImage(qrTintCanvas, -qrSize / 2, -qrSize / 2, qrSize, qrSize);
-  context.restore();
-  }
-  bitmap.close();
-  const outputType = file.type === "image/avif" ? "image/png" : file.type;
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((result) => result ? resolve(result) : reject(new Error("ذخیرهٔ امضای تصویر ناموفق بود.")), outputType, 0.94);
-  });
-  const suffix = blob.type === "image/png" ? ".png" : blob.type === "image/webp" ? ".webp" : ".jpg";
-  const name = file.name.replace(/\.[^.]+$/, "") + suffix;
-  return new File([blob], name, { type: blob.type, lastModified: file.lastModified });
 }
-
 export type MediaUploadControls = { pause: () => Promise<void>; resume: () => void; cancel: () => Promise<void> };
 
 export async function uploadMediaFile(
