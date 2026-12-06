@@ -35,6 +35,30 @@ with check (
   )
 );
 
+drop policy if exists "Donors replace their own payment receipts" on storage.objects;
+create policy "Donors replace their own payment receipts"
+on storage.objects for update to authenticated
+using (
+  bucket_id='payment-receipts'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+  and exists (
+    select 1 from public.support_requests sr
+    where sr.id::text=(storage.foldername(name))[2]
+      and sr.user_id=(select auth.uid())
+      and sr.payment_status='awaiting_transfer'
+  )
+)
+with check (
+  bucket_id='payment-receipts'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+  and exists (
+    select 1 from public.support_requests sr
+    where sr.id::text=(storage.foldername(name))[2]
+      and sr.user_id=(select auth.uid())
+      and sr.payment_status='awaiting_transfer'
+  )
+);
+
 drop policy if exists "Admins read payment receipts" on storage.objects;
 create policy "Admins read payment receipts"
 on storage.objects for select to authenticated
@@ -83,7 +107,7 @@ begin
     raise exception 'Receipt file not found';
   end if;
   update public.support_requests
-  set receipt_path=p_receipt_path, receipt_uploaded_at=now()
+  set receipt_path=p_receipt_path, receipt_uploaded_at=now(), payment_status='under_review'
   where id=p_request_id
     and user_id=v_uid
     and payment_status='awaiting_transfer';
