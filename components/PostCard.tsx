@@ -630,8 +630,8 @@ export function PostCard({
 
           {post.media_type === "video" && videoBuffering && <span className="story-video-buffering" role="status">در حال آماده‌سازی پخش…</span>}
           {post.media_type === "video" && mediaPartsError && <span className="story-video-error" role="status">{mediaPartsError}</span>}
-          {post.media_type === "video" && !playing && (
-            <button className={"video-center-play" + (videoBuffering ? " is-buffering" : "")} type="button" onClick={() => void toggleVideo()} aria-label={videoBuffering ? "در حال آماده‌سازی ویدیو" : "پخش ویدیو"} disabled={videoBuffering}>
+          {post.media_type === "video" && (
+            <button className={"video-center-play" + (playing ? " is-playing" : "") + (videoBuffering ? " is-buffering" : "")} type="button" onClick={() => void toggleVideo()} aria-label={playing ? "ویدیو در حال پخش است" : videoBuffering ? "در حال آماده‌سازی ویدیو" : "پخش ویدیو"} aria-hidden={playing} tabIndex={playing ? -1 : 0} disabled={playing || videoBuffering}>
               {videoBuffering ? <span className="video-play-spinner" aria-hidden="true" /> : <Play size={24} fill="currentColor" />}
             </button>
           )}
