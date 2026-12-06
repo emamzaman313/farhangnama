@@ -285,12 +285,14 @@ function AuthFormContent() {
           {!busy && <ArrowLeft size={17} />}
         </button>
         {mode === "signup" && signupCodeSent && (
-          <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void resendSignupCode()}>
-            ارسال دوبارهٔ ایمیل تأیید
-          </button>
-          <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void checkSignupVerification()}>
-            ایمیلم را تأیید کرده‌ام؛ بررسی وضعیت
-          </button>
+          <>
+            <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void resendSignupCode()}>
+              ارسال دوبارهٔ ایمیل تأیید
+            </button>
+            <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void checkSignupVerification()}>
+              ایمیلم را تأیید کرده‌ام؛ بررسی وضعیت
+            </button>
+          </>
         )}
       </form>
 
