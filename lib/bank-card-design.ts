@@ -1,5 +1,6 @@
 export const BANK_CARD_OPTIONS = [
   { label: "بانک ملت", theme: "ruby" },
+  { label: "بلوبانک", theme: "blu" },
   { label: "بانک ملی ایران", theme: "teal" },
   { label: "بانک سپه", theme: "navy" },
   { label: "بانک کشاورزی", theme: "forest" },
@@ -32,3 +33,11 @@ export function getBankCardTheme(bankName?: string | null) {
   const target = normalize(bankName || "");
   return BANK_CARD_OPTIONS.find((bank) => normalize(bank.label) === target)?.theme || "ruby";
 }
+
+export type BankCardAsset = { imageUrl: string; fit: "contain" | "cover"; numberOnFront: boolean; imageCredit: string };
+const BANK_CARD_ASSETS: Record<string, BankCardAsset> = {
+  "بانک ملی ایران": { imageUrl: "https://payju.ir/sites/default/files/user/65407/bnkhmly21.jpg", fit: "cover", numberOnFront: true, imageCredit: "نمونهٔ ملی‌کارت؛ تصویر مرجع عمومی" },
+  "بلوبانک": { imageUrl: "https://pbs.twimg.com/media/Ex5BgZBW8AcJVOQ.jpg", fit: "contain", numberOnFront: false, imageCredit: "نمونهٔ کارت فیزیکی بلو؛ نمای روی کارت" },
+  "بانک ملت": { imageUrl: "https://golchinsmartmedia.com/wp-content/uploads/2021/08/IMG_4685.jpg", fit: "contain", numberOnFront: true, imageCredit: "نمونهٔ کارت طرح‌دار بانک ملت" }
+};
+export function getBankCardAsset(bankName?: string | null): BankCardAsset | null { return BANK_CARD_ASSETS[bankName || ""] || null; }

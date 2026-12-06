@@ -109,3 +109,20 @@
 .admin-bank-card-preview>strong{font-family:ui-monospace,monospace;text-align:center;letter-spacing:.08em;font-size:clamp(16px,2vw,20px)}
 .admin-bank-card-preview>small{font-size:9px;color:#ffffffd8}
 @media(max-width:520px){.admin-bank-card-preview{min-height:132px;padding:14px}.admin-bank-card-preview>strong{font-size:16px}}
+
+/* Physical-card photo presentation */
+.bank-card-visual{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:220px;padding:14px!important;background:linear-gradient(145deg,#e9eee8,#f9f8f2)!important}
+.bank-card-visual .bank-card-photo{display:block;width:min(100%,390px);height:190px;object-fit:contain;border-radius:12px;filter:drop-shadow(0 12px 20px rgba(18,35,28,.2))}
+.bank-card-overlay-number{position:relative;z-index:2;margin-top:-48px;padding:7px 12px;border-radius:8px;background:rgba(10,20,20,.72);color:#fff;font:800 16px ui-monospace,monospace;letter-spacing:.06em;backdrop-filter:blur(8px)}
+.bank-card-owner-line{display:flex;gap:8px;align-items:center;align-self:stretch;justify-content:flex-start;padding:6px 10px;color:#253a32;font-size:11px}
+.bank-card-owner-line small{opacity:.65}
+.bank-card-number-external{display:grid;gap:3px;width:100%;max-width:390px;padding:9px 13px;border:1px solid rgba(31,82,64,.15);border-radius:12px;background:#fff;color:#173d31;text-align:center}
+.bank-card-number-external small{font-size:10px;color:#60756a}
+.bank-card-number-external b{font:800 17px ui-monospace,monospace;letter-spacing:.04em}
+.bank-card-photo-pending{font-size:10px;color:#65766d}
+.admin-bank-card-preview{min-height:220px;align-items:center;justify-items:center}
+.admin-bank-card-photo{width:100%;max-width:330px;height:145px;object-fit:contain;border-radius:9px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.22))}
+.admin-bank-card-preview>strong{position:relative;z-index:2;margin-top:-38px;padding:5px 9px;border-radius:7px;background:#10231dbd;color:#fff;font:800 13px ui-monospace,monospace}
+.admin-bank-card-preview>small,.admin-bank-card-preview>em{position:relative;z-index:2;font-size:9px;font-style:normal}
+.admin-card-number-below{font:800 13px ui-monospace,monospace;letter-spacing:.04em;color:#fff}
+@media(max-width:520px){.bank-card-visual .bank-card-photo{height:168px}.bank-card-number-external b{font-size:15px}}
