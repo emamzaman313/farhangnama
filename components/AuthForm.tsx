@@ -52,6 +52,7 @@ function AuthFormContent() {
   const [email, setEmail] = useState("");
   const [signupCode, setSignupCode] = useState("");
   const [signupCodeSent, setSignupCodeSent] = useState(false);
+  const [otpVisualState, setOtpVisualState] = useState<"idle" | "checking" | "verified">("idle");
   const [savedDraftEmail, setSavedDraftEmail] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
@@ -106,7 +107,7 @@ function AuthFormContent() {
       setError("برای ساخت حساب، پذیرش شرایط استفاده لازم است.");
       return;
     }
-    if (mode === "signup" && signupCodeSent && !signupCode.trim()) {
+    if (mode === "signup" && signupCodeSent && signupCode.length !== SIGNUP_OTP_LENGTH) {
       setError("کد هشت‌رقمی را وارد کن؛ اگر ایمیل به‌جای کد پیوند تأیید دارد، آن را باز کن و دکمهٔ بررسی وضعیت را بزن.");
       return;
     }
@@ -122,12 +123,15 @@ function AuthFormContent() {
     setBusy(true);
     try {
       if (mode === "signup" && signupCodeSent) {
+        setOtpVisualState("checking");
         const { error: verifyError } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
           token: signupCode.trim(),
           type: "signup",
         });
         if (verifyError) throw verifyError;
+        setOtpVisualState("verified");
+        await new Promise((resolve) => window.setTimeout(resolve, 1250));
         try { window.localStorage.removeItem("farhangnama-auth-draft"); } catch { /* storage unavailable */ }
         router.replace("/");
         router.refresh();
@@ -181,6 +185,7 @@ function AuthFormContent() {
         router.push("/profile");
       }
     } catch (caught) {
+      setOtpVisualState("idle");
       setError(getAuthErrorMessage(caught, mode));
     } finally {
       setBusy(false);
@@ -335,10 +340,22 @@ function AuthFormContent() {
           </label>
         )}
         {mode === "signup" && signupCodeSent && (
-          <label className="field signup-code-field">
-            <span>کد هشت‌رقمی (اگر در ایمیل دریافت کردی)</span>
-            <span className="input-shell"><ShieldCheck size={17} /><input autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶۷۸" /></span>
-          </label>
+          <div className={"field signup-code-field otp-verification " + (otpVisualState !== "idle" ? "is-" + otpVisualState : "")}>
+            <label htmlFor="signup-otp-input">کد هشت‌رقمی ارسال‌شده به ایمیلت را وارد کن</label>
+            <div className="otp-stage" dir="ltr">
+              <div className="otp-slots" aria-hidden="true">
+                {Array.from({ length: SIGNUP_OTP_LENGTH }, (_, index) => (
+                  <span key={index} className={"otp-slot " + (signupCode[index] ? "has-digit" : "") + (index === signupCode.length && otpVisualState === "idle" ? " is-current" : "")}>{signupCode[index] || ""}</span>
+                ))}
+              </div>
+              <input id="signup-otp-input" className="otp-real-input" autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => { setSignupCode(normalizeOtp(event.target.value)); setOtpVisualState("idle"); }} dir="ltr" aria-label="کد تأیید هشت‌رقمی" />
+              {otpVisualState !== "idle" && <div className="otp-animation" aria-live="polite">
+                <div className="otp-orbit"><span className="otp-check">{otpVisualState === "verified" ? "✓" : "…"}</span></div>
+                <strong>{otpVisualState === "verified" ? "تأیید با موفقیت انجام شد" : "در حال بررسی کد…"}</strong>
+              </div>}
+            </div>
+            <span className="otp-helper">{otpVisualState === "verified" ? "حساب تو آماده است" : otpVisualState === "checking" ? "در حال ارتباط امن با فرهنگ‌نما" : "هر خانه یک رقم؛ می‌توانی کد را یک‌جا هم جای‌گذاری کنی."}</span>
+          </div>
         )}
         {((mode === "signup" && !signupCodeSent) || mode === "new-password") && (
           <>
