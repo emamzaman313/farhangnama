@@ -2500,3 +2500,34 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
 .auth-resume-card .text-link{flex-shrink:0;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--green-pale);font-size:10px}
 .auth-flow-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
 @media(max-width:520px){.auth-progress{padding:11px}.auth-resume-card{align-items:flex-start;flex-direction:column}.auth-resume-card .text-link{width:100%}}
+
+
+/* Animated OTP verification inspired by the supplied reference video. */
+.otp-verification{display:grid;gap:10px}
+.otp-verification>label{font-size:10px;font-weight:750;color:var(--text)}
+.otp-stage{position:relative;display:grid;place-items:center;min-height:112px;padding:17px 9px;border:1px solid var(--line);border-radius:18px;background:var(--surface-2);overflow:hidden;isolation:isolate}
+.otp-slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(3px,1.3vw,8px);width:100%;max-width:390px;transition:opacity .25s ease,transform .45s ease}
+.otp-slot{display:grid;place-items:center;aspect-ratio:1/1;min-width:0;max-height:48px;border:1px solid var(--line-strong);border-radius:9px;background:var(--surface);color:var(--text);font-size:clamp(15px,4vw,21px);font-weight:850;font-variant-numeric:tabular-nums;box-shadow:0 2px 7px #0000000a;transition:border-color .2s,background .2s,color .2s,transform .35s}
+.otp-slot.has-digit{border-color:var(--green);background:var(--green-pale)}
+.otp-slot.is-current{border-color:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 13%,transparent);animation:otpCaret 1.1s ease-in-out infinite}
+.otp-real-input{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;opacity:.015!important;cursor:text!important;z-index:3;letter-spacing:0!important}
+.otp-helper{font-size:9px;color:var(--muted);text-align:center}
+.otp-animation{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--surface-2) 94%,transparent);animation:otpFadeIn .25s ease both}
+.otp-animation strong{font-size:10px;color:var(--text)}
+.otp-orbit{width:55px;height:55px;display:grid;place-items:center;border:2px solid #b68b46;border-radius:50%;box-shadow:0 0 0 5px #b68b4618,0 0 22px #b68b4630;animation:otpOrbit 1s ease-in-out infinite}
+.otp-check{display:grid;place-items:center;width:25px;height:25px;border:1px solid currentColor;border-radius:8px;color:#b68b46;font-size:20px;font-weight:900}
+.is-checking .otp-slots .otp-slot{animation:otpShuffle .85s ease-in-out infinite}
+.is-checking .otp-slots .otp-slot:nth-child(2n){animation-delay:.08s}
+.is-checking .otp-slots .otp-slot:nth-child(3n){animation-delay:.16s}
+.is-checking .otp-orbit{animation:otpOrbit .8s linear infinite}
+.is-verified .otp-animation{background:color-mix(in srgb,var(--surface) 96%,#20a36b 4%)}
+.is-verified .otp-orbit{width:64px;height:64px;border-color:#1d9b68;color:#1d9b68;box-shadow:0 0 0 7px #1d9b681c,0 0 30px #1d9b6840;animation:otpSuccess .65s cubic-bezier(.2,.8,.2,1) both}
+.is-verified .otp-check{width:31px;height:31px;border-color:#1d9b68;background:#1d9b68;color:white;font-size:21px}
+.is-verified .otp-animation strong{color:#16865a}
+@keyframes otpCaret{50%{transform:translateY(-2px);box-shadow:0 0 0 4px color-mix(in srgb,var(--green) 16%,transparent)}}
+@keyframes otpShuffle{0%,100%{transform:translate(0,0) rotate(0) scale(1)}35%{transform:translate(2px,-7px) rotate(9deg) scale(1.05)}70%{transform:translate(-2px,4px) rotate(-8deg) scale(.96)}}
+@keyframes otpOrbit{to{transform:rotate(360deg)}}
+@keyframes otpSuccess{0%{transform:scale(.55);opacity:.2}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@keyframes otpFadeIn{from{opacity:0}to{opacity:1}}
+@media(max-width:380px){.otp-stage{min-height:100px;padding:14px 6px}.otp-slot{border-radius:7px}}
+@media(prefers-reduced-motion:reduce){.otp-slot,.otp-orbit,.otp-animation,.otp-check{animation:none!important;transition:none!important}}
