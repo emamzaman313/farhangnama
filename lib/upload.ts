@@ -257,7 +257,8 @@ export async function uploadMediaFile(
   }
   if (uploadFile.size > maxBytes) throw new Error("حجم عکس امضاشده از سقف ۱۵۰ مگابایت بیشتر است.");
   const objectPath = target.objectPath;
-  const endpoint = projectUrl.replace(/\/$/, "") + "/storage/v1/upload/resumable";
+  const storageUrl = projectUrl.replace(/^(https?:\/\/)([^.]+)\.supabase\.co\/?$/i, "$1$2.storage.supabase.co");
+  const endpoint = storageUrl.replace(/\/$/, "") + "/storage/v1/upload/resumable";
 
   return new Promise<string>((resolve, reject) => {
     let settled = false;
