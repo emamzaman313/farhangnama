@@ -195,6 +195,7 @@ function AuthFormContent() {
   const resendSigninConfirmation = async () => {
     if (!supabase || !email.trim()) return;
     setBusy(true);
+    setResendCooldown(30);
     setError("");
     setNotice("");
     try {
