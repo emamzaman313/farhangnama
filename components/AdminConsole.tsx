@@ -134,7 +134,8 @@ export function AdminConsole() {
   }, [mobileNavOpen]);
 
   const loadData = useCallback(async () => {
-    if (!supabase || role !== "admin") return;
+    const client = supabase;
+    if (!client || role !== "admin") return;
     setLoadingData(true);
     const [postResult, commentResult, supportResult, settingResult, postCount, commentCount, supportCount, pendingResult] =
       await Promise.all([
