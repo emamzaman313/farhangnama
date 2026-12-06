@@ -64,6 +64,19 @@ function AuthFormContent() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    try {
+      const draft = window.localStorage.getItem("farhangnama-auth-draft");
+      if (draft) setSavedDraftEmail(draft);
+    } catch { /* storage unavailable */ }
+  }, []);
+
+  useEffect(() => {
+    if (mode === "signup" && email.trim()) {
+      try { window.localStorage.setItem("farhangnama-auth-draft", email.trim().toLowerCase()); } catch { /* storage unavailable */ }
+    }
+  }, [email, mode]);
+
+  useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = window.setTimeout(() => setResendCooldown((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
