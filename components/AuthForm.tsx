@@ -125,7 +125,7 @@ function AuthFormContent() {
         const { error: verifyError } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
           token: signupCode.trim(),
-          type: "email",
+          type: "signup",
         });
         if (verifyError) throw verifyError;
         try { window.localStorage.removeItem("farhangnama-auth-draft"); } catch { /* storage unavailable */ }
@@ -149,8 +149,8 @@ function AuthFormContent() {
           setError("این ایمیل قبلاً در فرهنگ‌نما ثبت شده است. وارد حساب شو یا از بازیابی رمز عبور استفاده کن.");
         } else {
           setSignupCodeSent(true);
-          setResendCooldown(30);
-          setNotice("درخواست تأیید ثبت شد. صندوق ورودی و هرزنامه را بررسی کن: اگر ایمیل پیوند تأیید دارد، روی آن بزن؛ اگر کد شش‌رقمی دارد، همین‌جا واردش کن.");
+          setResendCooldown(60);
+          setNotice("درخواست ارسال کد ثبت شد. ممکن است رسیدن ایمیل کمی زمان ببرد؛ آخرین کد دریافتی را وارد کن و چند بار پشت سر هم درخواست تازه نده.");
         }
       } else if (mode === "signin") {
         const { error: authError } = await supabase.auth.signInWithPassword({
@@ -190,9 +190,8 @@ function AuthFormContent() {
   const resendSignupCode = async () => {
     if (!supabase) return;
     setBusy(true);
-    setResendCooldown(30);
     setError("");
-    setNotice("");
+    setNotice("در حال ارسال درخواست به سرویس ایمیل…");
     try {
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
@@ -200,8 +199,10 @@ function AuthFormContent() {
         options: { emailRedirectTo: CANONICAL_SITE_URL + "/login" },
       });
       if (resendError) throw resendError;
-      setNotice("درخواست ارسال دوبارهٔ کد ثبت شد. صندوق ورودی و هرزنامه را بررسی کن.");
+      setResendCooldown(60);
+      setNotice("درخواست ارسال مجدد پذیرفته شد. آخرین ایمیل را بررسی کن؛ کدهای قبلی ممکن است دیگر معتبر نباشند.");
     } catch (caught) {
+      setResendCooldown(0);
       setError(getAuthErrorMessage(caught, "signup"));
     } finally {
       setBusy(false);
@@ -211,9 +212,8 @@ function AuthFormContent() {
   const resendSigninConfirmation = async () => {
     if (!supabase || !email.trim()) return;
     setBusy(true);
-    setResendCooldown(30);
     setError("");
-    setNotice("");
+    setNotice("در حال ارسال درخواست به سرویس ایمیل…");
     try {
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
@@ -221,8 +221,10 @@ function AuthFormContent() {
         options: { emailRedirectTo: CANONICAL_SITE_URL + "/login" },
       });
       if (resendError) throw resendError;
-      setNotice("درخواست ارسال دوبارهٔ ایمیل تأیید ثبت شد. اگر نشانی ایمیل درست و فعال باشد، پیام به آن ارسال می‌شود. پوشهٔ هرزنامه را هم بررسی کن.");
+      setResendCooldown(60);
+      setNotice("درخواست ارسال مجدد پذیرفته شد. اگر نشانی ایمیل درست و فعال باشد، پیام به آن ارسال می‌شود؛ پوشهٔ هرزنامه را هم بررسی کن.");
     } catch (caught) {
+      setResendCooldown(0);
       setError(getAuthErrorMessage(caught, "signin"));
     } finally {
       setBusy(false);
