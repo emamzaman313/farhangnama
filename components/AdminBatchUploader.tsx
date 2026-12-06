@@ -273,10 +273,12 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           if (alive) setPreviewUrl(originalUrl);
           return;
         }
+        // Keep the live preview deliberately lightweight; the upload output
+        // is rendered separately at higher resolution one image at a time.
         const output = await createWatermarkedImageFile(firstPreviewFile, qrEnabled ? qrRef.current : null, {
           ...settings,
           textEnabled,
-        });
+        }, 1280);
         generatedUrl = URL.createObjectURL(output);
         if (alive) setPreviewUrl(generatedUrl);
       } catch {
