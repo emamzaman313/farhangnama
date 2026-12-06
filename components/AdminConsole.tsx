@@ -139,14 +139,14 @@ export function AdminConsole() {
     setLoadingData(true);
     const [postResult, commentResult, supportResult, settingResult, postCount, commentCount, supportCount, pendingResult] =
       await Promise.all([
-        supabase.from("posts").select("*").order("created_at", { ascending: false }).limit(100),
-        supabase.from("comments").select("id, post_id, content, visible, created_at, profiles(display_name), posts(title)").order("created_at", { ascending: false }).limit(100),
-        supabase.from("support_requests").select("id, amount_toman, donor_name, message, transfer_reference, payment_status, created_at, items_snapshot, campaign_id, receipt_path, receipt_uploaded_at, profiles(display_name)").order("created_at", { ascending: false }).limit(100),
-        supabase.from("site_settings").select("bank_name, card_holder, card_number, iban, donation_message, music_url, music_title, music_enabled").eq("id", 1).maybeSingle(),
-        supabase.from("posts").select("*", { count: "exact", head: true }),
-        supabase.from("comments").select("*", { count: "exact", head: true }),
-        supabase.from("support_requests").select("*", { count: "exact", head: true }),
-        supabase.from("comments").select("*", { count: "exact", head: true }).eq("visible", false),
+        client.from("posts").select("*").order("created_at", { ascending: false }).limit(100),
+        client.from("comments").select("id, post_id, content, visible, created_at, profiles(display_name), posts(title)").order("created_at", { ascending: false }).limit(100),
+        client.from("support_requests").select("id, amount_toman, donor_name, message, transfer_reference, payment_status, created_at, items_snapshot, campaign_id, receipt_path, receipt_uploaded_at, profiles(display_name)").order("created_at", { ascending: false }).limit(100),
+        client.from("site_settings").select("bank_name, card_holder, card_number, iban, donation_message, music_url, music_title, music_enabled").eq("id", 1).maybeSingle(),
+        client.from("posts").select("*", { count: "exact", head: true }),
+        client.from("comments").select("*", { count: "exact", head: true }),
+        client.from("support_requests").select("*", { count: "exact", head: true }),
+        client.from("comments").select("*", { count: "exact", head: true }).eq("visible", false),
       ]);
     if (postResult.data) setPosts(postResult.data as CulturalPost[]);
     if (commentResult.data) setComments(commentResult.data as unknown as CommentRow[]);
