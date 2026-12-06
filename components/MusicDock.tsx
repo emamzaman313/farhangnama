@@ -19,6 +19,8 @@ export function MusicDock() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const touchStartY = useRef<number | null>(null);
   const attemptedPlay = useRef(false);
+  const interruptedByVideo = useRef(false);
+  const activeVideoPostId = useRef<string | null>(null);
   const [settings, setSettings] = useState<MusicSettings>(emptySettings);
   const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -26,6 +28,32 @@ export function MusicDock() {
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playBlocked, setPlayBlocked] = useState(false);
+
+  useEffect(() => {
+    const pauseForStoryVideo = (event: Event) => {
+      activeVideoPostId.current = (event as CustomEvent<string>).detail || null;
+      const audio = audioRef.current;
+      if (!audio || audio.paused) return;
+      interruptedByVideo.current = true;
+      audio.pause();
+    };
+    const resumeAfterStoryVideo = (event: Event) => {
+      const stoppedPostId = (event as CustomEvent<string>).detail;
+      if (!stoppedPostId || activeVideoPostId.current !== stoppedPostId) return;
+      activeVideoPostId.current = null;
+      if (!interruptedByVideo.current) return;
+      interruptedByVideo.current = false;
+      const audio = audioRef.current;
+      if (!audio || !settings.music_url || !settings.music_enabled) return;
+      void audio.play().catch(() => setPlayBlocked(true));
+    };
+    window.addEventListener("farhangnama:video-play", pauseForStoryVideo);
+    window.addEventListener("farhangnama:video-stop", resumeAfterStoryVideo);
+    return () => {
+      window.removeEventListener("farhangnama:video-play", pauseForStoryVideo);
+      window.removeEventListener("farhangnama:video-stop", resumeAfterStoryVideo);
+    };
+  }, [settings.music_enabled, settings.music_url]);
 
   useEffect(() => {
     const openPlayer = () => setExpanded(true);

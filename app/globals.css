@@ -2531,3 +2531,96 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
 @keyframes otpFadeIn{from{opacity:0}to{opacity:1}}
 @media(max-width:380px){.otp-stage{min-height:100px;padding:14px 6px}.otp-slot{border-radius:7px}}
 @media(prefers-reduced-motion:reduce){.otp-slot,.otp-orbit,.otp-animation,.otp-check{animation:none!important;transition:none!important}}
+
+
+/* Editorial story-feed motion: reveal, depth, and playback focus. */
+.home-feed-mode .story-scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 30px, 0) scale(.975);
+  transform-origin: 50% 50%;
+  will-change: opacity, transform;
+}
+.home-feed-mode .story-scroll-reveal.story-scroll-revealed {
+  animation: farhangnama-story-arrive .78s cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes farhangnama-story-arrive {
+  0% { opacity: 0; transform: translate3d(0, 34px, 0) scale(.965); }
+  62% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.006); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.home-feed-mode .story-scroll-reveal .story-topline,
+.home-feed-mode .story-scroll-reveal .story-interactions,
+.home-feed-mode .story-scroll-reveal .story-caption,
+.home-feed-mode .story-scroll-reveal .story-card-footer {
+  opacity: 0;
+  transform: translate3d(0, 13px, 0);
+}
+.home-feed-mode .story-scroll-reveal.story-scroll-revealed .story-topline {
+  animation: farhangnama-story-content-in .58s .12s cubic-bezier(.2,.8,.2,1) both;
+}
+.home-feed-mode .story-scroll-reveal.story-scroll-revealed .story-interactions {
+  animation: farhangnama-story-content-in .62s .2s cubic-bezier(.2,.8,.2,1) both;
+}
+.home-feed-mode .story-scroll-reveal.story-scroll-revealed .story-caption {
+  animation: farhangnama-story-content-in .72s .24s cubic-bezier(.2,.8,.2,1) both;
+}
+.home-feed-mode .story-scroll-reveal.story-scroll-revealed .story-card-footer {
+  animation: farhangnama-story-content-in .55s .3s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes farhangnama-story-content-in {
+  from { opacity: 0; transform: translate3d(0, 13px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.home-feed-mode .story-media-backdrop::after {
+  position: absolute;
+  inset: -18%;
+  content: "";
+  pointer-events: none;
+  background: radial-gradient(ellipse at 18% 22%, rgba(220, 196, 132, .16), transparent 34%), radial-gradient(ellipse at 82% 72%, rgba(83, 171, 137, .13), transparent 38%);
+  animation: farhangnama-media-atmosphere 13s ease-in-out infinite alternate;
+}
+@keyframes farhangnama-media-atmosphere {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1); opacity: .55; }
+  to { transform: translate3d(1.5%, 1%, 0) scale(1.06); opacity: 1; }
+}
+.home-feed-mode .story-card { transition: transform .48s cubic-bezier(.2,.8,.2,1), border-color .35s ease, box-shadow .48s ease; }
+.home-feed-mode .video-center-play {
+  opacity: 1;
+  transform: translate3d(-50%, -50%) scale(1);
+  transition: opacity .32s ease, transform .42s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease;
+}
+.home-feed-mode .video-center-play.is-playing {
+  opacity: 0;
+  transform: translate3d(-50%, -50%) scale(.72);
+  pointer-events: none;
+}
+.home-feed-mode .video-center-play:not(:disabled):hover {
+  transform: translate3d(-50%, -50%) scale(1.09);
+  box-shadow: 0 0 0 12px rgba(255,255,255,.09), 0 15px 44px rgba(0,0,0,.3);
+}
+.video-play-spinner {
+  width: 23px;
+  height: 23px;
+  border: 2px solid rgba(255,255,255,.32);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: farhangnama-play-spin .8s linear infinite;
+}
+@keyframes farhangnama-play-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-feed-mode .story-scroll-reveal,
+  .home-feed-mode .story-scroll-reveal.story-scroll-revealed,
+  .home-feed-mode .story-scroll-reveal .story-topline,
+  .home-feed-mode .story-scroll-reveal .story-interactions,
+  .home-feed-mode .story-scroll-reveal .story-caption,
+  .home-feed-mode .story-scroll-reveal .story-card-footer,
+  .home-feed-mode .story-media-backdrop::after,
+  .home-feed-mode .video-center-play,
+  .video-play-spinner {
+    opacity: 1;
+    animation: none !important;
+    transition: none !important;
+    transform: none;
+  }
+  .home-feed-mode .video-center-play.is-playing { opacity: 0; }
+}

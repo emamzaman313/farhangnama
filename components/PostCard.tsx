@@ -158,6 +158,7 @@ export function PostCard({
         videoRef.current?.pause();
         setPlaying(false);
         setVideoBuffering(false);
+        window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
       }
     }, { threshold: [0, 0.12] });
     nearObserver.observe(card);
@@ -166,6 +167,7 @@ export function PostCard({
       nearObserver.disconnect();
       visibleObserver.disconnect();
       videoRef.current?.pause();
+      window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
     };
   }, [post.id, post.media_type]);
 
@@ -356,10 +358,12 @@ export function PostCard({
         setPlaying(true);
       } catch {
         setPlaying(false);
+        window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
       }
     } else {
       video.pause();
       setPlaying(false);
+      window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
     }
   };
 
@@ -575,13 +579,19 @@ export function PostCard({
                   if (activePartIndex < mediaParts.length - 1) {
                     autoplayNextPartRef.current = true;
                     setActivePartIndex((current) => current + 1);
-                  } else setPlaying(false);
+                  } else {
+                    setPlaying(false);
+                    window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
+                  }
                 }}
                 onCanPlay={(event) => {
                   setVideoBuffering(false);
                   if (!autoplayNextPartRef.current) return;
                   autoplayNextPartRef.current = false;
-                  void event.currentTarget.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+                  void event.currentTarget.play().then(() => setPlaying(true)).catch(() => {
+                    setPlaying(false);
+                    window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
+                  });
                 }}
                 onLoadedMetadata={(event) => { setVideoDuration(event.currentTarget.duration); setVideoTime(0); setVideoBuffering(false); }}
                 onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
@@ -625,8 +635,8 @@ export function PostCard({
           {post.media_type === "video" && videoBuffering && <span className="story-video-buffering" role="status">در حال آماده‌سازی پخش…</span>}
           {post.media_type === "video" && mediaPartsError && <span className="story-video-error" role="status">{mediaPartsError}</span>}
           {post.media_type === "video" && (
-            <button className="video-center-play" type="button" onClick={() => void toggleVideo()} aria-label={playing ? "مکث ویدیو" : "پخش ویدیو"}>
-              {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
+            <button className={"video-center-play" + (playing ? " is-playing" : "") + (videoBuffering ? " is-buffering" : "")} type="button" onClick={() => void toggleVideo()} aria-label={playing ? "ویدیو در حال پخش است" : videoBuffering ? "در حال آماده‌سازی ویدیو" : "پخش ویدیو"} aria-hidden={playing} tabIndex={playing ? -1 : 0} disabled={playing || videoBuffering}>
+              {videoBuffering ? <span className="video-play-spinner" aria-hidden="true" /> : <Play size={24} fill="currentColor" />}
             </button>
           )}
 
