@@ -8,7 +8,7 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { useSession } from "@/components/Providers";
 
 type Mode = "signin" | "signup" | "recover" | "new-password";
-const SIGNUP_OTP_LENGTH = 6;
+const SIGNUP_OTP_LENGTH = 8;
 const CANONICAL_SITE_URL = "https://farhangnama.vercel.app";
 
 const modeText: Record<Mode, { title: string; eyebrow: string; button: string; note: string }> = {
@@ -107,7 +107,7 @@ function AuthFormContent() {
       return;
     }
     if (mode === "signup" && signupCodeSent && !signupCode.trim()) {
-      setError("کد شش‌رقمی را وارد کن؛ اگر ایمیل به‌جای کد پیوند تأیید دارد، آن را باز کن و دکمهٔ بررسی وضعیت را بزن.");
+      setError("کد هشت‌رقمی را وارد کن؛ اگر ایمیل به‌جای کد پیوند تأیید دارد، آن را باز کن و دکمهٔ بررسی وضعیت را بزن.");
       return;
     }
     if (((mode === "signup" && !signupCodeSent) || mode === "new-password") && password.length < 8) {
@@ -242,7 +242,7 @@ function AuthFormContent() {
         router.refresh();
         return;
       }
-      setNotice("هنوز نشست تأییدشده‌ای در این مرورگر پیدا نشد. پیوند تأیید را در همین مرورگر باز کن؛ اگر ایمیل کد دارد، کد شش‌رقمی را در کادر وارد کن.");
+      setNotice("هنوز نشست تأییدشده‌ای در این مرورگر پیدا نشد. پیوند تأیید را در همین مرورگر باز کن؛ اگر ایمیل کد دارد، کد هشت‌رقمی را در کادر وارد کن.");
     } catch (caught) {
       setError(getAuthErrorMessage(caught, "signup"));
     } finally {
@@ -251,7 +251,7 @@ function AuthFormContent() {
   };
 
   const text = mode === "signup" && signupCodeSent
-    ? { title: "ایمیلت را تأیید کن", eyebrow: "پیام تأیید برای " + email, button: "تأیید کد شش‌رقمی", note: "" }
+    ? { title: "ایمیلت را تأیید کن", eyebrow: "پیام تأیید برای " + email, button: "تأیید کد هشت‌رقمی", note: "" }
     : modeText[mode];
 
   return (
@@ -259,7 +259,7 @@ function AuthFormContent() {
       <span className="auth-icon"><Flower2 size={25} /></span>
       <span className="eyebrow">{text.eyebrow}</span>
       <h1>{text.title}</h1>
-      <p className="auth-intro">{signupCodeSent ? "ایمیل را بررسی کن؛ پیوند تأیید را باز کن یا اگر کد یک‌بارمصرف دریافت کردی، آن را در کادر وارد کن." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
+      <p className="auth-intro">{signupCodeSent ? "ایمیل را بررسی کن؛ پیوند تأیید را باز کن یا اگر کد هشت‌رقمی دریافت کردی، آن را در کادر وارد کن." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
       <section className={"auth-progress auth-progress-" + mode}>
         <div className="auth-progress-heading"><span>وضعیت مسیر</span><strong>{mode === "signin" ? "ورود به حساب" : mode === "recover" ? "بازیابی دسترسی" : mode === "new-password" ? "انتخاب رمز تازه" : signupCodeSent ? "در انتظار تأیید ایمیل" : "تکمیل اطلاعات حساب"}</strong></div>
         <div className="auth-progress-track" role="progressbar" aria-valuenow={mode === "signin" ? 100 : mode === "recover" ? 45 : mode === "new-password" ? 85 : signupCodeSent ? 78 : 32} aria-valuemin={0} aria-valuemax={100}>
@@ -334,8 +334,8 @@ function AuthFormContent() {
         )}
         {mode === "signup" && signupCodeSent && (
           <label className="field signup-code-field">
-            <span>کد شش‌رقمی (اگر در ایمیل دریافت کردی)</span>
-            <span className="input-shell"><ShieldCheck size={17} /><input autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶" /></span>
+            <span>کد هشت‌رقمی (اگر در ایمیل دریافت کردی)</span>
+            <span className="input-shell"><ShieldCheck size={17} /><input autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶۷۸" /></span>
           </label>
         )}
         {((mode === "signup" && !signupCodeSent) || mode === "new-password") && (
