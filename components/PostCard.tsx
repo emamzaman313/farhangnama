@@ -70,6 +70,7 @@ export function PostCard({
   const [videoTime, setVideoTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoNearViewport, setVideoNearViewport] = useState(false);
+  const [thumbnailNearViewport, setThumbnailNearViewport] = useState(false);
   const [cardRevealed, setCardRevealed] = useState(false);
   const [videoBuffering, setVideoBuffering] = useState(false);
   const [activePartIndex, setActivePartIndex] = useState(0);
@@ -144,15 +145,26 @@ export function PostCard({
     return () => observer.disconnect();
   }, [onViewed, post.id]);
 
-  // Load video metadata only shortly before the card reaches the viewport.
-  // This prevents a long feed from opening dozens of simultaneous media requests.
+  // Warm only the next story's poster first. Attach the video source much closer
+  // to the viewport, and let an explicit play action start the video request.
   useEffect(() => {
     if (post.media_type !== "video") return;
     const card = storyCardRef.current;
     if (!card) return;
-    const nearObserver = new IntersectionObserver(([entry]) => {
+    const posterObserver = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setThumbnailNearViewport(true);
+      if (post.thumbnail_url) {
+        const posterImage = new Image();
+        posterImage.decoding = "async";
+        posterImage.src = post.thumbnail_url;
+        if ("decode" in posterImage) void posterImage.decode().catch(() => undefined);
+      }
+      posterObserver.disconnect();
+    }, { rootMargin: "1100px 0px", threshold: 0 });
+    const sourceObserver = new IntersectionObserver(([entry]) => {
       setVideoNearViewport(entry.isIntersecting);
-    }, { rootMargin: "520px 0px", threshold: 0 });
+    }, { rootMargin: "220px 0px", threshold: 0 });
     const visibleObserver = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio < 0.12) {
         videoRef.current?.pause();
@@ -161,15 +173,17 @@ export function PostCard({
         window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
       }
     }, { threshold: [0, 0.12] });
-    nearObserver.observe(card);
+    posterObserver.observe(card);
+    sourceObserver.observe(card);
     visibleObserver.observe(card);
     return () => {
-      nearObserver.disconnect();
+      posterObserver.disconnect();
+      sourceObserver.disconnect();
       visibleObserver.disconnect();
       videoRef.current?.pause();
       window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
     };
-  }, [post.id, post.media_type]);
+  }, [post.id, post.media_type, post.thumbnail_url]);
 
   // A single reveal per card; no scroll event handler or per-frame layout work.
   useEffect(() => {
@@ -352,6 +366,7 @@ export function PostCard({
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
+      video.preload = "auto";
       window.dispatchEvent(new CustomEvent("farhangnama:video-play", { detail: post.id }));
       try {
         await video.play();
@@ -566,8 +581,8 @@ export function PostCard({
                 ref={videoRef}
                 className="story-media story-segment-slide"
                 src={videoNearViewport ? activeMediaPart.url : undefined}
-                poster={post.thumbnail_url || undefined}
-                preload={videoNearViewport ? "metadata" : "none"}
+                poster={thumbnailNearViewport ? post.thumbnail_url || undefined : undefined}
+                preload="none"
                 playsInline
                 muted={muted}
                 onPlay={() => { setPlaying(true); setVideoBuffering(false); }}
@@ -599,7 +614,7 @@ export function PostCard({
             </div>
           ) : post.media_type === "image" ? (
             mediaPartsLoading ? <div className="story-file-loading">در حال آماده‌سازی تصویر کامل…</div> : !brokenImage && !mediaPartsError ? (
-              <img className="story-media" src={assembledMediaUrl || post.media_url} alt={post.title} onLoad={(event) => {
+              <img className="story-media" src={assembledMediaUrl || post.media_url} alt={post.title} loading="lazy" decoding="async" fetchPriority="low" onLoad={(event) => {
                 const { naturalWidth, naturalHeight } = event.currentTarget;
                 setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
               }} onError={() => setBrokenImage(true)} />
