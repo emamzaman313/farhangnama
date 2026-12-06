@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import "./finance-admin.css";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowUpLeft, Banknote, Check, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowUpLeft, Banknote, Check, ImagePlus, Plus, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useSession } from "@/components/Providers";
 import { supabase } from "@/lib/supabase";
 
@@ -41,6 +42,7 @@ export default function FinanceAdminPage() {
   if(loading)return <main className="workbench-shell">در حال بارگذاری…</main>;
   if(!user||role!=="admin")return <main className="workbench-shell"><h1>این بخش برای مدیران است</h1><Link href="/login" className="button button-primary">ورود به حساب</Link></main>;
   return <main className="workbench-shell"><header className="workbench-header"><div><Link href="/admin" className="workbench-back">اتاق فرمان <ArrowUpLeft size={15}/></Link><h1>دفتر مالی و کمپین‌ها</h1><p>کمک‌های تأییدشده، هزینه‌های پرداخت‌شده و تخصیص‌های مستقل در گزارش عمومی جمع‌بندی می‌شوند.</p><Link className="button button-outline" href="/admin/finance/print-catalog"><Banknote size={15}/> مدیریت قیمت کاغذ و بنر</Link></div><button className="button button-outline" type="button" onClick={()=>void load()}><RefreshCw size={15}/> تازه‌سازی</button></header>
+    <Link href="/admin/finance/showcase" className="finance-showcase-entry"><span className="finance-showcase-entry-icon"><ImagePlus size={25}/></span><span className="finance-showcase-entry-copy"><small><Sparkles size={12}/> استودیوی اختصاصی فرهنگ‌نما</small><b>مدیریت و بارگذاری نمونه‌کارهای فرهنگی</b><em>ثبت گزارش کامل، افزودن عکس و ویدئو، تنظیم پوستر، انتشار و مرتب‌سازی آثار</em></span><span className="finance-showcase-entry-action">ورود به استودیو <ArrowUpLeft size={17}/></span></Link>
     {(error||notice)&&<p className={error?"dialogue-error":"dialogue-notice"} role={error?"alert":"status"}>{error||notice}</p>}
     <div className="workbench-layout"><form className="dialogue-card workbench-form" onSubmit={(event)=>void createCampaign(event)}><h2><Plus size={16}/> کمپین حمایت</h2><label>نام کمپین<input required minLength={4} maxLength={180} value={campaignTitle} onChange={(event)=>setCampaignTitle(event.target.value)}/></label><label>هدف و مصرف کمک<textarea required rows={3} maxLength={1200} value={campaignPurpose} onChange={(event)=>setCampaignPurpose(event.target.value)}/></label><label>هدف مالی اختیاری · تومان<input inputMode="numeric" value={target} onChange={(event)=>setTarget(event.target.value.replace(/[^\d]/g,""))}/></label><button className="button button-primary" disabled={busy}><Plus size={15}/> ذخیره پیش‌نویس</button></form>
       <section className="workbench-queue"><h2>کمپین‌ها <small>{campaigns.length}</small></h2>{campaigns.map((campaign)=><article className="project-admin-row" key={campaign.id}><h3>{campaign.title}</h3><p>{campaign.purpose}</p><small>{campaignStatus[campaign.status]||campaign.status} · هدف {campaign.target_toman?`${money.format(campaign.target_toman)} تومان`:"تعیین‌نشده"}</small><div className="appointment-actions">{campaign.status==="draft"&&campaign.created_by!==user.id&&<button className="button button-primary" type="button" disabled={busy} onClick={()=>void setCampaign(campaign,"active")}><Check size={14}/> تأیید و فعال‌سازی</button>}{campaign.status==="active"&&<button className="button button-outline" type="button" disabled={busy} onClick={()=>void setCampaign(campaign,"paused")}>توقف کمپین</button>}{campaign.status==="paused"&&<button className="button button-outline" type="button" disabled={busy} onClick={()=>void setCampaign(campaign,"active")}>فعال‌سازی دوباره</button>}</div></article>)}</section>
