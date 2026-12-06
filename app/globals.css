@@ -2648,3 +2648,41 @@ html[data-theme="dark"] .home-feed-mode .feed-dialogue-link { background: linear
 .admin-support-list-heading{display:grid;gap:3px;padding:15px 18px;border-bottom:1px solid var(--line,#e6e8df)}.admin-support-list-heading b{font-size:12px}.admin-support-list-heading small{color:#879188;font-size:9px}
 .admin-bank-simple-note{margin:4px 0 13px;padding:10px 12px;border:1px solid #dfe9dc;border-radius:10px;background:#f3f8f0;color:#637c68;font-size:9px;line-height:1.9}
 @media(max-width:680px){.admin-receipt-review-row{grid-template-columns:8px minmax(0,1fr) auto;gap:9px}.admin-receipt-open{grid-column:2;justify-self:start}.admin-receipt-review-row .status-select{grid-column:3;grid-row:2;max-width:130px}.admin-receipt-review-row>strong{grid-column:3;grid-row:1}.admin-receipt-review-person{grid-column:2;grid-row:1}.admin-receipt-review-row>.request-status-dot{grid-row:1}.admin-receipt-review-head p{max-width:210px;line-height:1.7}}
+
+/* Shared original bank-card palettes: visual identities, not scans of real payment cards. */
+.bank-card-visual[class*="bank-theme-"],.transfer-card[class*="bank-theme-"],.admin-bank-card-preview[class*="bank-theme-"]{
+  background:radial-gradient(circle at 84% 13%,rgba(255,255,255,.25),transparent 30%),linear-gradient(130deg,var(--bank-a),var(--bank-b) 62%,var(--bank-c))!important;
+}
+.bank-theme-ruby{--bank-a:#791b35;--bank-b:#c64f58;--bank-c:#351327}
+.bank-theme-teal{--bank-a:#075e68;--bank-b:#259b91;--bank-c:#123c50}
+.bank-theme-navy{--bank-a:#142846;--bank-b:#34577d;--bank-c:#09162d}
+.bank-theme-forest{--bank-a:#24543b;--bank-b:#6e9a62;--bank-c:#173b31}
+.bank-theme-sand{--bank-a:#70553a;--bank-b:#c5a16b;--bank-c:#3b3028}
+.bank-theme-steel{--bank-a:#394c5b;--bank-b:#7c929d;--bank-c:#25323d}
+.bank-theme-blue{--bank-a:#124e83;--bank-b:#438bc0;--bank-c:#102b54}
+.bank-theme-indigo{--bank-a:#292c67;--bank-b:#5d68a9;--bank-c:#171d42}
+.bank-theme-green{--bank-a:#17543e;--bank-b:#4b9873;--bank-c:#0c3028}
+.bank-theme-cobalt{--bank-a:#123d8c;--bank-b:#3f77c7;--bank-c:#0b2454}
+.bank-theme-olive{--bank-a:#455b31;--bank-b:#91a65d;--bank-c:#253824}
+.bank-theme-azure{--bank-a:#075c8e;--bank-b:#37a0c6;--bank-c:#12385f}
+.bank-theme-purple{--bank-a:#49336f;--bank-b:#9273b5;--bank-c:#251d48}
+.bank-theme-amber{--bank-a:#81512b;--bank-b:#d3a35b;--bank-c:#422b24}
+.bank-theme-cyan{--bank-a:#0a6682;--bank-b:#5ab7c4;--bank-c:#16405a}
+.bank-theme-sky{--bank-a:#285b8c;--bank-b:#75a7d1;--bank-c:#1a3459}
+.bank-theme-violet{--bank-a:#44326e;--bank-b:#8068b5;--bank-c:#261b45}
+.bank-theme-burgundy{--bank-a:#671b3b;--bank-b:#aa476b;--bank-c:#35112d}
+.bank-theme-slate{--bank-a:#3b4855;--bank-b:#7c8c9b;--bank-c:#202b36}
+.bank-theme-plum{--bank-a:#512b5c;--bank-b:#9a6094;--bank-c:#2b1a3b}
+.bank-theme-rose{--bank-a:#78334b;--bank-b:#c86d78;--bank-c:#3a1c36}
+.bank-theme-turquoise{--bank-a:#126a69;--bank-b:#50a89a;--bank-c:#18454c}
+.bank-theme-deepblue{--bank-a:#1d376b;--bank-b:#5277a8;--bank-c:#101f43}
+.bank-theme-graphite{--bank-a:#303e4a;--bank-b:#6b7b82;--bank-c:#18252d}
+.bank-theme-emerald{--bank-a:#12634e;--bank-b:#4aa37c;--bank-c:#0b342d}
+.bank-theme-jade{--bank-a:#1d5c51;--bank-b:#66a78c;--bank-c:#123b39}
+.admin-bank-card-preview{--bank-a:#791b35;--bank-b:#c64f58;--bank-c:#351327;position:relative;display:grid;gap:12px;max-width:380px;min-height:145px;margin:12px 0 16px;padding:17px 19px;overflow:hidden;border:1px solid #ffffff44;border-radius:16px;color:#fff;box-shadow:0 12px 28px #0002}
+.admin-bank-card-preview:after{position:absolute;content:"";width:170px;height:170px;left:-65px;bottom:-115px;border:1px solid #ffffff55;border-radius:50%;box-shadow:0 0 0 15px #ffffff12,0 0 0 32px #ffffff0b}
+.admin-bank-card-top{display:flex;justify-content:space-between;align-items:center;font-size:10px}
+.admin-bank-card-top span{font-size:20px;color:#f6dfb1}
+.admin-bank-card-preview>strong{font-family:ui-monospace,monospace;text-align:center;letter-spacing:.08em;font-size:clamp(16px,2vw,20px)}
+.admin-bank-card-preview>small{font-size:9px;color:#ffffffd8}
+@media(max-width:520px){.admin-bank-card-preview{min-height:132px;padding:14px}.admin-bank-card-preview>strong{font-size:16px}}
