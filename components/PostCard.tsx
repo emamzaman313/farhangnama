@@ -158,7 +158,7 @@ export function PostCard({
         videoRef.current?.pause();
         setPlaying(false);
         setVideoBuffering(false);
-        window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
+        window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
       }
     }, { threshold: [0, 0.12] });
     nearObserver.observe(card);
@@ -167,7 +167,7 @@ export function PostCard({
       nearObserver.disconnect();
       visibleObserver.disconnect();
       videoRef.current?.pause();
-      window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
+      window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
     };
   }, [post.id, post.media_type]);
 
@@ -358,12 +358,12 @@ export function PostCard({
         setPlaying(true);
       } catch {
         setPlaying(false);
-        window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
+        window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
       }
     } else {
       video.pause();
       setPlaying(false);
-      window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
+      window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
     }
   };
 
@@ -581,7 +581,7 @@ export function PostCard({
                     setActivePartIndex((current) => current + 1);
                   } else {
                     setPlaying(false);
-                    window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
+                    window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
                   }
                 }}
                 onCanPlay={(event) => {
@@ -590,7 +590,7 @@ export function PostCard({
                   autoplayNextPartRef.current = false;
                   void event.currentTarget.play().then(() => setPlaying(true)).catch(() => {
                     setPlaying(false);
-                    window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
+                    window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
                   });
                 }}
                 onLoadedMetadata={(event) => { setVideoDuration(event.currentTarget.duration); setVideoTime(0); setVideoBuffering(false); }}
