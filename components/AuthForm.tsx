@@ -83,6 +83,10 @@ function AuthFormContent() {
       setError("برای ساخت حساب، پذیرش شرایط استفاده لازم است.");
       return;
     }
+    if (mode === "signup" && signupCodeSent && !signupCode.trim()) {
+      setError("کد شش‌رقمی را وارد کن؛ اگر ایمیل به‌جای کد پیوند تأیید دارد، آن را باز کن و دکمهٔ بررسی وضعیت را بزن.");
+      return;
+    }
     if (((mode === "signup" && !signupCodeSent) || mode === "new-password") && password.length < 8) {
       setError("رمز عبور باید دست‌کم ۸ نویسه داشته باشد.");
       return;
@@ -143,16 +147,7 @@ function AuthFormContent() {
         router.push("/profile");
       }
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "یک خطای پیش‌بینی‌نشده رخ داد.";
-      setError(
-        message.toLowerCase().includes("invalid login")
-          ? "ایمیل یا رمز عبور درست نیست."
-          : message.toLowerCase().includes("otp") || message.toLowerCase().includes("token")
-            ? "کد تأیید درست نیست یا زمانش تمام شده؛ کد را بررسی کن یا دوباره بفرست."
-          : message.toLowerCase().includes("already registered")
-            ? "این ایمیل قبلاً حساب ساخته است؛ وارد شو."
-            : message,
-      );
+      setError(getAuthErrorMessage(caught, mode));
     } finally {
       setBusy(false);
     }
@@ -167,12 +162,12 @@ function AuthFormContent() {
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
         email: email.trim().toLowerCase(),
+        options: { emailRedirectTo: window.location.origin + "/login" },
       });
       if (resendError) throw resendError;
       setNotice("درخواست ارسال دوبارهٔ کد ثبت شد. صندوق ورودی و هرزنامه را بررسی کن.");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "ارسال دوبارهٔ کد انجام نشد.";
-      setError(message);
+      setError(getAuthErrorMessage(caught, "signup"));
     } finally {
       setBusy(false);
     }
@@ -193,8 +188,7 @@ function AuthFormContent() {
       }
       setNotice("هنوز نشست تأییدشده‌ای در این مرورگر پیدا نشد. پیوند تأیید را در همین مرورگر باز کن؛ اگر ایمیل کد دارد، کد شش‌رقمی را در کادر وارد کن.");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "بررسی وضعیت تأیید انجام نشد.";
-      setError(message);
+      setError(getAuthErrorMessage(caught, "signup"));
     } finally {
       setBusy(false);
     }
@@ -332,6 +326,41 @@ export function AuthForm() {
       <AuthFormContent />
     </Suspense>
   );
+}
+
+function getAuthErrorMessage(error: unknown, mode: Mode) {
+  const details = error && typeof error === "object"
+    ? error as { message?: unknown; code?: unknown; status?: unknown }
+    : {};
+  const message = typeof details.message === "string" ? details.message : "خطای پیش‌بینی‌نشده‌ای رخ داد.";
+  const code = typeof details.code === "string" ? details.code : "";
+  const normalized = (code + " " + message).toLowerCase();
+
+  if (normalized.includes("email_address_not_authorized")) {
+    return "ارسال ایمیل از طرف سرویس پیش‌فرض Supabase برای این نشانی مجاز نیست. برای ارسال به همهٔ کاربران باید SMTP اختصاصی در تنظیمات احراز هویت فعال شود.";
+  }
+  if (normalized.includes("over_email_send_rate_limit") || normalized.includes("email rate limit exceeded") || details.status === 429) {
+    return "محدودیت ارسال ایمیل Supabase فعال شده است. کمی بعد دوباره تلاش کن؛ برای ارسال پایدار به کاربران باید SMTP اختصاصی تنظیم شود.";
+  }
+  if (normalized.includes("redirect") && (normalized.includes("not allowed") || normalized.includes("allow list"))) {
+    return "نشانی بازگشت پس از تأیید در فهرست مجاز Supabase نیست. نشانی اصلی سایت را در تنظیمات URL احراز هویت مجاز کن.";
+  }
+  if (normalized.includes("invalid login") || normalized.includes("invalid_credentials")) {
+    return "ایمیل یا رمز عبور درست نیست.";
+  }
+  if (normalized.includes("already registered") || normalized.includes("user_already_exists")) {
+    return "این ایمیل قبلاً حساب ساخته است؛ وارد شو.";
+  }
+  if (normalized.includes("otp") || normalized.includes("token") || normalized.includes("expired")) {
+    return "کد تأیید نادرست است یا اعتبارش تمام شده؛ آخرین ایمیل را بررسی کن و در صورت نیاز ایمیل تازه بفرست.";
+  }
+  if (normalized.includes("email not confirmed") || normalized.includes("email_not_confirmed")) {
+    return "ایمیل حساب هنوز تأیید نشده است. ابتدا پیوند یا کد تأیید ایمیل را کامل کن.";
+  }
+  if (mode === "signup" && (normalized.includes("smtp") || normalized.includes("email provider") || normalized.includes("sending"))) {
+    return "ارسال ایمیل انجام نشد: " + message;
+  }
+  return message;
 }
 
 function normalizeOtp(value: string) {
