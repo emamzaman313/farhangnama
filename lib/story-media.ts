@@ -1,4 +1,6 @@
-export const STORY_PART_BYTES = 49 * 1024 * 1024;
+// Stay below the configured 150 MiB Storage object limit. Most videos now upload
+// directly without loading FFmpeg or duplicating the full file in WASM memory.
+export const STORY_PART_BYTES = 145 * 1024 * 1024;
 
 export type StoryMediaKind = "image" | "video" | "audio" | "file";
 export type StoryMediaPart = {
