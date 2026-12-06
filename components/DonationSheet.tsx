@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useSession } from "@/components/Providers";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings } from "@/lib/types";
+import { getBankCardTheme } from "@/lib/bank-card-design";
 import Link from "next/link";
 
 const suggestedAmounts = [50000, 100000, 250000, 500000];
@@ -88,7 +89,7 @@ export function DonationSheet({
           <>
             <h2 id="donation-title">با همراهی تو، کار فرهنگی ادامه پیدا می‌کند</h2>
             <p className="donation-lede">{settings?.donation_message || "هر همراهی، به یک قدم تازه در محله تبدیل می‌شود."}</p>
-            <div className="transfer-card">
+            <div className={"transfer-card bank-theme-"+getBankCardTheme(settings?.bank_name)}>
               <div className="transfer-card-top"><span className="bank-chip">{settings?.bank_name || "اطلاعات پرداخت"}</span><span>انتقال امنِ کارت‌به‌کارت</span></div>
               <div className="card-number-row">
                 <strong dir="ltr">{card ? card.replace(/(\d{4})(?=\d)/g, "$1  ") : "شماره کارت را مدیر تنظیم می‌کند"}</strong>

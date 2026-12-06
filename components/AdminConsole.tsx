@@ -46,6 +46,7 @@ import {
 import { createMediaUploadTarget, uploadMediaFile, type MediaUploadTarget } from "@/lib/upload";
 import { supabase } from "@/lib/supabase";
 import type { SiteSettings, SupportRequest, CulturalPost } from "@/lib/types";
+import { BANK_CARD_OPTIONS, getBankCardTheme } from "@/lib/bank-card-design";
 import { BrandMark } from "@/components/BrandMark";
 import { AdminActivityCenter } from "@/components/AdminActivityCenter";
 import { AdminBatchUploader } from "@/components/AdminBatchUploader";
@@ -711,9 +712,10 @@ export function AdminConsole() {
               <div className="settings-grid">
                 <form className="admin-surface bank-settings-card" onSubmit={(event) => void saveSettings(event)}>
                   <div className="surface-heading"><div><span className="settings-heading-icon amber"><Banknote size={18} /></span><div><h2>اطلاعات کارت‌به‌کارت</h2><small>این اطلاعات به همهٔ کاربران نمایش داده می‌شود.</small></div></div><span className="public-label">عمومی</span></div>
-                  <label className="field"><span>نام بانک</span><input className="plain-input" value={settings.bank_name} onChange={(event) => updateSetting("bank_name", event.target.value)} placeholder="مثلاً بانک ملی" /></label>
+                  <label className="field"><span>بانک و طرح کارت</span><select className="plain-input" value={settings.bank_name} onChange={(event) => updateSetting("bank_name", event.target.value)}><option value="">انتخاب بانک</option>{BANK_CARD_OPTIONS.map((bank) => <option key={bank.label} value={bank.label}>{bank.label}</option>)}</select></label>
                   <label className="field"><span>نام صاحب حساب</span><input className="plain-input" value={settings.card_holder} onChange={(event) => updateSetting("card_holder", event.target.value)} placeholder="نام مطابق کارت بانکی" /></label>
                   <label className="field"><span>شماره کارت</span><input className="plain-input card-input" inputMode="numeric" dir="ltr" value={settings.card_number} onChange={(event) => updateSetting("card_number", event.target.value.replace(/[^\d\s]/g, "").slice(0, 23))} placeholder="0000 0000 0000 0000" maxLength={23} /></label>
+                  <div className={"admin-bank-card-preview bank-theme-"+getBankCardTheme(settings.bank_name)} aria-live="polite"><div className="admin-bank-card-top"><b>{settings.bank_name || "طرح کارت بانکی"}</b><span>◈</span></div><strong dir="ltr">{settings.card_number || "0000 0000 0000 0000"}</strong><small>به نام {settings.card_holder || "نام صاحب کارت"}</small></div>
                   <p className="admin-bank-simple-note">همین سه مورد کافی است؛ شماره کارت و نام صاحب آن به شکل یک کارت زیبا در صفحهٔ حمایت نمایش داده می‌شود.</p>
                   <button className="button button-primary full-button" type="submit" disabled={savingSettings}>{savingSettings ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />} ذخیرهٔ اطلاعات پرداخت <ArrowLeft size={16} /></button>
                 </form>
