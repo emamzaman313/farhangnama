@@ -9,5 +9,5 @@ using (
   select 1 from public.support_requests sr
   where sr.id::text=(storage.foldername(name))[2]
     and sr.user_id=(select auth.uid())
- );
+ ));
 commit;
