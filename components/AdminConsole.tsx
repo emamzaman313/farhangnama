@@ -153,7 +153,7 @@ export function AdminConsole() {
       const rows = supportResult.data as unknown as SupportRequest[];
       setSupportRequests(rows);
       const signed = await Promise.all(rows.filter((row) => row.receipt_path).map(async (row) => {
-        const { data } = await supabase.storage.from("payment-receipts").createSignedUrl(row.receipt_path as string, 3600);
+        const { data } = await client.storage.from("payment-receipts").createSignedUrl(row.receipt_path as string, 3600);
         return [row.id, data?.signedUrl || ""] as const;
       }));
       setReceiptUrls(Object.fromEntries(signed));
