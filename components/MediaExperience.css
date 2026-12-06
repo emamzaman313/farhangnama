@@ -1,0 +1,101 @@
+/* Scroll-aware story cards and low-cost video loading states. */
+.story-scroll-reveal {
+  transform: translate3d(0, 0, 0);
+  transform-origin: 50% 70%;
+  will-change: auto;
+}
+.story-scroll-revealed {
+  animation: farhangnama-story-enter .72s cubic-bezier(.2,.72,.2,1) both;
+}
+.story-scroll-revealed .story-media-wrap {
+  animation: farhangnama-media-enter .9s cubic-bezier(.2,.72,.2,1) both;
+}
+.story-video-buffering,
+.story-video-error {
+  position: absolute;
+  z-index: 8;
+  inset-inline-start: 50%;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  max-width: calc(100% - 32px);
+  padding: 10px 15px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(9,24,20,.78);
+  box-shadow: 0 12px 34px rgba(0,0,0,.2);
+  backdrop-filter: blur(14px);
+  transform: translate(-50%,-50%);
+  font-size: 11px;
+  line-height: 1.8;
+  text-align: center;
+  pointer-events: none;
+}
+.story-video-buffering::before {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border: 2px solid rgba(255,255,255,.35);
+  border-top-color: #e2c47d;
+  border-radius: 50%;
+  content: "";
+  animation: farhangnama-video-spin .8s linear infinite;
+}
+.story-video-error {
+  top: auto;
+  bottom: 86px;
+  color: #fff2ed;
+  border-color: rgba(255,180,160,.28);
+  background: rgba(72,24,19,.88);
+  transform: translateX(-50%);
+}
+.story-video-segment-stage {
+  contain: layout paint;
+}
+.story-video-segment-stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #0c1713;
+}
+.story-segment-slide {
+  animation: farhangnama-video-arrive .42s cubic-bezier(.2,.72,.2,1) both;
+}
+.story-video-controls input[type="range"] {
+  accent-color: #d9b66d;
+}
+@keyframes farhangnama-story-enter {
+  from { opacity: .68; transform: translate3d(0,22px,0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+}
+@keyframes farhangnama-media-enter {
+  from { filter: saturate(.82); }
+  to { filter: saturate(1); }
+}
+@keyframes farhangnama-video-arrive {
+  from { opacity: .55; transform: scale(1.012); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes farhangnama-video-spin {
+  to { transform: rotate(360deg); }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .story-scroll-revealed {
+    transition: box-shadow .35s ease, border-color .35s ease;
+  }
+  .story-scroll-revealed:hover {
+    box-shadow: 0 22px 58px rgba(12,35,27,.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-scroll-revealed,
+  .story-scroll-revealed .story-media-wrap,
+  .story-segment-slide,
+  .story-video-buffering::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
