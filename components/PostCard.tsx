@@ -358,6 +358,7 @@ export function PostCard({
         setPlaying(true);
       } catch {
         setPlaying(false);
+        window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
       }
     } else {
       video.pause();
@@ -587,7 +588,10 @@ export function PostCard({
                   setVideoBuffering(false);
                   if (!autoplayNextPartRef.current) return;
                   autoplayNextPartRef.current = false;
-                  void event.currentTarget.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+                  void event.currentTarget.play().then(() => setPlaying(true)).catch(() => {
+                    setPlaying(false);
+                    window.dispatchEvent(new CustomEvent("farhangnama:video-stop"));
+                  });
                 }}
                 onLoadedMetadata={(event) => { setVideoDuration(event.currentTarget.duration); setVideoTime(0); setVideoBuffering(false); }}
                 onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
