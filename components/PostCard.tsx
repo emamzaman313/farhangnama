@@ -32,6 +32,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "@/components/Providers";
 import { supabase } from "@/lib/supabase";
 import type { CulturalPost } from "@/lib/types";
+import "./MediaExperience.css";
 
 const localDate = new Intl.DateTimeFormat("fa-IR", { month: "long", day: "numeric" });
 const formatNumber = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
@@ -68,6 +69,9 @@ export function PostCard({
   const [muted, setMuted] = useState(false);
   const [videoTime, setVideoTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
+  const [videoNearViewport, setVideoNearViewport] = useState(false);
+  const [cardRevealed, setCardRevealed] = useState(false);
+  const [videoBuffering, setVideoBuffering] = useState(false);
   const [activePartIndex, setActivePartIndex] = useState(0);
   const [assembledMediaUrl, setAssembledMediaUrl] = useState("");
   const [mediaPartsLoading, setMediaPartsLoading] = useState(false);
@@ -95,6 +99,8 @@ export function PostCard({
     setPlaying(false);
     setVideoTime(0);
     setVideoDuration(0);
+    setVideoBuffering(false);
+    setMediaPartsError("");
     autoplayNextPartRef.current = false;
   }, [post.id]);
 
@@ -137,6 +143,58 @@ export function PostCard({
     observer.observe(article);
     return () => observer.disconnect();
   }, [onViewed, post.id]);
+
+  // Load video metadata only shortly before the card reaches the viewport.
+  // This prevents a long feed from opening dozens of simultaneous media requests.
+  useEffect(() => {
+    if (post.media_type !== "video") return;
+    const card = storyCardRef.current;
+    if (!card) return;
+    const nearObserver = new IntersectionObserver(([entry]) => {
+      setVideoNearViewport(entry.isIntersecting);
+    }, { rootMargin: "520px 0px", threshold: 0 });
+    const visibleObserver = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < 0.12) {
+        videoRef.current?.pause();
+        setPlaying(false);
+        setVideoBuffering(false);
+      }
+    }, { threshold: [0, 0.12] });
+    nearObserver.observe(card);
+    visibleObserver.observe(card);
+    return () => {
+      nearObserver.disconnect();
+      visibleObserver.disconnect();
+      videoRef.current?.pause();
+    };
+  }, [post.id, post.media_type]);
+
+  // A single reveal per card; no scroll event handler or per-frame layout work.
+  useEffect(() => {
+    const card = storyCardRef.current;
+    if (!card) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setCardRevealed(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.08 });
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [post.id]);
+
+  // Only one story video may play at a time, even when cards overlap during scrolling.
+  useEffect(() => {
+    const stopOtherVideos = (event: Event) => {
+      const activePostId = (event as CustomEvent<string>).detail;
+      if (activePostId !== post.id) {
+        videoRef.current?.pause();
+        setPlaying(false);
+      }
+    };
+    window.addEventListener("farhangnama:video-play", stopOtherVideos);
+    return () => window.removeEventListener("farhangnama:video-play", stopOtherVideos);
+  }, [post.id]);
 
   useEffect(() => {
     const ownReaction = user ? post.reaction_user_types?.find((reaction) => reaction.user_id === user.id)?.reaction_type : undefined;
@@ -292,6 +350,7 @@ export function PostCard({
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
+      window.dispatchEvent(new CustomEvent("farhangnama:video-play", { detail: post.id }));
       try {
         await video.play();
         setPlaying(true);
@@ -493,7 +552,7 @@ export function PostCard({
 
   return (
     <>
-      <article ref={storyCardRef} id={"story-" + post.id} className={"story-card" + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (portraitImageRatio ? " story-card-portrait" : "")} style={portraitCardWidth ? { width: portraitCardWidth } : undefined}>
+      <article ref={storyCardRef} id={"story-" + post.id} className={"story-card story-scroll-reveal" + (cardRevealed ? " story-scroll-revealed" : "") + (post.demo ? " story-demo" : "") + (post.media_type === "image" ? " story-card-image" : "") + (portraitImageRatio ? " story-card-portrait" : "")} style={portraitCardWidth ? { width: portraitCardWidth } : undefined}>
         {post.media_type !== "video" && storyTopline}
         <div className={"story-media-wrap" + (post.media_type === "image" ? " story-image-wrap" : "")} style={portraitImageRatio ? { aspectRatio: portraitImageRatio } : undefined}>
           <div className="story-media-backdrop" />
@@ -502,13 +561,16 @@ export function PostCard({
               <video
                 ref={videoRef}
                 className="story-media story-segment-slide"
-                src={activeMediaPart.url}
+                src={videoNearViewport ? activeMediaPart.url : undefined}
                 poster={post.thumbnail_url || undefined}
-                preload="metadata"
+                preload={videoNearViewport ? "metadata" : "none"}
                 playsInline
                 muted={muted}
-                onPlay={() => setPlaying(true)}
+                onPlay={() => { setPlaying(true); setVideoBuffering(false); }}
+                onPlaying={() => setVideoBuffering(false)}
+                onWaiting={() => setVideoBuffering(true)}
                 onPause={() => setPlaying(false)}
+                onError={() => { setVideoBuffering(false); setMediaPartsError("پخش این بخش از ویدیو ناموفق بود؛ اتصال یا قالب فایل را بررسی کن."); }}
                 onEnded={() => {
                   if (activePartIndex < mediaParts.length - 1) {
                     autoplayNextPartRef.current = true;
@@ -516,11 +578,12 @@ export function PostCard({
                   } else setPlaying(false);
                 }}
                 onCanPlay={(event) => {
+                  setVideoBuffering(false);
                   if (!autoplayNextPartRef.current) return;
                   autoplayNextPartRef.current = false;
                   void event.currentTarget.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
                 }}
-                onLoadedMetadata={(event) => { setVideoDuration(event.currentTarget.duration); setVideoTime(0); }}
+                onLoadedMetadata={(event) => { setVideoDuration(event.currentTarget.duration); setVideoTime(0); setVideoBuffering(false); }}
                 onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
               />
             </div>
@@ -552,13 +615,15 @@ export function PostCard({
           {post.media_type === "video" && storyTopline}
           {hasMultipleVideoParts && <div className="story-segment-indicator" dir="ltr">
             <div className="story-segment-bars">{mediaParts.map((part, index) => <button key={part.url} type="button" aria-label={"رفتن به بخش " + (index + 1)} className={index === activePartIndex ? "is-active" : index < activePartIndex ? "is-done" : ""} onClick={() => { autoplayNextPartRef.current = false; setActivePartIndex(index); setPlaying(false); }} />)}</div>
-            <span>بخش {formatNumber(activePartIndex + 1)} از {formatNumber(mediaParts.length)} · هر بخش حداکثر ۴۹ مگابایت</span>
+            <span>بخش {formatNumber(activePartIndex + 1)} از {formatNumber(mediaParts.length)} · هر بخش حداکثر ۱۴۵ مگابایت</span>
             <div className="story-segment-arrows"><button type="button" disabled={activePartIndex === 0} onClick={() => { setActivePartIndex((v) => Math.max(0, v - 1)); setPlaying(false); }} aria-label="بخش قبلی"><ArrowRight size={14}/></button><button type="button" disabled={activePartIndex === mediaParts.length - 1} onClick={() => { setActivePartIndex((v) => Math.min(mediaParts.length - 1, v + 1)); setPlaying(false); }} aria-label="بخش بعدی"><ArrowLeft size={14}/></button></div>
           </div>}
 
 
           {post.demo && post.media_type === "video" && <span className="preview-badge">پیش‌نمایشِ نمونه</span>}
 
+          {post.media_type === "video" && videoBuffering && <span className="story-video-buffering" role="status">در حال آماده‌سازی پخش…</span>}
+          {post.media_type === "video" && mediaPartsError && <span className="story-video-error" role="status">{mediaPartsError}</span>}
           {post.media_type === "video" && (
             <button className="video-center-play" type="button" onClick={() => void toggleVideo()} aria-label={playing ? "مکث ویدیو" : "پخش ویدیو"}>
               {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}

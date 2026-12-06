@@ -8,6 +8,7 @@ import type { ImageWatermarkSettings } from "@/lib/image-watermark";
 import { supabase } from "@/lib/supabase";
 import { getStoryMediaKind, getStoryMimeType, prepareStoryMediaParts, type StoryMediaPart } from "@/lib/story-media";
 import "./AdminBatchUploader.css";
+import "./AdminBatchMotion.css";
 
 type ItemStatus = "queued" | "uploading" | "ready" | "paused" | "done" | "error";
 type QueueItem = { id: string; postId: string; file: File; target: MediaUploadTarget; partTargets?: MediaUploadTarget[]; uploadedParts?: StoryMediaPart[]; uploadedMimeType?: string; uploadedUrl?: string; status: ItemStatus; progress: number; error?: string };
@@ -31,8 +32,12 @@ const format = new Intl.NumberFormat("fa-IR");
 
 function openDraftDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("drafts");
+    const request = indexedDB.open(DB_NAME, 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("drafts")) db.createObjectStore("drafts");
+      if (!db.objectStoreNames.contains("files")) db.createObjectStore("files");
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error("ذخیرهٔ محلی آماده نشد."));
   });
@@ -40,30 +45,69 @@ function openDraftDb(): Promise<IDBDatabase> {
 
 async function readDraft(): Promise<Draft | null> {
   const db = await openDraftDb();
-  return new Promise((resolve, reject) => {
+  const draft = await new Promise<Draft | null>((resolve, reject) => {
     const request = db.transaction("drafts", "readonly").objectStore("drafts").get(DRAFT_KEY);
-    request.onsuccess = () => { db.close(); resolve((request.result as Draft | undefined) || null); };
-    request.onerror = () => { db.close(); reject(request.error); };
+    request.onsuccess = () => resolve((request.result as Draft | undefined) || null);
+    request.onerror = () => reject(request.error);
   });
+  if (!draft) { db.close(); return null; }
+
+  // File blobs live in their own object store. Reading queue metadata no longer
+  // clones every large video again after each progress/status update.
+  const legacyFiles: Array<{ id: string; file?: File }> = [];
+  const items = await Promise.all(draft.items.map(async (item) => {
+    const storedFile = await new Promise<File | undefined>((resolve, reject) => {
+      const request = db.transaction("files", "readonly").objectStore("files").get(item.id);
+      request.onsuccess = () => resolve(request.result as File | undefined);
+      request.onerror = () => reject(request.error);
+    });
+    if (!storedFile && item.file) legacyFiles.push({ id: item.id, file: item.file });
+    return { ...item, file: storedFile || item.file };
+  }));
+  db.close();
+
+  // Migrate only legacy entries that have not yet been copied to the file store.
+  if (legacyFiles.length) await storeDraftFiles(legacyFiles);
+  return { ...draft, items } as Draft;
 }
 
 async function writeDraft(draft: Draft): Promise<void> {
   const db = await openDraftDb();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction("drafts", "readwrite");
-    transaction.objectStore("drafts").put(draft, DRAFT_KEY);
+    const metadata = {
+      ...draft,
+      items: draft.items.map(({ file: _file, ...item }) => item),
+    };
+    transaction.objectStore("drafts").put(metadata, DRAFT_KEY);
     transaction.oncomplete = () => { db.close(); resolve(); };
     transaction.onerror = () => { db.close(); reject(transaction.error); };
+    transaction.onabort = () => { db.close(); reject(transaction.error || new Error("ذخیرهٔ صف ناموفق بود.")); };
+  });
+}
+
+async function storeDraftFiles(items: Array<{ id: string; file?: File }>): Promise<void> {
+  const db = await openDraftDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction("files", "readwrite");
+    const store = transaction.objectStore("files");
+    for (const item of items) if (item.file) store.put(item.file, item.id);
+    transaction.oncomplete = () => { db.close(); resolve(); };
+    transaction.onerror = () => { db.close(); reject(transaction.error); };
+    transaction.onabort = () => { db.close(); reject(transaction.error || new Error("ذخیرهٔ فایل‌های صف ناموفق بود.")); };
   });
 }
 
 async function removeDraft(): Promise<void> {
+  const current = await readDraft();
   const db = await openDraftDb();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction("drafts", "readwrite");
+    const transaction = db.transaction(["drafts", "files"], "readwrite");
     transaction.objectStore("drafts").delete(DRAFT_KEY);
+    for (const item of current?.items || []) transaction.objectStore("files").delete(item.id);
     transaction.oncomplete = () => { db.close(); resolve(); };
     transaction.onerror = () => { db.close(); reject(transaction.error); };
+    transaction.onabort = () => { db.close(); reject(transaction.error || new Error("پاک‌سازی صف ناموفق بود.")); };
   });
 }
 
@@ -201,11 +245,13 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
     const next = [...itemsRef.current, ...accepted];
     setItems(next);
     try {
+      // Persist each selected File once; later progress writes update only small metadata.
+      await storeDraftFiles(accepted);
       await writeDraft(makeDraft(next));
-      setMessage(accepted.length ? format.format(accepted.length) + " فایل به صف اضافه شد و ترتیب انتخاب حفظ شد." : "");
+      setMessage(accepted.length ? format.format(accepted.length) + " فایل به صف اضافه شد و ترتیب انتخاب حفظ شد. فایل‌ها جداگانه ذخیره شدند تا صفِ ویدیوهای حجیم سبک بماند." : "");
       setError(rejected.length ? "این فایل‌ها اضافه نشدند: " + rejected.slice(0, 3).join("، ") : "");
     } catch {
-      setError("فایل‌ها انتخاب شدند، اما ذخیرهٔ پایدار صف ممکن نشد. فضای ذخیره‌سازی مرورگر را بررسی کن.");
+      setError("فایل‌ها برای همین نشست انتخاب شدند، اما ذخیرهٔ پایدار آن‌ها در مرورگر ممکن نشد؛ فضای ذخیره‌سازی دستگاه را بررسی کن و صفحه را نبند.");
     }
   };
 
@@ -334,8 +380,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
             break;
           }
           updateItem(item.id, { status: "error", error: reason });
-          setError("آپلود «" + item.file.name + "» متوقف شد. بخش‌های موفق نگه داشته شدند و فقط بخش‌های باقی‌مانده دوباره ارسال می‌شوند.");
-          break;
+          setError("آپلود «" + item.file.name + "» ناموفق بود؛ صف ادامه پیدا می‌کند و می‌توانی همین فایل را بعداً دوباره تلاش کنی.");
+          continue;
         } finally {
           controlsRef.current = null;
         }
@@ -380,8 +426,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           } catch (caught) {
             const reason = caught instanceof Error ? caught.message : "ثبت روایت ناموفق بود.";
             updateItem(item.id, { status: "error", error: reason });
-            setError("ثبت روایت «" + item.file.name + "» انجام نشد. بخش‌های بارگذاری‌شده حفظ شده‌اند و فقط مرحلهٔ انتشار دوباره تلاش می‌شود.");
-            break;
+            setError("ثبت روایت «" + item.file.name + "» انجام نشد؛ سایر فایل‌های آماده منتشر می‌شوند و این مورد برای تلاش دوباره باقی می‌ماند.");
+            continue;
           }
         }
       }
@@ -427,7 +473,13 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
   };
 
   const retryFailed = () => {
-    const next = itemsRef.current.map((item) => item.status === "error" ? { ...item, status: item.uploadedUrl ? "ready" as const : "queued" as const, progress: item.uploadedUrl ? 100 : 0, error: undefined } : item);
+    const next = itemsRef.current.map((item) => {
+      if (item.status !== "error") return item;
+      const complete = item.partTargets?.length
+        ? (item.uploadedParts?.length || 0) === item.partTargets.length && !(item.uploadedParts || []).some((part) => !part)
+        : Boolean(item.uploadedUrl && item.uploadedParts?.length === 1);
+      return { ...item, status: complete ? "ready" as const : "queued" as const, progress: complete ? 100 : 0, error: undefined };
+    });
     setItems(next);
     void writeDraft(makeDraft(next));
     setError("");
@@ -451,7 +503,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
   return (
     <section className="admin-batch-uploader admin-surface" aria-label="آپلود دسته‌جمعی روایت‌ها">
       <div className="batch-heading">
-        <div><span className="batch-kicker"><ShieldCheck size={14} /> استودیوی انتشار رسانه</span><h2>انتشار دسته‌جمعی روایت‌ها</h2><p>هر نوع فایل را یک‌جا انتخاب کن؛ فایل‌های بزرگ خودکار به بخش‌های حداکثر ۴۹ مگابایتی تقسیم می‌شوند.</p></div>
+        <div><span className="batch-kicker"><ShieldCheck size={14} /> استودیوی انتشار رسانه</span><h2>انتشار دسته‌جمعی روایت‌ها</h2><p>هر نوع فایل را یک‌جا انتخاب کن؛ فایل‌های بزرگ خودکار به بخش‌های حداکثر ۱۴۵ مگابایتی تقسیم می‌شوند.</p></div>
         <span className="batch-count"><b>{format.format(items.length)}</b><small>فایل در صف</small></span>
       </div>
 
@@ -482,7 +534,7 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
       </div>
 
       <div className="batch-picker-row">
-        <div><b>فایل‌های روایت</b><small>همهٔ پسوندها · تقسیم خودکار فایل‌های بزرگ به بخش‌های ۴۹ مگابایتی</small></div>
+        <div><b>فایل‌های روایت</b><small>همهٔ پسوندها · تقسیم خودکار فایل‌های بزرگ به بخش‌های ۱۴۵ مگابایتی</small></div>
         <input ref={inputRef} type="file"  multiple disabled={running} onChange={(event) => void addFiles(event)} />
         <button type="button" className="batch-add-button" onClick={() => inputRef.current?.click()} disabled={running}><Plus size={16} /> افزودن فایل‌ها</button>
       </div>

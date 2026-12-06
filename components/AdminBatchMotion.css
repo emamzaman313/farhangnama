@@ -1,0 +1,72 @@
+/* Motion system for the media publishing studio. */
+.admin-batch-uploader {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.batch-file-row {
+  transform-origin: 50% 100%;
+  animation: farhangnama-queue-enter .42s cubic-bezier(.2,.72,.2,1) both;
+  transition: border-color .25s ease, background .25s ease, transform .25s ease, box-shadow .25s ease;
+}
+.batch-file-row:nth-child(2n) { animation-delay: .035s; }
+.batch-file-row.status-uploading {
+  border-color: color-mix(in srgb, var(--green) 38%, var(--line));
+  background: color-mix(in srgb, var(--green-pale) 34%, var(--surface));
+  box-shadow: 0 7px 22px rgba(18,75,62,.07);
+}
+.batch-file-row.status-done {
+  border-color: color-mix(in srgb, #29966b 22%, var(--line));
+}
+.batch-file-track i,
+.batch-progress-summary > span i {
+  transition: width .48s cubic-bezier(.2,.72,.2,1);
+}
+.batch-start-button,
+.batch-pause-button,
+.batch-secondary-button,
+.batch-add-button {
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+}
+.batch-start-button:active,
+.batch-pause-button:active,
+.batch-secondary-button:active,
+.batch-add-button:active { transform: scale(.975); }
+.batch-current-file {
+  animation: farhangnama-queue-enter .35s ease both;
+}
+.batch-message,
+.batch-error {
+  animation: farhangnama-status-enter .3s ease both;
+}
+@keyframes farhangnama-queue-enter {
+  from { opacity: 0; transform: translate3d(0,10px,0) scale(.99); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+}
+@keyframes farhangnama-status-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .batch-file-row:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 9px 24px rgba(18,45,34,.08);
+  }
+  .batch-start-button:hover,
+  .batch-add-button:hover { filter: brightness(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .batch-file-row,
+  .batch-current-file,
+  .batch-message,
+  .batch-error,
+  .batch-start-button,
+  .batch-pause-button,
+  .batch-secondary-button,
+  .batch-add-button,
+  .batch-file-track i,
+  .batch-progress-summary > span i {
+    animation: none !important;
+    transition: none !important;
+  }
+}
