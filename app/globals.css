@@ -879,7 +879,7 @@ html[data-theme="dark"] .about-art { background: linear-gradient(145deg, #203d33
 .auth-intro { margin: 4px 0 20px; color: var(--muted); font-size: 9px; line-height: 1.9; }
 .auth-form { display: grid; gap: 2px; }
 .auth-form .field { margin-bottom: 10px; }
-.signup-code-field input { text-align: center; font-size: 20px; font-weight: 800; letter-spacing: .32em; font-variant-numeric: tabular-nums; }
+.signup-code-field input { width: 100%; min-width: 0; text-align: center; font-size: clamp(17px, 4.5vw, 22px); font-weight: 800; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
 .signup-resend { justify-self: center; margin-top: 5px; }
 .input-shell input { min-height: 40px; }
 .field-icon-button { display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); border: 0; background: none; cursor: pointer; }
