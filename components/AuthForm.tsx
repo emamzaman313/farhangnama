@@ -98,10 +98,11 @@ function AuthFormContent() {
         const { error: verifyError } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
           token: signupCode.trim(),
-          type: "signup",
+          type: "email",
         });
         if (verifyError) throw verifyError;
-        router.push("/");
+        router.replace("/");
+        router.refresh();
       } else if (mode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
@@ -112,10 +113,14 @@ function AuthFormContent() {
           },
         });
         if (authError) throw authError;
-        if (data.session) router.push("/");
-        else {
+        if (data.session) {
+          router.replace("/");
+          router.refresh();
+        } else if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setError("این ایمیل قبلاً در فرهنگ‌نما ثبت شده است. وارد حساب شو یا از بازیابی رمز عبور استفاده کن.");
+        } else {
           setSignupCodeSent(true);
-          setNotice("درخواست ارسال کد تأیید ثبت شد. اگر پیام در صندوق ورودی نبود، پوشهٔ هرزنامه را بررسی کن یا کد را دوباره بفرست.");
+          setNotice("درخواست تأیید ثبت شد. صندوق ورودی و هرزنامه را بررسی کن: اگر ایمیل پیوند تأیید دارد، روی آن بزن؛ اگر کد شش‌رقمی دارد، همین‌جا واردش کن.");
         }
       } else if (mode === "signin") {
         const { error: authError } = await supabase.auth.signInWithPassword({
@@ -173,8 +178,30 @@ function AuthFormContent() {
     }
   };
 
+  const checkSignupVerification = async () => {
+    if (!supabase) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (data.session?.user) {
+        router.replace("/");
+        router.refresh();
+        return;
+      }
+      setNotice("هنوز نشست تأییدشده‌ای در این مرورگر پیدا نشد. پیوند تأیید را در همین مرورگر باز کن؛ اگر ایمیل کد دارد، کد شش‌رقمی را در کادر وارد کن.");
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "بررسی وضعیت تأیید انجام نشد.";
+      setError(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const text = mode === "signup" && signupCodeSent
-    ? { title: "کد تأیید را وارد کن", eyebrow: `کد به ${email} فرستاده شد`, button: "تأیید کد و ساخت حساب", note: "" }
+    ? { title: "ایمیلت را تأیید کن", eyebrow: "پیام تأیید برای " + email, button: "تأیید کد شش‌رقمی", note: "" }
     : modeText[mode];
 
   return (
@@ -182,7 +209,7 @@ function AuthFormContent() {
       <span className="auth-icon"><Flower2 size={25} /></span>
       <span className="eyebrow">{text.eyebrow}</span>
       <h1>{text.title}</h1>
-      <p className="auth-intro">{signupCodeSent ? "کد شش‌رقمی ایمیل را وارد کن تا حساب فعال شود." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
+      <p className="auth-intro">{signupCodeSent ? "ایمیل را بررسی کن؛ پیوند تأیید را باز کن یا اگر کد یک‌بارمصرف دریافت کردی، آن را در کادر وارد کن." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
 
       {!supabaseConfigured && (
         <div className="notice notice-info">
@@ -228,8 +255,8 @@ function AuthFormContent() {
         )}
         {mode === "signup" && signupCodeSent && (
           <label className="field signup-code-field">
-            <span>کد تأیید ایمیل</span>
-            <span className="input-shell"><ShieldCheck size={17} /><input required autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶" /></span>
+            <span>کد شش‌رقمی (اگر در ایمیل دریافت کردی)</span>
+            <span className="input-shell"><ShieldCheck size={17} /><input autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶" /></span>
           </label>
         )}
         {((mode === "signup" && !signupCodeSent) || mode === "new-password") && (
@@ -265,7 +292,10 @@ function AuthFormContent() {
         </button>
         {mode === "signup" && signupCodeSent && (
           <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void resendSignupCode()}>
-            ارسال دوبارهٔ کد
+            ارسال دوبارهٔ ایمیل تأیید
+          </button>
+          <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void checkSignupVerification()}>
+            ایمیلم را تأیید کرده‌ام؛ بررسی وضعیت
           </button>
         )}
       </form>
