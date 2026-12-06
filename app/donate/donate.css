@@ -126,3 +126,28 @@
 .admin-bank-card-preview>small,.admin-bank-card-preview>em{position:relative;z-index:2;font-size:9px;font-style:normal}
 .admin-card-number-below{font:800 13px ui-monospace,monospace;letter-spacing:.04em;color:#fff}
 @media(max-width:520px){.bank-card-visual .bank-card-photo{height:168px}.bank-card-number-external b{font-size:15px}}
+
+/* Clear, consent-first cultural support notice */
+.culture-notice-backdrop{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow-y:auto;padding:18px;background:rgba(7,22,17,.76);backdrop-filter:blur(13px);animation:cultureNoticeFade .28s ease both}
+.culture-notice-dialog{position:relative;isolation:isolate;overflow:hidden;width:min(100%,570px);max-height:min(92dvh,900px);overflow-y:auto;padding:clamp(23px,5vw,42px);border:1px solid rgba(225,203,151,.42);border-radius:28px;background:radial-gradient(circle at 92% 4%,rgba(215,180,112,.18),transparent 33%),linear-gradient(145deg,#123b30,#0d2c25 72%,#102c24);color:#f8f6ec;box-shadow:0 35px 100px rgba(0,0,0,.42);text-align:right;animation:cultureNoticeRise .42s cubic-bezier(.2,.8,.2,1) both}
+.culture-notice-glow{position:absolute;z-index:-1;top:-115px;left:-80px;width:260px;height:260px;border:1px solid rgba(231,205,151,.22);border-radius:50%;box-shadow:0 0 0 28px rgba(231,205,151,.035),0 0 0 58px rgba(231,205,151,.025)}
+.culture-notice-symbol{display:grid;place-items:center;width:60px;height:60px;margin-bottom:17px;border:1px solid rgba(238,214,166,.3);border-radius:19px;background:linear-gradient(145deg,rgba(234,204,145,.22),rgba(255,255,255,.06));color:#f0d49a;box-shadow:0 12px 30px #0002}
+.culture-notice-eyebrow{display:block;color:#e7c98e;font-size:11px;font-weight:800;letter-spacing:.02em}
+.culture-notice-dialog h2{max-width:480px;margin:12px 0 14px;font-size:clamp(25px,5vw,36px);font-weight:900;line-height:1.65;letter-spacing:-.035em}
+.culture-notice-lead{margin:0;color:#f1eadb;font-size:14px;font-weight:700;line-height:2.1}
+.culture-notice-detail{margin:13px 0 23px;padding:14px 15px;border:1px solid rgba(255,255,255,.12);border-right:3px solid #d9b978;border-radius:13px;background:rgba(255,255,255,.055);color:#d3e0d7;font-size:11px;line-height:2.15}
+.culture-notice-actions{display:grid;gap:10px}
+.culture-notice-actions button{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;padding:12px 15px;border-radius:14px;font-family:inherit;font-size:12px;font-weight:900;line-height:1.8;cursor:pointer;transition:transform .2s,filter .2s,box-shadow .2s}
+.culture-notice-actions button:active{transform:scale(.985)}
+.culture-notice-accept{border:1px solid #e9d09a;background:linear-gradient(110deg,#f0d59e,#d6b36f);color:#173b2e;box-shadow:0 9px 25px rgba(215,181,112,.2)}
+.culture-notice-accept:hover{filter:brightness(1.05);box-shadow:0 13px 32px rgba(215,181,112,.27)}
+.culture-notice-choice{border:1px solid rgba(255,139,139,.62);background:linear-gradient(110deg,#a83e43,#862f39);color:#fff}
+.culture-notice-choice:hover{filter:brightness(1.08)}
+.culture-notice-dismiss{min-height:43px!important;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.045);color:#d3ddd5;font-size:10px!important;font-weight:600!important}
+.culture-notice-dismiss span{width:13px;height:13px;border:1px solid #d2ded5;border-radius:4px}
+.culture-notice-unavailable{margin:13px 0 0;padding:12px 14px;border:1px solid rgba(255,157,157,.32);border-radius:12px;background:rgba(151,43,52,.2);color:#ffe2df;font-size:11px;line-height:2}
+.culture-notice-foot{display:block;margin-top:16px;color:#9eb8aa;font-size:9px;line-height:1.9}
+@keyframes cultureNoticeFade{from{opacity:0}to{opacity:1}}
+@keyframes cultureNoticeRise{from{opacity:0;transform:translateY(22px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.culture-notice-backdrop{padding:12px}.culture-notice-dialog{padding:23px 19px;border-radius:23px}.culture-notice-actions button{font-size:11px}.culture-notice-detail{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.culture-notice-backdrop,.culture-notice-dialog{animation:none}}
