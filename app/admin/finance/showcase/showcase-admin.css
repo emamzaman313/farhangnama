@@ -5,3 +5,4 @@
 .culture-showcase-upload-form .wide{grid-column:1/-1}
 .culture-showcase-edit label.wide{grid-column:1/-1}
 .culture-showcase-admin-item-body>p{white-space:pre-line}
+.culture-showcase-admin-identity{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:7px 10px;border:1px solid #cfe1d0;border-radius:99px;background:#edf6eb;color:#2d6c49;font-size:10px;font-weight:850}.culture-showcase-details-button{font-family:inherit;font-size:10px;font-weight:800}
