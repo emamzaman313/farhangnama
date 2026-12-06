@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpLeft, Building2, CalendarDays, ExternalLink, Film, Image as ImageIcon, MapPin, Play, Sparkles, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpLeft, Building2, CalendarDays, ExternalLink, Film, Image as ImageIcon, MapPin, Play, ShieldCheck, Sparkles, UploadCloud, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useSession } from "@/components/Providers";
 
 type ShowcaseItem = { id:string; title:string; summary:string; detail:string; event_date:string|null; location:string; organizer:string; impact:string; participants_count:number|null; tags:string[]; project_url:string; category:string; media_type:"image"|"video"; object_path:string; poster_path:string|null; alt_text:string; is_featured:boolean; sort_order:number; created_at:string };
 const imageUrl=(path:string|null)=>path&&supabase?supabase.storage.from("cultural-showcase").getPublicUrl(path).data.publicUrl:"";
 
 export function CulturalShowcase({mode="rail"}:{mode?:"rail"|"gallery"}) {
+ const {role}=useSession();
  const [items,setItems]=useState<ShowcaseItem[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
@@ -33,7 +35,7 @@ export function CulturalShowcase({mode="rail"}:{mode?:"rail"|"gallery"}) {
   </div><div className="culture-showcase-card-copy"><span>{item.category||"فعالیت فرهنگی"}</span><h3>{item.title}</h3>{item.summary&&<p>{item.summary}</p>}<button type="button" className="culture-showcase-details-button" onClick={()=>setSelectedItem(item)}>دیدن جزئیات فعالیت <ArrowUpLeft size={13}/></button></div>
  </article>};
  return <section className={`culture-showcase ${gallery?"is-gallery":"is-rail"}`} id={gallery?undefined:"culture-showcase"} aria-labelledby="culture-showcase-title">
-  <div className="culture-showcase-heading"><div><span className="culture-showcase-kicker"><Sparkles size={13}/> ثمرهٔ همراهی فرهنگی</span><h2 id="culture-showcase-title">{gallery?"نمایشگاه کارهای فرهنگی":"ببینیم با هم چه ساخته‌ایم"}</h2><p>{gallery?"گوشه‌ای از آثار و فعالیت‌هایی که فرهنگ‌نما برای فرهنگ و جامعه دنبال می‌کند.":"پیش از همراهی، با نمونه‌هایی از کارها و تلاش‌های فرهنگی آشنا شو."}</p></div>{!gallery&&<Link className="culture-showcase-all" href="/donate/showcase">دیدن همهٔ نمونه‌کارها <ArrowUpLeft size={16}/></Link>}</div>
+  <div className="culture-showcase-heading"><div><span className="culture-showcase-kicker"><Sparkles size={13}/> ثمرهٔ همراهی فرهنگی</span><h2 id="culture-showcase-title">{gallery?"نمایشگاه کارهای فرهنگی":"ببینیم با هم چه ساخته‌ایم"}</h2><p>{gallery?"گوشه‌ای از آثار و فعالیت‌هایی که فرهنگ‌نما برای فرهنگ و جامعه دنبال می‌کند.":"پیش از همراهی، با نمونه‌هایی از کارها و تلاش‌های فرهنگی آشنا شو."}</p></div>{!gallery&&<div className="culture-showcase-heading-actions">{role==="admin"&&<Link className="culture-showcase-admin-publish" href="/admin/finance/showcase"><ShieldCheck size={16}/> انتشار آثار <UploadCloud size={16}/></Link>}<Link className="culture-showcase-all" href="/donate/showcase">دیدن همهٔ نمونه‌کارها <ArrowUpLeft size={16}/></Link></div>}</div>
   {gallery&&items.length>0&&<div className="culture-showcase-filters" aria-label="دسته‌بندی نمونه‌کارها">{categories.map(value=><button key={value} type="button" className={category===value?"active":""} onClick={()=>setCategory(value)}>{value}</button>)}</div>}
   {loading?<div className="culture-showcase-state"><span className="culture-showcase-loader"/> در حال آماده‌سازی نمایشگاه…</div>:error?<div className="culture-showcase-state">{error}</div>:!visible.length?<div className="culture-showcase-state"><ImageIcon size={25}/><b>هنوز نمونه‌کاری برای نمایش منتشر نشده است.</b><span>به‌زودی آثار فرهنگی اینجا قرار می‌گیرند.</span></div>:gallery?<div className="culture-showcase-grid">{visible.map((item,index)=>renderCard(item,index))}</div>:<>
    <div className="culture-showcase-rail-wrap"><button className="culture-showcase-arrow previous" type="button" onClick={()=>move(-1)} disabled={active===0} aria-label="نمونه‌کار قبلی"><ArrowRight size={19}/></button><div className="culture-showcase-track" ref={track} role="region" aria-roledescription="چرخ‌وفلک" aria-label="نمونه‌کارهای فرهنگی" tabIndex={0}>{visible.map((item,index)=>renderCard(item,index))}</div><button className="culture-showcase-arrow next" type="button" onClick={()=>move(1)} disabled={active>=visible.length-1} aria-label="نمونه‌کار بعدی"><ArrowLeft size={19}/></button></div>
