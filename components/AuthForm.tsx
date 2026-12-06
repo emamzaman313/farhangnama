@@ -258,6 +258,16 @@ function AuthFormContent() {
       <span className="eyebrow">{text.eyebrow}</span>
       <h1>{text.title}</h1>
       <p className="auth-intro">{signupCodeSent ? "ایمیل را بررسی کن؛ پیوند تأیید را باز کن یا اگر کد یک‌بارمصرف دریافت کردی، آن را در کادر وارد کن." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
+      <section className={"auth-progress auth-progress-" + mode}>
+        <div className="auth-progress-heading"><span>وضعیت مسیر</span><strong>{mode === "signin" ? "ورود به حساب" : mode === "recover" ? "بازیابی دسترسی" : mode === "new-password" ? "انتخاب رمز تازه" : signupCodeSent ? "در انتظار تأیید ایمیل" : "تکمیل اطلاعات حساب"}</strong></div>
+        <div className="auth-progress-track" role="progressbar" aria-valuenow={mode === "signin" ? 100 : mode === "recover" ? 45 : mode === "new-password" ? 85 : signupCodeSent ? 78 : 32} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{ width: (mode === "signin" ? 100 : mode === "recover" ? 45 : mode === "new-password" ? 85 : signupCodeSent ? 78 : 32) + "%" }} />
+        </div>
+        <div className="auth-progress-steps"><span className={mode === "signup" ? "active" : ""}>اطلاعات</span><span className={signupCodeSent ? "active" : ""}>تأیید ایمیل</span><span className={mode === "signin" || mode === "new-password" ? "active" : ""}>دسترسی</span></div>
+      </section>
+      {savedDraftEmail && mode !== "signup" && mode !== "recover" && (
+        <div className="auth-resume-card"><div><strong>ثبت‌نام ناتمام روی این دستگاه</strong><small dir="ltr">{savedDraftEmail}</small><small>برای ادامه، همان ایمیل را وارد کن؛ رمز را دوباره خودت بنویس.</small></div><button type="button" className="text-link" onClick={() => { setEmail(savedDraftEmail); setMode("signup"); setSignupCodeSent(false); setPassword(""); setConfirm(""); setError(""); setNotice(""); }}>ادامهٔ ثبت‌نام</button></div>
+      )}
 
       {!supabaseConfigured && (
         <div className="notice notice-info">
