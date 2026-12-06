@@ -6,14 +6,15 @@ const maxBytes = 150 * 1024 * 1024;
 
 export type MediaUploadTarget = { objectPath: string; publicUrl: string };
 
-export function createMediaUploadTarget(file: File, folder: "posts" | "music" | "avatars"): MediaUploadTarget {
+export function createMediaUploadTarget(file: File, folder: "posts" | "music" | "avatars" | "cultural-showcase"): MediaUploadTarget {
   const originalExtension = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() : undefined;
   const extension = folder === "posts" && file.type.startsWith("image/")
     ? file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/avif" ? "png" : file.type === "image/jpeg" ? "jpg" : originalExtension
     : originalExtension;
   const objectPath = folder + "/" + crypto.randomUUID() + (extension ? "." + extension : "");
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publicUrl = projectUrl ? projectUrl.replace(/\/$/, "") + "/storage/v1/object/public/media/" + objectPath : "";
+  const bucket = folder === "cultural-showcase" ? "cultural-showcase" : "media";
+  const publicUrl = projectUrl ? projectUrl.replace(/\/$/, "") + "/storage/v1/object/public/" + bucket + "/" + objectPath : "";
   return { objectPath, publicUrl };
 }
 
@@ -203,7 +204,7 @@ export type MediaUploadControls = { pause: () => Promise<void>; resume: () => vo
 
 export async function uploadMediaFile(
   file: File,
-  folder: "posts" | "music" | "avatars",
+  folder: "posts" | "music" | "avatars" | "cultural-showcase",
   onProgress: (percent: number) => void,
   options?: {
     target?: MediaUploadTarget | null;
@@ -275,7 +276,7 @@ export async function uploadMediaFile(
         "x-upsert": "true",
       },
       metadata: {
-        bucketName: "media",
+        bucketName: folder === "cultural-showcase" ? "cultural-showcase" : "media",
         objectName: objectPath,
         contentType: uploadFile.type || "application/octet-stream",
         cacheControl: "3600",
