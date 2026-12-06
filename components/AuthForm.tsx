@@ -52,6 +52,7 @@ function AuthFormContent() {
   const [email, setEmail] = useState("");
   const [signupCode, setSignupCode] = useState("");
   const [signupCodeSent, setSignupCodeSent] = useState(false);
+  const [savedDraftEmail, setSavedDraftEmail] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
   const [password, setPassword] = useState("");
