@@ -51,6 +51,7 @@ function AuthFormContent() {
   const [email, setEmail] = useState("");
   const [signupCode, setSignupCode] = useState("");
   const [signupCodeSent, setSignupCodeSent] = useState(false);
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -131,8 +132,16 @@ function AuthFormContent() {
           email: email.trim().toLowerCase(),
           password,
         });
-        if (authError) throw authError;
-        router.push("/");
+        if (authError) {
+          const message = (authError.message + " " + ("code" in authError ? String(authError.code) : "")).toLowerCase();
+          if (message.includes("email_not_confirmed") || message.includes("email not confirmed")) {
+            setNeedsEmailConfirmation(true);
+          }
+          throw authError;
+        }
+        setNeedsEmailConfirmation(false);
+        router.replace("/");
+        router.refresh();
       } else if (mode === "recover") {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(
           email.trim().toLowerCase(),
@@ -168,6 +177,26 @@ function AuthFormContent() {
       setNotice("درخواست ارسال دوبارهٔ کد ثبت شد. صندوق ورودی و هرزنامه را بررسی کن.");
     } catch (caught) {
       setError(getAuthErrorMessage(caught, "signup"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendSigninConfirmation = async () => {
+    if (!supabase || !email.trim()) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim().toLowerCase(),
+        options: { emailRedirectTo: window.location.origin + "/login" },
+      });
+      if (resendError) throw resendError;
+      setNotice("درخواست ارسال دوبارهٔ ایمیل تأیید ثبت شد. اگر نشانی ایمیل درست و فعال باشد، پیام به آن ارسال می‌شود. پوشهٔ هرزنامه را هم بررسی کن.");
+    } catch (caught) {
+      setError(getAuthErrorMessage(caught, "signin"));
     } finally {
       setBusy(false);
     }
@@ -212,6 +241,25 @@ function AuthFormContent() {
       )}
       {notice && <div className="notice notice-success">{notice}</div>}
       {error && <div className="notice notice-error">{error}</div>}
+      {needsEmailConfirmation && mode === "signin" && (
+        <div className="notice notice-info">
+          <strong>ایمیل این حساب هنوز تأیید نشده است.</strong>
+          <p>اگر نشانی ایمیل را درست وارد کرده‌ای، دوباره ایمیل تأیید را درخواست کن. اگر پیام برگشتی با خطای 550 5.1.1 گرفته‌ای، صندوق ایمیل مقصد وجود ندارد یا نشانی اشتباه است؛ ایمیل صحیح و قابل‌دسترسی را وارد کن و با همان نشانی حساب تازه بساز.</p>
+          <button className="text-link signup-resend" type="button" disabled={busy || !email.trim()} onClick={() => void resendSigninConfirmation()}>
+            ارسال دوبارهٔ ایمیل تأیید
+          </button>
+          <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => {
+            setMode("signup");
+            setNeedsEmailConfirmation(false);
+            setPassword("");
+            setConfirm("");
+            setNotice("");
+            setError("");
+          }}>
+            ساخت حساب با نشانی ایمیل صحیح
+          </button>
+        </div>
+      )}
 
       <form className="auth-form" onSubmit={submit}>
         {mode === "signup" && !signupCodeSent && (
@@ -309,6 +357,7 @@ function AuthFormContent() {
             setMode(mode === "signin" ? "signup" : "signin");
             setSignupCodeSent(false);
             setSignupCode("");
+            setNeedsEmailConfirmation(false);
             setNotice("");
             setError("");
           }}>
@@ -357,7 +406,7 @@ function getAuthErrorMessage(error: unknown, mode: Mode) {
     return "کد تأیید نادرست است یا اعتبارش تمام شده؛ آخرین ایمیل را بررسی کن و در صورت نیاز ایمیل تازه بفرست.";
   }
   if (normalized.includes("email not confirmed") || normalized.includes("email_not_confirmed")) {
-    return "ایمیل حساب هنوز تأیید نشده است. ابتدا پیوند یا کد تأیید ایمیل را کامل کن.";
+    return "ایمیل این حساب هنوز تأیید نشده است. ارسال دوباره را امتحان کن؛ اگر ایمیل برگشتی می‌گوید نشانی وجود ندارد، باید با نشانی صحیح حساب بسازی.";
   }
   if (mode === "signup" && (normalized.includes("smtp") || normalized.includes("email provider") || normalized.includes("sending"))) {
     return "ارسال ایمیل انجام نشد: " + message;
