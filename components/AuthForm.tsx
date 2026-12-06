@@ -268,7 +268,7 @@ function AuthFormContent() {
         <div className="auth-progress-steps"><span className={mode === "signup" ? "active" : ""}>اطلاعات</span><span className={signupCodeSent ? "active" : ""}>تأیید ایمیل</span><span className={mode === "signin" || mode === "new-password" ? "active" : ""}>دسترسی</span></div>
       </section>
       {savedDraftEmail && mode !== "signup" && mode !== "recover" && (
-        <div className="auth-resume-card"><div><strong>ثبت‌نام ناتمام روی این دستگاه</strong><small dir="ltr">{savedDraftEmail}</small><small>برای ادامه، همان ایمیل را وارد کن؛ رمز را دوباره خودت بنویس.</small></div><button type="button" className="text-link" onClick={() => { setEmail(savedDraftEmail); setMode("signup"); setSignupCodeSent(false); setPassword(""); setConfirm(""); setError(""); setNotice(""); }}>ادامهٔ ثبت‌نام</button></div>
+        <div className="auth-resume-card"><div><strong>پیش‌نویس ثبت‌نام روی این دستگاه</strong><small dir="ltr">{savedDraftEmail}</small><small>برای ادامه، همان ایمیل را وارد کن؛ رمز را دوباره خودت بنویس.</small></div><button type="button" className="text-link" onClick={() => { setEmail(savedDraftEmail); setMode("signup"); setSignupCodeSent(false); setPassword(""); setConfirm(""); setError(""); setNotice(""); }}>ادامهٔ ثبت‌نام</button></div>
       )}
 
       {!supabaseConfigured && (
