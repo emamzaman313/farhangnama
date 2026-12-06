@@ -67,6 +67,8 @@ export type SupportRequest = {
   transfer_reference: string;
   payment_status: "awaiting_transfer" | "under_review" | "confirmed" | "rejected";
   items_snapshot?: PrintSupportSnapshotItem[] | null;
+  receipt_path?: string | null;
+  receipt_uploaded_at?: string | null;
   campaign_id?: string | null;
   created_at: string;
   profiles?: Pick<MemberProfile, "display_name"> | null;
