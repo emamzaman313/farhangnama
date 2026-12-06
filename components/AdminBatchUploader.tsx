@@ -53,19 +53,19 @@ async function readDraft(): Promise<Draft | null> {
 
   // File blobs live in their own object store. Reading queue metadata no longer
   // clones every large video again after each progress/status update.
+  const legacyFiles: Array<{ id: string; file?: File }> = [];
   const items = await Promise.all(draft.items.map(async (item) => {
     const storedFile = await new Promise<File | undefined>((resolve, reject) => {
       const request = db.transaction("files", "readonly").objectStore("files").get(item.id);
       request.onsuccess = () => resolve(request.result as File | undefined);
       request.onerror = () => reject(request.error);
     });
+    if (!storedFile && item.file) legacyFiles.push({ id: item.id, file: item.file });
     return { ...item, file: storedFile || item.file };
   }));
   db.close();
 
-  // Migrate drafts written by the previous version, where File blobs were
-  // embedded in the frequently rewritten metadata record.
-  const legacyFiles = items.filter((item) => item.file).map((item) => ({ id: item.id, file: item.file }));
+  // Migrate only legacy entries that have not yet been copied to the file store.
   if (legacyFiles.length) await storeDraftFiles(legacyFiles);
   return { ...draft, items } as Draft;
 }
@@ -379,8 +379,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
             break;
           }
           updateItem(item.id, { status: "error", error: reason });
-          setError("آپلود «" + item.file.name + "» متوقف شد. بخش‌های موفق نگه داشته شدند و فقط بخش‌های باقی‌مانده دوباره ارسال می‌شوند.");
-          break;
+          setError("آپلود «" + item.file.name + "» ناموفق بود؛ صف ادامه پیدا می‌کند و می‌توانی همین فایل را بعداً دوباره تلاش کنی.");
+          continue;
         } finally {
           controlsRef.current = null;
         }
@@ -425,8 +425,8 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
           } catch (caught) {
             const reason = caught instanceof Error ? caught.message : "ثبت روایت ناموفق بود.";
             updateItem(item.id, { status: "error", error: reason });
-            setError("ثبت روایت «" + item.file.name + "» انجام نشد. بخش‌های بارگذاری‌شده حفظ شده‌اند و فقط مرحلهٔ انتشار دوباره تلاش می‌شود.");
-            break;
+            setError("ثبت روایت «" + item.file.name + "» انجام نشد؛ سایر فایل‌های آماده منتشر می‌شوند و این مورد برای تلاش دوباره باقی می‌ماند.");
+            continue;
           }
         }
       }
@@ -472,7 +472,13 @@ export function AdminBatchUploader({ userId, onComplete }: { userId: string; onC
   };
 
   const retryFailed = () => {
-    const next = itemsRef.current.map((item) => item.status === "error" ? { ...item, status: item.uploadedUrl ? "ready" as const : "queued" as const, progress: item.uploadedUrl ? 100 : 0, error: undefined } : item);
+    const next = itemsRef.current.map((item) => {
+      if (item.status !== "error") return item;
+      const complete = item.partTargets?.length
+        ? (item.uploadedParts?.length || 0) === item.partTargets.length && !(item.uploadedParts || []).some((part) => !part)
+        : Boolean(item.uploadedUrl && item.uploadedParts?.length === 1);
+      return { ...item, status: complete ? "ready" as const : "queued" as const, progress: complete ? 100 : 0, error: undefined };
+    });
     setItems(next);
     void writeDraft(makeDraft(next));
     setError("");
