@@ -99,6 +99,8 @@ export function PostCard({
     setPlaying(false);
     setVideoTime(0);
     setVideoDuration(0);
+    setVideoBuffering(false);
+    setMediaPartsError("");
     autoplayNextPartRef.current = false;
   }, [post.id]);
 
@@ -613,7 +615,7 @@ export function PostCard({
           {post.media_type === "video" && storyTopline}
           {hasMultipleVideoParts && <div className="story-segment-indicator" dir="ltr">
             <div className="story-segment-bars">{mediaParts.map((part, index) => <button key={part.url} type="button" aria-label={"رفتن به بخش " + (index + 1)} className={index === activePartIndex ? "is-active" : index < activePartIndex ? "is-done" : ""} onClick={() => { autoplayNextPartRef.current = false; setActivePartIndex(index); setPlaying(false); }} />)}</div>
-            <span>بخش {formatNumber(activePartIndex + 1)} از {formatNumber(mediaParts.length)} · هر بخش حداکثر ۴۹ مگابایت</span>
+            <span>بخش {formatNumber(activePartIndex + 1)} از {formatNumber(mediaParts.length)} · هر بخش حداکثر ۱۴۵ مگابایت</span>
             <div className="story-segment-arrows"><button type="button" disabled={activePartIndex === 0} onClick={() => { setActivePartIndex((v) => Math.max(0, v - 1)); setPlaying(false); }} aria-label="بخش قبلی"><ArrowRight size={14}/></button><button type="button" disabled={activePartIndex === mediaParts.length - 1} onClick={() => { setActivePartIndex((v) => Math.min(mediaParts.length - 1, v + 1)); setPlaying(false); }} aria-label="بخش بعدی"><ArrowLeft size={14}/></button></div>
           </div>}
 
