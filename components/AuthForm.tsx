@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Flower2, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { useSession } from "@/components/Providers";
 
 type Mode = "signin" | "signup" | "recover" | "new-password";
 const SIGNUP_OTP_LENGTH = 6;
+const CANONICAL_SITE_URL = "https://farhangnama.vercel.app";
 
 const modeText: Record<Mode, { title: string; eyebrow: string; button: string; note: string }> = {
   signin: {
@@ -51,6 +52,7 @@ function AuthFormContent() {
   const [email, setEmail] = useState("");
   const [signupCode, setSignupCode] = useState("");
   const [signupCodeSent, setSignupCodeSent] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -59,6 +61,12 @@ function AuthFormContent() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   if (user && mode !== "new-password") {
     return (
@@ -114,7 +122,7 @@ function AuthFormContent() {
           password,
           options: {
             data: { display_name: name.trim() },
-            emailRedirectTo: window.location.origin + "/login",
+            emailRedirectTo: CANONICAL_SITE_URL + "/login",
           },
         });
         if (authError) throw authError;
@@ -125,6 +133,7 @@ function AuthFormContent() {
           setError("این ایمیل قبلاً در فرهنگ‌نما ثبت شده است. وارد حساب شو یا از بازیابی رمز عبور استفاده کن.");
         } else {
           setSignupCodeSent(true);
+          setResendCooldown(30);
           setNotice("درخواست تأیید ثبت شد. صندوق ورودی و هرزنامه را بررسی کن: اگر ایمیل پیوند تأیید دارد، روی آن بزن؛ اگر کد شش‌رقمی دارد، همین‌جا واردش کن.");
         }
       } else if (mode === "signin") {
@@ -145,7 +154,7 @@ function AuthFormContent() {
       } else if (mode === "recover") {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(
           email.trim().toLowerCase(),
-          { redirectTo: window.location.origin + "/login?mode=new-password" },
+          { redirectTo: CANONICAL_SITE_URL + "/login?mode=new-password" },
         );
         if (authError) throw authError;
         setNotice("اگر این ایمیل در فرهنگ‌نما حساب داشته باشد، پیوند بازیابی برایش فرستاده می‌شود.");
@@ -165,13 +174,14 @@ function AuthFormContent() {
   const resendSignupCode = async () => {
     if (!supabase) return;
     setBusy(true);
+    setResendCooldown(30);
     setError("");
     setNotice("");
     try {
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
         email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: window.location.origin + "/login" },
+        options: { emailRedirectTo: CANONICAL_SITE_URL + "/login" },
       });
       if (resendError) throw resendError;
       setNotice("درخواست ارسال دوبارهٔ کد ثبت شد. صندوق ورودی و هرزنامه را بررسی کن.");
@@ -191,7 +201,7 @@ function AuthFormContent() {
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
         email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: window.location.origin + "/login" },
+        options: { emailRedirectTo: CANONICAL_SITE_URL + "/login" },
       });
       if (resendError) throw resendError;
       setNotice("درخواست ارسال دوبارهٔ ایمیل تأیید ثبت شد. اگر نشانی ایمیل درست و فعال باشد، پیام به آن ارسال می‌شود. پوشهٔ هرزنامه را هم بررسی کن.");
@@ -245,8 +255,8 @@ function AuthFormContent() {
         <div className="notice notice-info">
           <strong>ایمیل این حساب هنوز تأیید نشده است.</strong>
           <p>اگر نشانی ایمیل را درست وارد کرده‌ای، دوباره ایمیل تأیید را درخواست کن. اگر پیام برگشتی با خطای 550 5.1.1 گرفته‌ای، صندوق ایمیل مقصد وجود ندارد یا نشانی اشتباه است؛ ایمیل صحیح و قابل‌دسترسی را وارد کن و با همان نشانی حساب تازه بساز.</p>
-          <button className="text-link signup-resend" type="button" disabled={busy || !email.trim()} onClick={() => void resendSigninConfirmation()}>
-            ارسال دوبارهٔ ایمیل تأیید
+          <button className="text-link signup-resend" type="button" disabled={busy || !email.trim() || resendCooldown > 0} onClick={() => void resendSigninConfirmation()}>
+            {resendCooldown > 0 ? "ارسال دوباره پس از " + resendCooldown + " ثانیه" : "ارسال دوبارهٔ ایمیل تأیید"}
           </button>
           <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => {
             setMode("signup");
@@ -334,8 +344,8 @@ function AuthFormContent() {
         </button>
         {mode === "signup" && signupCodeSent && (
           <>
-            <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void resendSignupCode()}>
-              ارسال دوبارهٔ ایمیل تأیید
+            <button className="text-link signup-resend" type="button" disabled={busy || resendCooldown > 0} onClick={() => void resendSignupCode()}>
+              {resendCooldown > 0 ? "ارسال دوباره پس از " + resendCooldown + " ثانیه" : "ارسال دوبارهٔ ایمیل تأیید"}
             </button>
             <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void checkSignupVerification()}>
               ایمیلم را تأیید کرده‌ام؛ بررسی وضعیت
