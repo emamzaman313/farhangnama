@@ -20,6 +20,7 @@ export function MusicDock() {
   const touchStartY = useRef<number | null>(null);
   const attemptedPlay = useRef(false);
   const interruptedByVideo = useRef(false);
+  const activeVideoPostId = useRef<string | null>(null);
   const [settings, setSettings] = useState<MusicSettings>(emptySettings);
   const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -29,13 +30,17 @@ export function MusicDock() {
   const [playBlocked, setPlayBlocked] = useState(false);
 
   useEffect(() => {
-    const pauseForStoryVideo = () => {
+    const pauseForStoryVideo = (event: Event) => {
+      activeVideoPostId.current = (event as CustomEvent<string>).detail || null;
       const audio = audioRef.current;
       if (!audio || audio.paused) return;
       interruptedByVideo.current = true;
       audio.pause();
     };
-    const resumeAfterStoryVideo = () => {
+    const resumeAfterStoryVideo = (event: Event) => {
+      const stoppedPostId = (event as CustomEvent<string>).detail;
+      if (!stoppedPostId || activeVideoPostId.current !== stoppedPostId) return;
+      activeVideoPostId.current = null;
       if (!interruptedByVideo.current) return;
       interruptedByVideo.current = false;
       const audio = audioRef.current;
