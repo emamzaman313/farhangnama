@@ -128,6 +128,7 @@ function AuthFormContent() {
           type: "email",
         });
         if (verifyError) throw verifyError;
+        try { window.localStorage.removeItem("farhangnama-auth-draft"); } catch { /* storage unavailable */ }
         router.replace("/");
         router.refresh();
       } else if (mode === "signup") {
@@ -141,6 +142,7 @@ function AuthFormContent() {
         });
         if (authError) throw authError;
         if (data.session) {
+          try { window.localStorage.removeItem("farhangnama-auth-draft"); } catch { /* storage unavailable */ }
           router.replace("/");
           router.refresh();
         } else if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
@@ -374,6 +376,17 @@ function AuthFormContent() {
             </button>
             <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => void checkSignupVerification()}>
               ایمیلم را تأیید کرده‌ام؛ بررسی وضعیت
+            </button>
+            <button className="text-link signup-resend" type="button" disabled={busy} onClick={() => {
+              setSignupCodeSent(false);
+              setSignupCode("");
+              setPassword("");
+              setConfirm("");
+              setMode("signup");
+              setNotice("");
+              setError("");
+            }}>
+              شروع دوبارهٔ ثبت‌نام
             </button>
           </>
         )}
