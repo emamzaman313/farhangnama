@@ -8,7 +8,7 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { useSession } from "@/components/Providers";
 
 type Mode = "signin" | "signup" | "recover" | "new-password";
-const SIGNUP_OTP_LENGTH = 8;
+const SIGNUP_OTP_LENGTH = 6;
 
 const modeText: Record<Mode, { title: string; eyebrow: string; button: string; note: string }> = {
   signin: {
@@ -98,7 +98,7 @@ function AuthFormContent() {
         const { error: verifyError } = await supabase.auth.verifyOtp({
           email: email.trim().toLowerCase(),
           token: signupCode.trim(),
-          type: "email",
+          type: "signup",
         });
         if (verifyError) throw verifyError;
         router.push("/");
@@ -115,7 +115,7 @@ function AuthFormContent() {
         if (data.session) router.push("/");
         else {
           setSignupCodeSent(true);
-          setNotice("کد تأیید را به ایمیلت فرستادیم. کد را اینجا وارد کن تا ثبت‌نام کامل شود.");
+          setNotice("درخواست ارسال کد تأیید ثبت شد. اگر پیام در صندوق ورودی نبود، پوشهٔ هرزنامه را بررسی کن یا کد را دوباره بفرست.");
         }
       } else if (mode === "signin") {
         const { error: authError } = await supabase.auth.signInWithPassword({
@@ -164,7 +164,7 @@ function AuthFormContent() {
         email: email.trim().toLowerCase(),
       });
       if (resendError) throw resendError;
-      setNotice("کد تازه فرستاده شد. پوشهٔ هرزنامه را هم بررسی کن.");
+      setNotice("درخواست ارسال دوبارهٔ کد ثبت شد. صندوق ورودی و هرزنامه را بررسی کن.");
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "ارسال دوبارهٔ کد انجام نشد.";
       setError(message);
@@ -182,7 +182,7 @@ function AuthFormContent() {
       <span className="auth-icon"><Flower2 size={25} /></span>
       <span className="eyebrow">{text.eyebrow}</span>
       <h1>{text.title}</h1>
-      <p className="auth-intro">{signupCodeSent ? "کد هشت‌رقمی ایمیل را وارد کن تا حساب فعال شود." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
+      <p className="auth-intro">{signupCodeSent ? "کد شش‌رقمی ایمیل را وارد کن تا حساب فعال شود." : "برای نظر دادن، همراهی مالی و نگه‌داشتن خاطره‌ها، حساب خودت را داشته باش."}</p>
 
       {!supabaseConfigured && (
         <div className="notice notice-info">
@@ -229,7 +229,7 @@ function AuthFormContent() {
         {mode === "signup" && signupCodeSent && (
           <label className="field signup-code-field">
             <span>کد تأیید ایمیل</span>
-            <span className="input-shell"><ShieldCheck size={17} /><input required autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶۷۸" /></span>
+            <span className="input-shell"><ShieldCheck size={17} /><input required autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => setSignupCode(normalizeOtp(event.target.value))} dir="ltr" placeholder="۱۲۳۴۵۶" /></span>
           </label>
         )}
         {((mode === "signup" && !signupCodeSent) || mode === "new-password") && (
