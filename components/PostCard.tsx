@@ -33,6 +33,7 @@ import { useSession } from "@/components/Providers";
 import { supabase } from "@/lib/supabase";
 import type { CulturalPost } from "@/lib/types";
 import "./MediaExperience.css";
+import { OrbitalLoader } from "@/components/OrbitalLoader";
 
 const localDate = new Intl.DateTimeFormat("fa-IR", { month: "long", day: "numeric" });
 const formatNumber = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
@@ -79,6 +80,7 @@ export function PostCard({
   const [mediaPartsError, setMediaPartsError] = useState("");
   const autoplayNextPartRef = useRef(false);
   const [brokenImage, setBrokenImage] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
   const [portraitImageRatio, setPortraitImageRatio] = useState<number | null>(null);
   const [portraitCardWidth, setPortraitCardWidth] = useState<number | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -101,6 +103,8 @@ export function PostCard({
     setVideoTime(0);
     setVideoDuration(0);
     setVideoBuffering(false);
+    setImageLoading(true);
+    setBrokenImage(false);
     setMediaPartsError("");
     autoplayNextPartRef.current = false;
   }, [post.id]);
@@ -367,12 +371,14 @@ export function PostCard({
     if (!video) return;
     if (video.paused) {
       video.preload = "auto";
+      setVideoBuffering(true);
       window.dispatchEvent(new CustomEvent("farhangnama:video-play", { detail: post.id }));
       try {
         await video.play();
         setPlaying(true);
       } catch {
         setPlaying(false);
+        setVideoBuffering(false);
         window.dispatchEvent(new CustomEvent("farhangnama:video-stop", { detail: post.id }));
       }
     } else {
@@ -613,11 +619,15 @@ export function PostCard({
               />
             </div>
           ) : post.media_type === "image" ? (
-            mediaPartsLoading ? <div className="story-file-loading">در حال آماده‌سازی تصویر کامل…</div> : !brokenImage && !mediaPartsError ? (
-              <img className="story-media" src={assembledMediaUrl || post.media_url} alt={post.title} loading="lazy" decoding="async" fetchPriority="low" onLoad={(event) => {
-                const { naturalWidth, naturalHeight } = event.currentTarget;
-                setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
-              }} onError={() => setBrokenImage(true)} />
+            mediaPartsLoading ? <div className="story-image-loading"><OrbitalLoader variant="media" label="در حال آماده‌سازی تصویر کامل…" /></div> : !brokenImage && !mediaPartsError ? (
+              <>
+                <img className={"story-media" + (imageLoading ? " story-media-pending" : "")} src={assembledMediaUrl || post.media_url} alt={post.title} loading="lazy" decoding="async" fetchPriority="low" onLoad={(event) => {
+                  const { naturalWidth, naturalHeight } = event.currentTarget;
+                  setPortraitImageRatio(naturalHeight > naturalWidth ? naturalWidth / naturalHeight : null);
+                  setImageLoading(false);
+                }} onError={() => { setImageLoading(false); setBrokenImage(true); }} />
+                {imageLoading && <div className="story-image-loading"><OrbitalLoader variant="media" label="در حال دریافت تصویر از سرور…" /></div>}
+              </>
             ) : <div className="story-art-fallback"><span className="fallback-sun" /><span className="fallback-line" /><span className="fallback-caption">{mediaPartsError || "پیش‌نمایش تصویر در دسترس نیست"}</span></div>
           ) : post.media_type === "audio" ? (
             <div className="story-file-card story-audio-card">
@@ -647,7 +657,7 @@ export function PostCard({
 
           {post.demo && post.media_type === "video" && <span className="preview-badge">پیش‌نمایشِ نمونه</span>}
 
-          {post.media_type === "video" && videoBuffering && <span className="story-video-buffering" role="status">در حال آماده‌سازی پخش…</span>}
+          {post.media_type === "video" && videoBuffering && <div className="story-video-buffering" role="status"><OrbitalLoader variant="media" label="در حال آماده‌سازی پخش…" /></div>}
           {post.media_type === "video" && mediaPartsError && <span className="story-video-error" role="status">{mediaPartsError}</span>}
           {post.media_type === "video" && (
             <button className={"video-center-play" + (playing ? " is-playing" : "") + (videoBuffering ? " is-buffering" : "")} type="button" onClick={() => void toggleVideo()} aria-label={playing ? "ویدیو در حال پخش است" : videoBuffering ? "در حال آماده‌سازی ویدیو" : "پخش ویدیو"} aria-hidden={playing} tabIndex={playing ? -1 : 0} disabled={playing || videoBuffering}>
