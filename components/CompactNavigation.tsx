@@ -31,6 +31,7 @@ export function CompactNavigation() {
       { href: "/support-center", label: "پشتیبانی و حریم خصوصی" },
     ] },
     { title: "مشارکت و همراهی", links: [
+      { href: "/iran-farda", label: "ایرانِ فردا" },
       { href: "/dialogue", label: "پرسش و پاسخ" },
       { href: "/chat", label: "گفت‌وگوی زنده" },
       { href: "/polls", label: "نظرسنجی‌ها" },
