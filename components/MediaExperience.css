@@ -34,16 +34,15 @@
   text-align: center;
   pointer-events: none;
 }
-.story-video-buffering::before {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  border: 2px solid rgba(255,255,255,.35);
-  border-top-color: #e2c47d;
-  border-radius: 50%;
-  content: "";
-  animation: farhangnama-video-spin .8s linear infinite;
+.story-video-buffering { padding: 0; border: 0; border-radius: 24px; background: transparent; box-shadow: none; backdrop-filter: none; max-width: min(260px, calc(100% - 24px)); }
+.story-image-loading {
+  position: absolute; z-index: 7; inset: 0; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-radius: inherit;
 }
+.story-media-pending { opacity: 0; }
+.story-media { transition: opacity .32s ease; }
 .story-video-error {
   top: auto;
   bottom: 86px;
