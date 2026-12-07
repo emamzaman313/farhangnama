@@ -13,6 +13,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import type { MemberProfile } from "@/lib/types";
 import { AlertTriangle, Bell, ShieldAlert } from "lucide-react";
+import { StartupSplash } from "@/components/OrbitalLoader";
 
 type SessionContextValue = {
   user: User | null;
@@ -99,7 +100,7 @@ export function Providers({ children }: { children: ReactNode }) {
     [user, profile, role, loading, refreshProfile, signOut],
   );
 
-  return <SessionContext.Provider value={value}>{children}<MemberExperience /></SessionContext.Provider>;
+  return <SessionContext.Provider value={value}>{children}<StartupSplash ready={!loading} /><MemberExperience /></SessionContext.Provider>;
 }
 
 export function useSession() {
