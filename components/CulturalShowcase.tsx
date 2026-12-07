@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useSession } from "@/components/Providers";
 
 type ShowcaseItem = { id:string; title:string; summary:string; detail:string; event_date:string|null; location:string; organizer:string; impact:string; participants_count:number|null; tags:string[]; project_url:string; category:string; media_type:"image"|"video"; object_path:string; poster_path:string|null; alt_text:string; is_featured:boolean; sort_order:number; created_at:string };
+// Showcase media uses the original public Storage object URL; never request transformed derivatives here.
 const imageUrl=(path:string|null)=>path&&supabase?supabase.storage.from("cultural-showcase").getPublicUrl(path).data.publicUrl:"";
 
 export function CulturalShowcase({mode="rail"}:{mode?:"rail"|"gallery"}) {
