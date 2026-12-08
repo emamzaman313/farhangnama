@@ -68,7 +68,18 @@ function AuthFormContent() {
   useEffect(() => {
     try {
       const draft = window.localStorage.getItem("farhangnama-auth-draft");
-      if (draft) setSavedDraftEmail(draft);
+      if (draft) {
+        setSavedDraftEmail(draft);
+        // The confirmation email CTA returns to this device's saved signup draft,
+        // so the OTP field is available without putting the email in the URL.
+        if (params.get("verify") === "1" && initialMode === "signup") {
+          setEmail(draft);
+          setSignupCodeSent(true);
+          setNotice("برای تکمیل ثبت‌نام، کد یک‌بارمصرف داخل ایمیل را وارد کن.");
+        }
+      } else if (params.get("verify") === "1" && initialMode === "signup") {
+        setNotice("پیش‌نویس ثبت‌نام روی این دستگاه پیدا نشد. برای تأیید کد، با همان دستگاهی که ثبت‌نام را آغاز کردی وارد این صفحه شو.");
+      }
     } catch { /* storage unavailable */ }
   }, []);
 
