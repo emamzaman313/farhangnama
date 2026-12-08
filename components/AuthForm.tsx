@@ -9,6 +9,7 @@ import { useSession } from "@/components/Providers";
 
 type Mode = "signin" | "signup" | "recover" | "new-password";
 const SIGNUP_OTP_LENGTH = 8;
+const MIN_SIGNUP_OTP_LENGTH = 6;
 const CANONICAL_SITE_URL = "https://farhangnama.vercel.app";
 
 const modeText: Record<Mode, { title: string; eyebrow: string; button: string; note: string }> = {
@@ -67,7 +68,18 @@ function AuthFormContent() {
   useEffect(() => {
     try {
       const draft = window.localStorage.getItem("farhangnama-auth-draft");
-      if (draft) setSavedDraftEmail(draft);
+      if (draft) {
+        setSavedDraftEmail(draft);
+        // The confirmation email CTA returns to this device's saved signup draft,
+        // so the OTP field is available without putting the email in the URL.
+        if (params.get("verify") === "1" && initialMode === "signup") {
+          setEmail(draft);
+          setSignupCodeSent(true);
+          setNotice("برای تکمیل ثبت‌نام، کد یک‌بارمصرف داخل ایمیل را وارد کن.");
+        }
+      } else if (params.get("verify") === "1" && initialMode === "signup") {
+        setNotice("پیش‌نویس ثبت‌نام روی این دستگاه پیدا نشد. برای تأیید کد، با همان دستگاهی که ثبت‌نام را آغاز کردی وارد این صفحه شو.");
+      }
     } catch { /* storage unavailable */ }
   }, []);
 
@@ -107,8 +119,8 @@ function AuthFormContent() {
       setError("برای ساخت حساب، پذیرش شرایط استفاده لازم است.");
       return;
     }
-    if (mode === "signup" && signupCodeSent && signupCode.length !== SIGNUP_OTP_LENGTH) {
-      setError("کد هشت‌رقمی را وارد کن؛ اگر ایمیل به‌جای کد پیوند تأیید دارد، آن را باز کن و دکمهٔ بررسی وضعیت را بزن.");
+    if (mode === "signup" && signupCodeSent && (signupCode.length < MIN_SIGNUP_OTP_LENGTH || signupCode.length > SIGNUP_OTP_LENGTH)) {
+      setError("کد ۶ تا ۸ رقمی را وارد کن؛ اگر ایمیل به‌جای کد پیوند تأیید دارد، آن را باز کن و دکمهٔ بررسی وضعیت را بزن.");
       return;
     }
     if (((mode === "signup" && !signupCodeSent) || mode === "new-password") && password.length < 8) {
@@ -384,14 +396,14 @@ function AuthFormContent() {
         )}
         {mode === "signup" && signupCodeSent && (
           <div className={"field signup-code-field otp-verification " + (otpVisualState !== "idle" ? "is-" + otpVisualState : "")}>
-            <label htmlFor="signup-otp-input">کد هشت‌رقمی ارسال‌شده به ایمیلت را وارد کن</label>
+            <label htmlFor="signup-otp-input">کد ۶ تا ۸ رقمی ارسال‌شده به ایمیلت را وارد کن</label>
             <div className="otp-stage" dir="ltr">
               <div className="otp-slots" aria-hidden="true">
                 {Array.from({ length: SIGNUP_OTP_LENGTH }, (_, index) => (
                   <span key={index} className={"otp-slot " + (signupCode[index] ? "has-digit" : "") + (index === signupCode.length && otpVisualState === "idle" ? " is-current" : "")}>{signupCode[index] || ""}</span>
                 ))}
               </div>
-              <input id="signup-otp-input" className="otp-real-input" autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => { setSignupCode(normalizeOtp(event.target.value)); setOtpVisualState("idle"); }} dir="ltr" aria-label="کد تأیید هشت‌رقمی" />
+              <input id="signup-otp-input" className="otp-real-input" autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" pattern={`[0-9]{${MIN_SIGNUP_OTP_LENGTH},${SIGNUP_OTP_LENGTH}}`} maxLength={SIGNUP_OTP_LENGTH} value={signupCode} onChange={(event) => { setSignupCode(normalizeOtp(event.target.value)); setOtpVisualState("idle"); }} dir="ltr" aria-label="کد تأیید ۶ تا ۸ رقمی" />
               {otpVisualState !== "idle" && <div className="otp-animation" aria-live="polite">
                 <div className="otp-orbit"><span className="otp-check">{otpVisualState === "verified" ? "✓" : "…"}</span></div>
                 <strong>{otpVisualState === "verified" ? "تأیید با موفقیت انجام شد" : "در حال بررسی کد…"}</strong>
