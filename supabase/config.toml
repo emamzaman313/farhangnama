@@ -3,3 +3,16 @@ verify_jwt = false
 
 [functions.admin-users]
 verify_jwt = true
+
+[auth.email]
+# Supabase-generated email OTPs are 8 digits for the signup and email OTP flows.
+otp_length = 8
+otp_expiry = 3600
+
+[auth.email.template.confirmation]
+subject = "کد تأیید فرهنگ‌نما"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "کد ورود فرهنگ‌نما"
+content_path = "./supabase/templates/magic_link.html"
