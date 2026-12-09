@@ -4,6 +4,9 @@ verify_jwt = false
 [functions.admin-users]
 verify_jwt = true
 
+[functions.send-email]
+verify_jwt = false
+
 [auth.email]
 # Supabase-generated email OTPs are 8 digits for the signup and email OTP flows.
 otp_length = 8
@@ -16,3 +19,9 @@ content_path = "./supabase/templates/confirmation.html"
 [auth.email.template.magic_link]
 subject = "کد ورود فرهنگ‌نما"
 content_path = "./supabase/templates/magic_link.html"
+
+# Keep disabled until the Edge Function secrets and a verified sender are configured.
+[auth.hook.send_email]
+enabled = false
+uri = "https://pyuujyygzdrtckmravea.supabase.co/functions/v1/send-email"
+secrets = "env(SEND_EMAIL_HOOK_SECRET)"
