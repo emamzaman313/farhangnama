@@ -27,6 +27,7 @@ type MailTarget = {
   email: string;
   token: string;
   tokenHash: string;
+  redirectTo?: string;
   label?: string;
 };
 
@@ -111,12 +112,14 @@ function getTargets(event: AuthEmailEvent): MailTarget[] {
         email: user.email,
         token: data.token,
         tokenHash: data.token_hash_new,
+        redirectTo: data.redirect_to,
         label: "نشانی فعلی",
       },
       {
         email: user.new_email,
         token: data.token_new,
         tokenHash: data.token_hash,
+        redirectTo: data.redirect_to,
         label: "نشانی تازه",
       },
     ];
@@ -130,7 +133,7 @@ function getTargets(event: AuthEmailEvent): MailTarget[] {
   const tokenHash = data.token_hash || data.token_hash_new || "";
 
   if (!validEmail(recipient)) return [];
-  return [{ email: recipient, token, tokenHash }];
+  return [{ email: recipient, token, tokenHash, redirectTo: data.redirect_to }];
 }
 
 function subjectFor(action: string): string {
@@ -171,7 +174,7 @@ function htmlFor(
       escapeHtml(link) +
       '" style="display:inline-block;padding:13px 24px;border-radius:10px;background:#17365d;color:#fff;text-decoration:none;font-size:14px;font-weight:700;">تکمیل امن درخواست</a></div>'
     : "";
-  const manualLink = token
+  const manualLink = token && (action === "signup" || action === "invite" || action === "email")
     ? '<p style="margin:0 0 16px;font-size:12px;line-height:2;color:#64748b;">برای وارد کردن دستی کد: <a href="' +
       escapeHtml(SITE_URL + "/login?mode=signup&verify=1") +
       '" style="color:#176b82;">ورود به صفحهٔ تأیید فرهنگ‌نما</a></p>'
