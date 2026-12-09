@@ -400,14 +400,15 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET") {
     const hookSecret = Deno.env.get("SEND_EMAIL_HOOK_SECRET") ?? "";
     const from = Deno.env.get("EMAIL_FROM") ?? "";
-    const ready = Boolean(
+    const configurationPresent = Boolean(
       hookSecret &&
       senderParts(from) &&
       (Deno.env.get("RESEND_API_KEY") || Deno.env.get("BREVO_API_KEY")),
     );
     return json({
       status: "healthy",
-      ready,
+      configurationPresent,
+      note: "Presence of settings only; actual provider acceptance and inbox delivery require a real test.",
       configured: {
         hookSecret: Boolean(hookSecret),
         sender: Boolean(senderParts(from)),
