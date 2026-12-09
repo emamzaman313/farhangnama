@@ -25,8 +25,8 @@ Hook در فایل config خاموش می‌ماند تا قبل از قرارد
 ۲. در Authentication > Hooks یک Send Email Hook از نوع HTTPS بسازید.
 ۳. نشانی endpoint برابر https://pyuujyygzdrtckmravea.supabase.co/functions/v1/send-email است.
 ۴. secret تولیدشده را بدون تغییر در SEND_EMAIL_HOOK_SECRET قرار دهید.
-۵. پس از تنظیم secrets، تابع را از مسیر GET endpoint بررسی کنید؛ فیلد ready باید true باشد.
-۶. سپس Hook را فعال و یک ثبت‌نام آزمایشی به صندوق ایمیلی که مالک آن هستید انجام دهید.
+۵. پس از تنظیم secrets، تابع را از مسیر GET endpoint بررسی کنید؛ فیلد configurationPresent باید true باشد. این فقط وجود تنظیمات را نشان می‌دهد و تحویل واقعی ایمیل را ثابت نمی‌کند.
+۶. سپس Hook را فعال و یک ثبت‌نام آزمایشی به صندوق ایمیلی که مالک آن هستید انجام دهید؛ پذیرش پیام را در گزارش سرویس ایمیل و رسیدن آن را در صندوق مقصد بررسی کنید.
 
 ## رفتار ارسال
 
