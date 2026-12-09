@@ -10,6 +10,31 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const uuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
+async function hasGlobalPermission(userId: string, permissionCode: string) {
+  const { data: assignments, error: assignmentError } = await admin
+    .from("user_role_assignments")
+    .select("role_code,starts_at,ends_at")
+    .eq("user_id", userId)
+    .eq("scope_type", "global")
+    .eq("status", "active");
+  if (assignmentError || !assignments?.length) return false;
+  const now = Date.now();
+  const active = assignments.filter((item) =>
+    new Date(item.starts_at).getTime() <= now &&
+    (!item.ends_at || new Date(item.ends_at).getTime() > now)
+  );
+  const roleCodes = [...new Set(active.map((item) => item.role_code))];
+  if (!roleCodes.length) return false;
+  const { data: grants, error: grantError } = await admin
+    .from("role_permissions")
+    .select("role_code")
+    .in("role_code", roleCodes)
+    .eq("permission_code", permissionCode)
+    .eq("scope_type", "global");
+  return !grantError && !!grants?.length;
+}
+
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (request.method !== "POST") return json({ error: "روش درخواست پشتیبانی نمی‌شود." }, 405);
@@ -60,6 +85,33 @@ Deno.serve(async (request: Request) => {
     if (error) return json({ error: "ثبت زمان حضور انجام نشد." }, 503);
     return json({ ok: true });
   }
+
+  if (action === "staff_list") {
+    if (!await hasGlobalPermission(callerId, "user.profile_limited")) return json({ error: "مجوز مشاهده فهرست اعضا را نداری." }, 403);
+    const { data: profiles, error } = await admin.from("profiles")
+      .select("id,display_name,avatar_url,created_at")
+      .order("created_at", { ascending: false }).limit(200);
+    if (error) return json({ error: "فهرست اعضا بارگذاری نشد." }, 503);
+    return json({ users: profiles || [] });
+  }
+
+  if (action === "staff_notice") {
+    if (!await hasGlobalPermission(callerId, "member.notice.issue")) return json({ error: "مجوز ارسال پیام مدیریتی را نداری." }, 403);
+    const userId = clean(input.userId, 64);
+    const actionType = input.actionType === "warning" ? "warning" : input.actionType === "announcement" ? "announcement" : "";
+    const title = clean(input.title, 120);
+    const body = clean(input.body, 2000);
+    if (!uuid(userId) || userId === callerId || !actionType || !body) return json({ error: "اطلاعات پیام معتبر نیست." }, 400);
+    const { data: target, error: targetError } = await admin.from("profiles").select("id").eq("id", userId).maybeSingle();
+    if (targetError || !target) return json({ error: "عضو انتخاب‌شده پیدا نشد." }, 404);
+    const { error } = await admin.from("member_admin_actions").insert({
+      user_id: userId, action_type: actionType, title: title || (actionType === "warning" ? "اخطار مدیریت" : "اعلامیه مدیریت"),
+      body, reason: "", created_by: callerId, display_mode: "opens", display_limit: 1, display_count: 0,
+    });
+    if (error) return json({ error: "ثبت پیام مدیریتی انجام نشد." }, 503);
+    return json({ ok: true, displayed: "once" });
+  }
+
   if (!isAdmin) return json({ error: "فقط مدیر می‌تواند این بخش را مدیریت کند." }, 403);
 
   if (["ban", "mute", "warning", "announcement"].includes(action)) {
