@@ -151,6 +151,10 @@ function MemberExperience() {
     return () => { window.clearInterval(timer); events.forEach((name) => window.removeEventListener(name, markActive)); };
   }, [user?.id]);
 
+  const openNoticeLink = async () => {
+    if (!current?.href || !current.href.startsWith("/")) return;
+    if (await acknowledge()) window.location.assign(current.href);
+  };
   const acknowledge = async () => {
     if (!current || !supabase) return false;
     setNoticeError("");
@@ -177,7 +181,7 @@ function MemberExperience() {
       <p id="member-notice-body">{current.body}</p>
       {warning && <div className="member-warning-stamp">نیازمند توجه</div>}
       {noticeError && <p className="dialogue-error" role="alert">{noticeError}</p>}
-      {current.source === "question_answer" ? <div className="member-notice-actions"><button className="button button-primary" type="button" disabled={!answerHref} onClick={() => void openAnswer()}>دیدن پاسخ کامل و منابع</button><button className="button button-outline" type="button" onClick={() => setNotices((items) => items.slice(1))}>بعداً</button></div> : <button className="button button-primary" type="button" onClick={() => void acknowledge()}><AlertTriangle size={16}/> متوجه شدم</button>}
+      {current.source === "question_answer" ? <div className="member-notice-actions"><button className="button button-primary" type="button" disabled={!answerHref} onClick={() => void openAnswer()}>دیدن پاسخ کامل و منابع</button><button className="button button-outline" type="button" onClick={() => setNotices((items) => items.slice(1))}>بعداً</button></div> : current.href?.startsWith("/") ? <div className="member-notice-actions"><button className="button button-primary" type="button" onClick={() => void openNoticeLink()}>ورود به پنل مدیریت محدود</button><button className="button button-outline" type="button" onClick={() => void acknowledge()}>متوجه شدم</button></div> : <button className="button button-primary" type="button" onClick={() => void acknowledge()}><AlertTriangle size={16}/> متوجه شدم</button>}
     </section>
   </div>;
 }

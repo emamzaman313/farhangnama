@@ -70,7 +70,10 @@ Deno.serve(async (request: Request) => {
         if (updateError) return json({ error: "ثبت نمایش پیام انجام نشد." }, 503);
       }
     }
-    return json({ notices: eligible });
+    return json({ notices: eligible.map((notice) => ({
+      ...notice,
+      href: notice.title === "تبریک! دسترسی مدیریتی محدود شما فعال شد" ? "/staff" : null,
+    })) });
   }
   if (action === "acknowledge") {
     const noticeId = clean(input.noticeId, 64);
