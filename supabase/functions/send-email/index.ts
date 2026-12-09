@@ -322,7 +322,7 @@ async function deliver(
 
   const token = /^\d{6,10}$/.test(target.token) ? target.token : "";
   const link = target.tokenHash
-    ? verificationUrl(target.tokenHash, action, undefined)
+    ? verificationUrl(target.tokenHash, action, target.redirectTo)
     : "";
   const subject = subjectFor(action);
   const html = htmlFor(action, token, link);
